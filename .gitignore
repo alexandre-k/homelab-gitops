@@ -1,0 +1,5 @@
+# Never commit plaintext secrets or private age keys
+*.agekey
+*secret*.yaml
+!*secret*.sops.yaml
+.env
