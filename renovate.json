@@ -47,7 +47,7 @@
         "/mysql/",
         "/postgres/"
       ],
-      "matchFilePaths": [
+      "matchFileNames": [
         "apps/photoprism/db/**",
         "charts/*db*/**"
       ],
