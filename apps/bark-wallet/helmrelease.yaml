@@ -51,7 +51,7 @@ spec:
 
       api:
         repository: secondark/bark-web-api
-        tag: "0.11.0"
+        tag: "0.12.0"
         pullPolicy: IfNotPresent
 
       barkd:
