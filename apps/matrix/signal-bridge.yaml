@@ -21,6 +21,11 @@ spec:
       containers:
         - name: mautrix-signal
           image: dock.mau.dev/mautrix/signal:latest
+          env:
+            - name: UID
+              value: "1337"
+            - name: GID
+              value: "1337"
           ports:
             - containerPort: 29328
               name: appservice
