@@ -16,16 +16,14 @@ spec:
         app: mautrix-signal
     spec:
       securityContext:
-        fsGroup: 1337
         runAsUser: 1337
+        runAsGroup: 1337
+        fsGroup: 1337
       containers:
         - name: mautrix-signal
           image: dock.mau.dev/mautrix/signal:latest
-          env:
-            - name: UID
-              value: "1337"
-            - name: GID
-              value: "1337"
+          command: ["/usr/bin/mautrix-signal"]
+          args: ["-c", "/data/config.yaml", "-r", "/data/registration.yaml"]
           ports:
             - containerPort: 29328
               name: appservice
