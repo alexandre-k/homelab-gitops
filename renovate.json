@@ -14,7 +14,8 @@
   "flux": {
     "managerFilePatterns": [
       "/^apps/.+\\.ya?ml$/",
-      "/^clusters/.+\\.ya?ml$/"
+      "/^clusters/.+\\.ya?ml$/",
+      "/^charts/.+\\.ya?ml$/"
     ]
   },
   "customManagers": [
