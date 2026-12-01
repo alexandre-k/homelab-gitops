@@ -17,7 +17,7 @@ serde_json = "1"
 # rustls-tls (not native-tls/OpenSSL) so this doesn't need libssl-dev at
 # runtime - pure Rust TLS stack, matters if ip-api.com ever redirects us
 # to an https:// URL (reqwest follows redirects across schemes by default).
-reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
+reqwest = { version = "0.13", default-features = false, features = ["rustls-tls", "json"] }
 # shared's own Cargo.toml only enables tokio's rt-multi-thread/process/
 # signal/test-util features - we additionally need net (TcpListener),
 # io-util (AsyncRead/WriteExt), sync (RwLock), and macros (#[tokio::main]).
