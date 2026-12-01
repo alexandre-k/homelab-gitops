@@ -1,0 +1,18 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: matrix-lan
+  namespace: matrix
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: matrix.home.arpa
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: continuwuity
+                port:
+                  number: 8008
