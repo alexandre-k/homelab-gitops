@@ -34,9 +34,24 @@
   ],
   "packageRules": [
     {
-      "matchDatasources": ["docker"],
-      "matchPackageNames": ["secondark/bark"],
-      "versioning": "regex:^linux-amd64-nightly-(?<major>\\d{4})-(?<minor>\\d{2})-(?<patch>\\d{2})$"
+      "description": "Auto-merge all dependency updates by default",
+      "matchPackageNames": ["*"],
+      "automerge": true,
+      "automergeType": "pr",
+      "platformAutomerge": true
+    },
+    {
+      "description": "Block auto-merge for database images, charts, and manifests",
+      "matchPackageNames": [
+        "/mariadb/",
+        "/mysql/",
+        "/postgres/"
+      ],
+      "matchFilePaths": [
+        "apps/photoprism/db/**",
+        "charts/*db*/**"
+      ],
+      "automerge": false
     }
   ]
 }
