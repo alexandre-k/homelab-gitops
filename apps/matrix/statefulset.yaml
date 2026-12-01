@@ -1,19 +1,18 @@
 apiVersion: apps/v1
-kind: Deployment
+kind: StatefulSet
 metadata:
-  name: matrix
+  name: continuwuity
   namespace: matrix
 spec:
+  serviceName: continuwuity
   replicas: 1
-  strategy:
-    type: Recreate   # Required: RocksDB holds an exclusive lock on the data dir
   selector:
     matchLabels:
-      app: matrix
+      app: continuwuity
   template:
     metadata:
       labels:
-        app: matrix
+        app: continuwuity
     spec:
       securityContext:
         fsGroup: 1000
@@ -22,24 +21,31 @@ spec:
         - name: continuwuity
           image: forgejo.ellis.link/continuwuation/continuwuity:latest
           ports:
-            - containerPort: 6167
+            - containerPort: 8008
               name: http
           env:
+            # Change to "packetwraith.site" if federating via Cloudflare Tunnel
             - name: CONTINUWUITY_SERVER_NAME
-              value: "packetwraith.site"
+              value: "matrix.home.arpa"
             - name: CONTINUWUITY_DATABASE_PATH
-              value: "/external/app-data/matrix"
-            - name: CONTINUWUITY_PORT
-              value: "6167"
+              value: "/var/lib/continuwuity"
             - name: CONTINUWUITY_ADDRESS
               value: "0.0.0.0"
+            - name: CONTINUWUITY_PORT
+              value: "8008"
             - name: CONTINUWUITY_ALLOW_REGISTRATION
               value: "false"
             - name: CONTINUWUITY_ALLOW_FEDERATION
-              value: "true"
+              value: "false"
+            # Nested TOML sections map to double underscores (__), e.g.:
+            # [global.well_known] client = "https://matrix.packetwraith.site"
+            # - name: CONTINUWUITY_WELL_KNOWN__CLIENT
+            #   value: "https://matrix.packetwraith.site"
+            # - name: CONTINUWUITY_WELL_KNOWN__SERVER
+            #   value: "matrix.packetwraith.site:443"
           volumeMounts:
             - name: data
-              mountPath: /external/app-data/matrix
+              mountPath: /var/lib/continuwuity
       volumes:
         - name: data
           hostPath:
