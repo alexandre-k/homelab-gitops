@@ -6,6 +6,7 @@
   "prHourlyLimit": 20,
   "prConcurrentLimit": 20,
   "minimumReleaseAge": "0 days",
+  "rebaseWhen": "auto",
   "kubernetes": {
     "managerFilePatterns": [
       "/^apps/.+\\.ya?ml$/"
@@ -34,13 +35,14 @@
   ],
   "packageRules": [
     {
-      "description": "Auto-merge all dependency updates by default",
+      "description": "Auto-merge all dependency updates by default (including major and 0.x)",
       "matchPackageNames": ["*"],
+      "matchUpdateTypes": ["major", "minor", "patch", "digest", "pin", "rollback"],
+      "dependencyDashboardApproval": false,
       "automerge": true,
       "automergeType": "pr",
       "platformAutomerge": true,
-      "automergeStrategy": "squash",
-      "rebaseWhen": "auto"
+      "automergeStrategy": "squash"
     },
     {
       "description": "Block auto-merge for database images, charts, and manifests",
