@@ -1,0 +1,18 @@
+Fulcrum ({{ .Values.image.tag }}) has been deployed as "{{ include "fulcrum.fullname" . }}".
+
+It's using your existing index at {{ .Values.persistence.hostPath }} — it should
+pick up right where it left off rather than resyncing from scratch. Watch the
+logs to confirm:
+
+  kubectl logs -f deploy/{{ include "fulcrum.fullname" . }} -n {{ .Release.Namespace }}
+
+You're looking for it to say something like "Block height N" catching up
+quickly, NOT "SynchMempool" starting a full reindex from block 0.
+
+Electrum clients can connect via the Service "{{ include "fulcrum.fullname" . }}"
+on port {{ .Values.service.tcpPort }} (plaintext TCP, matching the original config).
+
+The admin/stats port ({{ .Values.fulcrum.adminPort }}) is intentionally NOT
+exposed via the Service — access it with port-forward only if you need it:
+
+  kubectl port-forward deploy/{{ include "fulcrum.fullname" . }} -n {{ .Release.Namespace }} {{ .Values.fulcrum.adminPort }}:{{ .Values.fulcrum.adminPort }}

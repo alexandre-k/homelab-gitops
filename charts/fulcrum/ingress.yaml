@@ -1,0 +1,24 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: fulcrum
+  namespace: fulcrum
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod   # match forgejo/vault
+spec:
+  ingressClassName: nginx
+  tls:
+  - hosts:
+    - electrum.al3xandr3.space
+    secretName: fulcrum-tls
+  rules:
+  - host: electrum.al3xandr3.space
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: fulcrum-fulcrum
+            port:
+              number: 50001

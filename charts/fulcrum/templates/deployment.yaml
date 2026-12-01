@@ -1,0 +1,70 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "fulcrum.fullname" . }}
+  labels:
+    {{- include "fulcrum.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    # Only one pod may hold the ReadWriteOnce volume at a time.
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "fulcrum.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "fulcrum.selectorLabels" . | nindent 8 }}
+      annotations:
+        # Forces a rollout whenever fulcrum.conf changes, since Fulcrum won't
+        # pick up a changed subPath-mounted file without a pod restart.
+        checksum/config: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+    spec:
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.securityContext | nindent 8 }}
+      containers:
+        - name: fulcrum
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["Fulcrum"]
+          args:
+            - /etc/fulcrum/fulcrum.conf
+          ports:
+            - name: electrum
+              containerPort: {{ .Values.fulcrum.tcpPort }}
+            - name: admin
+              containerPort: {{ .Values.fulcrum.adminPort }}
+            {{- if .Values.fulcrum.stats.enabled }}
+            - name: stats
+              containerPort: {{ .Values.fulcrum.stats.port }}
+            {{- end }}
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: conf
+              mountPath: /etc/fulcrum/fulcrum.conf
+              subPath: fulcrum.conf
+          {{- with .Values.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ include "fulcrum.fullname" . }}-data
+        - name: conf
+          secret:
+            secretName: {{ include "fulcrum.fullname" . }}-conf

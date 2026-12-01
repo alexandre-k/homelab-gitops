@@ -1,0 +1,62 @@
+image:
+  repository: cculianu/fulcrum
+  tag: v2.1.4
+  pullPolicy: IfNotPresent
+
+bitcoind:
+  # DNS name of the bitcoind chart's Service. Default assumes it was installed
+  # with `helm install bitcoind ./bitcoind -n bitcoind`, giving Service name
+  # "bitcoind-bitcoind" in namespace "bitcoind".
+  host: bitcoind-bitcoind.bitcoind.svc.cluster.local
+  rpcPort: 8332
+  rpcUser: bitcoin
+  # Pass this at install time instead of leaving it here:
+  # --set bitcoind.rpcPassword=helloworld
+  rpcPassword: "changeme"
+
+fulcrum:
+  tcpPort: 50001     # Electrum protocol (plaintext TCP)
+  adminPort: 8000     # Fulcrum's admin RPC interface — keep internal, don't expose publicly
+  peering: false
+  announce: false
+  stats:
+    # Fulcrum's built-in HTTP stats endpoint (JSON, not Prometheus format).
+    # Enabled so we can inspect its actual output before wiring up a
+    # json_exporter mapping — there's no maintained Prometheus exporter for
+    # Fulcrum as of writing this chart, so this needs a bit of manual setup
+    # once we know the real field names it returns.
+    enabled: true
+    port: 8081
+  # Extra raw lines appended to fulcrum.conf, e.g.:
+  # extraConfig:
+  #   - "worker_threads=4"
+  extraConfig: []
+
+persistence:
+  # IMPORTANT: this must be the inner "data/fulcrum" directory (the one with
+  # fulc2_db in it), not the top-level app directory — that's where the
+  # existing ~45GB+ index lives. Getting this wrong forces a full resync.
+  hostPath: /external/app-data/fulcrum/data/fulcrum
+  size: 200Gi
+  storageClassName: fulcrum-local
+  # Must match `kubectl get nodes` output.
+  nodeName: nixos
+
+service:
+  type: ClusterIP
+  tcpPort: 50001
+
+# Matches the existing data directory ownership (admin, uid/gid 1000) and the
+# original docker-compose `user: '1000:1000'`.
+securityContext:
+  runAsUser: 1000
+  runAsGroup: 1000
+  fsGroup: 1000
+
+resources: {}
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+fullnameOverride: ""
