@@ -1,0 +1,60 @@
+{{- if .Values.p2pExtractor.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "peer-observer.fullname" . }}-p2p-extractor
+  labels:
+    {{- include "peer-observer.selectorLabels" (dict "root" . "component" "p2p-extractor") | nindent 4 }}
+    {{- include "peer-observer.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "peer-observer.selectorLabels" (dict "root" . "component" "p2p-extractor") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "peer-observer.selectorLabels" (dict "root" . "component" "p2p-extractor") | nindent 8 }}
+    spec:
+      initContainers:
+        - name: wait-for-nats
+          image: busybox:1.36
+          command:
+            - sh
+            - -c
+            - until nc -z {{ include "peer-observer.natsHost" . }} {{ .Values.nats.port }}; do echo waiting for nats; sleep 2; done
+      containers:
+        - name: p2p-extractor
+          image: "{{ .Values.p2pExtractor.image.repository }}:{{ .Values.p2pExtractor.image.tag }}"
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          args:
+            - --nats-address
+            - {{ include "peer-observer.natsAddress" . }}
+            - --p2p-address
+            - 0.0.0.0:{{ .Values.p2pExtractor.port }}
+            - --p2p-network
+            - {{ .Values.p2pExtractor.network }}
+          ports:
+            - name: p2p
+              containerPort: {{ .Values.p2pExtractor.port }}
+          resources:
+            {{- toYaml .Values.p2pExtractor.resources | nindent 12 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "peer-observer.fullname" . }}-p2p-extractor
+  labels:
+    {{- include "peer-observer.selectorLabels" (dict "root" . "component" "p2p-extractor") | nindent 4 }}
+    {{- include "peer-observer.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "peer-observer.selectorLabels" (dict "root" . "component" "p2p-extractor") | nindent 4 }}
+  ports:
+    - name: p2p
+      port: {{ .Values.p2pExtractor.port }}
+      targetPort: p2p
+{{- end }}

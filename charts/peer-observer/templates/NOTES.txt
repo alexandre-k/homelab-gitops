@@ -1,0 +1,38 @@
+peer-observer (rpc-extractor + metrics) has been deployed.
+
+Components:
+  - {{ include "peer-observer.fullname" . }}-nats           (NATS message bus)
+  - {{ include "peer-observer.fullname" . }}-rpc-extractor  (polls bitcoind at {{ .Values.bitcoind.rpcHost }})
+  - {{ include "peer-observer.fullname" . }}-metrics        (Prometheus metrics on :{{ .Values.metrics.port }}/metrics)
+
+Check it's actually receiving data:
+  kubectl port-forward -n {{ .Release.Namespace }} svc/{{ include "peer-observer.fullname" . }}-metrics {{ .Values.metrics.port }}:{{ .Values.metrics.port }}
+  curl localhost:{{ .Values.metrics.port }}/metrics | grep peerobserver_rpc_blockchaininfo_blocks
+
+{{- if not .Values.prometheus.serviceMonitor.enabled }}
+
+prometheus.serviceMonitor.enabled is false - if you run the Prometheus
+Operator (kube-prometheus-stack), set it to true (and set
+prometheus.serviceMonitor.labels to match your Prometheus's
+serviceMonitorSelector) so Prometheus picks this up automatically.
+Otherwise, point a plain scrape_config at the metrics/rpc-extractor
+Services (both carry prometheus.io/scrape annotations).
+{{- end }}
+
+{{- if .Values.grafana.dashboard.enabled }}
+
+A ConfigMap with the "Bitcoin Core - peer-observer RPC Overview" dashboard
+was created, labeled {{ .Values.grafana.dashboard.label }}={{ .Values.grafana.dashboard.labelValue }}.
+If your Grafana is deployed via the grafana/grafana Helm chart with
+sidecar.dashboards.enabled=true (and watching this label/namespace), it'll
+be picked up automatically. Otherwise import
+dashboards/bitcoind-rpc-overview.json manually.
+{{- end }}
+
+IMPORTANT:
+  1. If .Values.rpcExtractor.image.repository or .Values.metrics.image.repository
+     are still "REPLACE_ME/...", the pods will fail to pull. Build both
+     images from docker/Dockerfile in this chart first (see README.md).
+  2. Some panels (Address Manager, Orphan Transactions) query RPCs that are
+     either not-yet-merged into upstream Bitcoin Core or need a specific
+     build - they'll show "No data" on a standard bitcoind. That's expected.

@@ -1,0 +1,28 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: peer-observer
+  namespace: peer-observer
+spec:
+  suspend: true
+  interval: 10m
+  chart:
+    spec:
+      chart: ./charts/peer-observer
+      sourceRef:
+        kind: GitRepository
+        name: flux-system
+        namespace: flux-system
+      reconcileStrategy: Revision
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  # Uncomment if using peer-observer-secrets.sops.yaml for Bitcoin RPC credentials:
+  # valuesFrom:
+  #   - kind: Secret
+  #     name: peer-observer-secrets
+  #     valuesKey: values.yaml
+  values: {}

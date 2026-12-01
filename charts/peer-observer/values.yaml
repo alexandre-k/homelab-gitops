@@ -1,0 +1,223 @@
+## peer-observer Helm chart values
+##
+## Deploys: nats -> rpc-extractor -> metrics
+##   rpc-extractor periodically queries your existing bitcoind over RPC and
+##   publishes results (getblockchaininfo, getmempoolinfo, getpeerinfo,
+##   getnettotals, uptime, getnetworkinfo, getmemoryinfo, getaddrmaninfo,
+##   getchaintxstats, getorphantxs, getrawaddrman, estimatesmartfee) to NATS.
+##   metrics subscribes and exposes them all as Prometheus metrics.
+##
+## peer-observer publishes no container images - see docker/Dockerfile in
+## this chart to build your own, then set the image.repository/tag values
+## below to wherever you pushed them.
+
+global:
+  imagePullPolicy: IfNotPresent
+
+# -----------------------------------------------------------------------
+# Your existing bitcoind (from `kubectl get svc -n bitcoind`)
+# -----------------------------------------------------------------------
+bitcoind:
+  # host:port of the bitcoind RPC endpoint
+  rpcHost: "bitcoind-bitcoind.bitcoind.svc.cluster.local:8332"
+
+  # Auth: either user/password, or a cookie file (if you mount one - see
+  # cookieFile.existingClaim below). user/password is simplest across two
+  # separate Helm releases since we don't have access to bitcoind's own
+  # data directory by default.
+  # Pre-filled from the confirmed contents of bitcoin.conf on your cluster.
+  rpcUser: "bitcoin"
+  rpcPassword: "ultra-secret-password"
+  existingSecret: ""     # optionally supply your own Secret instead
+  existingSecretKey: rpc-password
+
+  # Only set this if you can mount bitcoind's actual data directory (e.g.
+  # it's on a PVC/hostPath you can also attach here read-only) to use
+  # cookie-file auth instead of a user/password.
+  cookieFile:
+    enabled: false
+    hostPath: ""          # e.g. /external/app-data/bitcoind/.cookie
+    path: /bitcoind-data/.cookie   # path as mounted in the container
+
+  # How often rpc-extractor polls (seconds)
+  queryInterval: 10
+  queryIntervalLessFrequent: 120
+
+# -----------------------------------------------------------------------
+# NATS (message bus between rpc-extractor and metrics)
+# -----------------------------------------------------------------------
+nats:
+  image:
+    repository: nats
+    tag: "2.10-alpine"
+  port: 4222
+  resources: {}
+
+# -----------------------------------------------------------------------
+# rpc-extractor
+# -----------------------------------------------------------------------
+rpcExtractor:
+  image:
+    # Build from docker/Dockerfile in this chart (target runtime-rpc-extractor)
+    # and push to your own registry, then point this at it.
+    repository: kmalexandre/peer-observer-rpc-extractor
+    tag: latest
+
+  prometheusPort: 8284   # rpc-extractor's own fetch-timing/error metrics
+
+  # Individually disable specific RPC calls if you don't want them polled -
+  # see extractors/rpc README for what each does. Empty = all enabled.
+  disableRpcs: []
+    # - getrawaddrman     # resource intensive, off by default upstream too if you want to be conservative
+    # - getorphantxs
+
+  resources: {}
+
+# -----------------------------------------------------------------------
+# metrics (produces the actual Prometheus metrics from NATS events)
+# -----------------------------------------------------------------------
+metrics:
+  image:
+    # Build from docker/Dockerfile in this chart (target runtime-metrics)
+    # and push to your own registry, then point this at it.
+    repository: kmalexandre/peer-observer-metrics
+    tag: latest
+
+  port: 8282
+
+  resources: {}
+
+# -----------------------------------------------------------------------
+# Prometheus scraping
+# -----------------------------------------------------------------------
+prometheus:
+  # If you run the kube-prometheus-stack / Prometheus Operator, this
+  # creates ServiceMonitors so Prometheus auto-discovers both metrics
+  # endpoints (metrics tool + rpc-extractor's own timing/error metrics).
+  serviceMonitor:
+    enabled: true
+    interval: 15s
+    labels:
+      release: monitoring # match your Prometheus Operator's serviceMonitorSelector
+
+  # If you're not using the Operator, the Services below still carry
+  # prometheus.io/scrape annotations for classic annotation-based discovery.
+
+# -----------------------------------------------------------------------
+# Grafana dashboard
+# -----------------------------------------------------------------------
+grafana:
+  dashboard:
+    # Creates a ConfigMap containing the dashboard JSON, labeled for the
+    # Grafana sidecar (grafana/grafana Helm chart with
+    # sidecar.dashboards.enabled=true) to auto-import. If you provision
+    # dashboards a different way, set enabled: false and import
+    # dashboards/bitcoind-rpc-overview.json manually instead.
+    enabled: true
+    label: grafana_dashboard
+    labelValue: "1"
+    folder: "Bitcoin"
+
+# -----------------------------------------------------------------------
+# bitcoind pod details (from `kubectl get deploy/pvc -n bitcoind`) - needed
+# by ebpf-extractor (attaches to the running process) and log-extractor
+# (reads debug.log off the same PVC). Both require a single-node cluster
+# where these pods land on the same node as bitcoind - see nodeSelector
+# below.
+# -----------------------------------------------------------------------
+bitcoindPod:
+  namespace: bitcoind
+  # Node bitcoind is (always, since this is a single-node cluster) scheduled
+  # on. ebpf-extractor and log-extractor are pinned here too with a
+  # nodeSelector so they can reach it.
+  nodeName: nixos
+
+  # In-container path to the bitcoind binary (from `which bitcoind` above)
+  binPath: /usr/local/bin/bitcoind
+
+  # bitcoind's data PVC, mounted read-only into log-extractor for debug.log.
+  dataPVC: bitcoind-bitcoind-data
+  # UID/GID that owns debug.log inside that PVC (from `ls -la /root/.bitcoin`) -
+  # debug.log is mode 600, so log-extractor's container must run as this
+  # UID/GID to read it. Re-check this if the bitcoind chart's base image
+  # ever changes.
+  dataUID: 100
+  dataGID: 101
+  debugLogPath: /root/.bitcoin/debug.log
+
+# -----------------------------------------------------------------------
+# ebpf-extractor - richest extractor (live P2P messages, connection churn,
+# mempool events), but needs privileged + hostPID access to attach to
+# bitcoind's process from a separate pod. See README.md for what this means
+# and why it doesn't require touching your bitcoind release.
+# -----------------------------------------------------------------------
+ebpfExtractor:
+  enabled: true
+  image:
+    repository: kmalexandre/peer-observer-ebpf-extractor
+    tag: latest
+  # Individually disable tracepoint categories - see extractors/ebpf README.
+  extraArgs: []
+    # - --no-p2pmsg-tracepoints
+  resources: {}
+
+# -----------------------------------------------------------------------
+# p2p-extractor - listens for an INBOUND connection FROM bitcoind. This
+# requires bitcoind to be configured with -addnode=<this-service>:<port>,
+# which means editing bitcoind's bitcoin.conf - see README.md, this is the
+# one piece that can't be done from this chart alone.
+# -----------------------------------------------------------------------
+p2pExtractor:
+  enabled: true
+  image:
+    repository: kmalexandre/peer-observer-p2p-extractor
+    tag: latest
+  port: 9333
+  network: mainnet   # mainnet | testnet3 | testnet4 | signet | regtest
+  resources: {}
+
+# -----------------------------------------------------------------------
+# log-extractor - tails bitcoind's debug.log (mounted read-only off the
+# same PVC). Needs -debug=<category> set on bitcoind for some log lines to
+# even be emitted - see README.md.
+# -----------------------------------------------------------------------
+logExtractor:
+  enabled: true
+  image:
+    repository: kmalexandre/peer-observer-log-extractor
+    tag: latest
+  resources: {}
+
+# -----------------------------------------------------------------------
+# peers-api - live per-peer detail (IP, subver/software+version, ASN,
+# ping, bytes sent/recv, connection type, and everything else
+# `getpeerinfo` gives) as a small JSON API, meant for a Grafana table via
+# the Infinity/JSON API datasource - NOT a Prometheus metric, since
+# per-peer IP as a metric label is a cardinality anti-pattern.
+#
+# Reuses peer-observer's own `shared` crate directly (NATS connection +
+# protobuf decoding of the same PeerInfo data rpc-extractor already
+# publishes) rather than polling bitcoind separately - see peers-api/
+# for the source. See README.md for the Grafana panel setup (one-time
+# manual step - the exact Infinity datasource UID/plugin version isn't
+# something this chart can safely assume, so it's not auto-provisioned).
+# -----------------------------------------------------------------------
+peersApi:
+  enabled: true
+  image:
+    repository: kmalexandre/peers-api
+    tag: 1.0.8
+  port: 8080
+
+  # Off by default: enabling this makes an outbound HTTP call per unique
+  # peer IP (to ip-api.com's free tier, cached indefinitely per IP) to
+  # resolve country/city/lat/lon/ISP. This is NOT data peer-observer
+  # itself provides (bitcoind has no concept of GeoIP) - it's a small
+  # enrichment step peers-api does on top of the real getpeerinfo data.
+  # Peer IPs are already public P2P-network information, not secret, but
+  # this does mean a third party sees which IPs your node is connected to
+  # - decide for yourself if that's fine.
+  geoipEnabled: true
+
+  resources: {}
+

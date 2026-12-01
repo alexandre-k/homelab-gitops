@@ -1,0 +1,27 @@
+[package]
+name = "peers-api"
+version = "0.1.0"
+edition = "2021"
+
+# Not part of the peer-observer workspace (kept standalone so this chart
+# doesn't need to fork/patch their repo) - but reuses their actual `shared`
+# crate directly via a git dependency, rather than re-implementing NATS
+# connection handling or protobuf decoding. `shared`'s build.rs derives
+# serde::Serialize on every generated protobuf type (see
+# https://github.com/peer-observer/peer-observer/blob/master/shared/build.rs),
+# so the PeerInfo/PeerInfos types we receive from NATS already serialize to
+# JSON with zero glue code on our end.
+[dependencies]
+shared = { git = "https://github.com/peer-observer/peer-observer.git" }
+serde_json = "1"
+# rustls-tls (not native-tls/OpenSSL) so this doesn't need libssl-dev at
+# runtime - pure Rust TLS stack, matters if ip-api.com ever redirects us
+# to an https:// URL (reqwest follows redirects across schemes by default).
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
+# shared's own Cargo.toml only enables tokio's rt-multi-thread/process/
+# signal/test-util features - we additionally need net (TcpListener),
+# io-util (AsyncRead/WriteExt), sync (RwLock), and macros (#[tokio::main]).
+# Cargo unifies features across the whole build for a shared dependency
+# version, so declaring these here also makes them available through
+# shared::tokio - no need to touch shared's own Cargo.toml.
+tokio = { version = "1", features = ["net", "io-util", "sync", "macros", "signal", "rt-multi-thread"] }

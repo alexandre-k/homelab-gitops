@@ -1,0 +1,21 @@
+apiVersion: v2
+name: peer-observer
+description: >
+  Runs peer-observer's rpc-extractor + metrics tool against an existing
+  bitcoind, connected via a NATS pub-sub bus, exposing Prometheus metrics
+  and a Grafana dashboard.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+keywords:
+  - bitcoin
+  - bitcoind
+  - prometheus
+  - grafana
+  - p2p
+  - monitoring
+home: https://github.com/peer-observer/peer-observer
+sources:
+  - https://github.com/peer-observer/peer-observer
+maintainers:
+  - name: your-name-here

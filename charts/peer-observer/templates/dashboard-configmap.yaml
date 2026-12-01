@@ -1,0 +1,16 @@
+{{- if .Values.grafana.dashboard.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "peer-observer.fullname" . }}-dashboard
+  labels:
+    {{- include "peer-observer.labels" . | nindent 4 }}
+    {{ .Values.grafana.dashboard.label }}: {{ .Values.grafana.dashboard.labelValue | quote }}
+  annotations:
+    k8s-sidecar-target-directory: {{ .Values.grafana.dashboard.folder | quote }}
+data:
+  bitcoind-rpc-overview.json: |-
+{{ .Files.Get "dashboards/bitcoind-rpc-overview.json" | indent 4 }}
+  peer-intelligence.json: |-
+{{ .Files.Get "dashboards/peer-intelligence.json" | indent 4 }}
+{{- end }}

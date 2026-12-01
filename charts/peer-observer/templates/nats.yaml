@@ -1,0 +1,50 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "peer-observer.natsHost" . }}
+  labels:
+    {{- include "peer-observer.selectorLabels" (dict "root" . "component" "nats") | nindent 4 }}
+    {{- include "peer-observer.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "peer-observer.selectorLabels" (dict "root" . "component" "nats") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "peer-observer.selectorLabels" (dict "root" . "component" "nats") | nindent 8 }}
+    spec:
+      containers:
+        - name: nats
+          image: "{{ .Values.nats.image.repository }}:{{ .Values.nats.image.tag }}"
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          args: ["-p", "{{ .Values.nats.port }}"]
+          ports:
+            - name: nats
+              containerPort: {{ .Values.nats.port }}
+          readinessProbe:
+            tcpSocket:
+              port: nats
+            initialDelaySeconds: 2
+            periodSeconds: 5
+          resources:
+            {{- toYaml .Values.nats.resources | nindent 12 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "peer-observer.natsHost" . }}
+  labels:
+    {{- include "peer-observer.selectorLabels" (dict "root" . "component" "nats") | nindent 4 }}
+    {{- include "peer-observer.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "peer-observer.selectorLabels" (dict "root" . "component" "nats") | nindent 4 }}
+  ports:
+    - name: nats
+      port: {{ .Values.nats.port }}
+      targetPort: nats

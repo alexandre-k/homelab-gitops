@@ -1,0 +1,39 @@
+{{- if .Values.prometheus.serviceMonitor.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ include "peer-observer.fullname" . }}-metrics
+  labels:
+    {{- include "peer-observer.selectorLabels" (dict "root" . "component" "metrics") | nindent 4 }}
+    {{- include "peer-observer.labels" . | nindent 4 }}
+    {{- with .Values.prometheus.serviceMonitor.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "peer-observer.selectorLabels" (dict "root" . "component" "metrics") | nindent 6 }}
+  endpoints:
+    - port: metrics
+      interval: {{ .Values.prometheus.serviceMonitor.interval }}
+      path: /metrics
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ include "peer-observer.fullname" . }}-rpc-extractor
+  labels:
+    {{- include "peer-observer.selectorLabels" (dict "root" . "component" "rpc-extractor") | nindent 4 }}
+    {{- include "peer-observer.labels" . | nindent 4 }}
+    {{- with .Values.prometheus.serviceMonitor.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "peer-observer.selectorLabels" (dict "root" . "component" "rpc-extractor") | nindent 6 }}
+  endpoints:
+    - port: metrics
+      interval: {{ .Values.prometheus.serviceMonitor.interval }}
+      path: /metrics
+{{- end }}
