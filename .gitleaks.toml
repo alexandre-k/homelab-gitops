@@ -3,12 +3,14 @@ useDefault = true
 
 [[rules]]
 id = "unencrypted-sops-secret"
-description = "Detect *.sops.yaml files missing SOPS encryption metadata"
+description = "Detect plaintext values inside *.sops.yaml files"
 path = '''.*\.sops\.ya?ml$'''
-regex = '''(?s)\A.+'''
+regex = '''^\s*[A-Za-z0-9_.-]+:\s*[^\s|>{\[#].*'''
 
 [[rules.allowlists]]
-description = "Allow properly SOPS-encrypted files"
-regexTarget = "match"
-regexes = ['''ENC\[AES256_GCM,''']
-
+description = "Allow SOPS ciphertext and standard Kubernetes/SOPS metadata keys"
+regexTarget = "line"
+regexes = [
+  '''ENC\[AES256_GCM,''',
+  '''^\s*(apiVersion|kind|metadata|name|namespace|labels|annotations|type|data|stringData|sops|kms|gcp_kms|azure_kv|hc_vault|age|lastmodified|mac|pgp|unencrypted_regex|encrypted_regex|version|enc|recipient):''',
+]
