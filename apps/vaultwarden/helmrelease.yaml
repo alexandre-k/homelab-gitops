@@ -29,6 +29,7 @@ spec:
       existingSecretKey: token
 
     image:
+      # renovate: datasource=docker depName=vaultwarden/server
       tag: "1.37.5-alpine"
 
     storage:
