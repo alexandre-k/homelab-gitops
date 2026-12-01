@@ -3,7 +3,7 @@ replicaCount: 1
 image:
   server:
     repository: ghcr.io/bisq-network/bisq2-api
-    tag: 2.1.11.2
+    tag: 2.1.16.0
     digest: sha256:3dd9152da26fa6d409707e16b4e0a5725ed95e59383de02a1f5778ec75d69306
     pullPolicy: IfNotPresent
 
