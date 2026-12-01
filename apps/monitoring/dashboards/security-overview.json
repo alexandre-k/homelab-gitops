@@ -1,0 +1,175 @@
+{
+  "title": "Cluster Security Overview",
+  "uid": "security-stack-overview",
+  "schemaVersion": 39,
+  "timezone": "browser",
+  "refresh": "1m",
+  "time": { "from": "now-6h", "to": "now" },
+  "tags": ["security", "falco", "trivy"],
+  "panels": [
+    {
+      "type": "row",
+      "title": "Runtime Threats (Falco)",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 }
+    },
+    {
+      "type": "stat",
+      "title": "Falco Alerts (last 1h)",
+      "gridPos": { "h": 6, "w": 4, "x": 0, "y": 1 },
+      "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [
+        { "color": "green", "value": null },
+        { "color": "yellow", "value": 1 },
+        { "color": "red", "value": 20 }
+      ] } }, "overrides": [] },
+      "targets": [
+        { "expr": "sum(increase(falcosecurity_falco_rules_matches_total[1h]))", "legendFormat": "alerts" }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "Critical/Emergency Alerts (1h)",
+      "gridPos": { "h": 6, "w": 4, "x": 4, "y": 1 },
+      "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [
+        { "color": "green", "value": null },
+        { "color": "red", "value": 1 }
+      ] } }, "overrides": [] },
+      "targets": [
+        { "expr": "sum(increase(falcosecurity_falco_rules_matches_total{priority=~\"0|1|2\"}[1h]))", "legendFormat": "critical" }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "Dropped Kernel Events (rate)",
+      "description": "Non-zero sustained drops mean Falco is missing syscalls - increase resources if this stays above 0.",
+      "gridPos": { "h": 6, "w": 4, "x": 8, "y": 1 },
+      "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [
+        { "color": "green", "value": null },
+        { "color": "red", "value": 0.01 }
+      ] } }, "overrides": [] },
+      "targets": [
+        { "expr": "sum(rate(falcosecurity_scap_n_drops_total[5m]))", "legendFormat": "drops/s" }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Falco Alerts by Priority",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 1 },
+      "targets": [
+        { "expr": "sum by (priority) (rate(falcosecurity_falco_rules_matches_total[5m]))", "legendFormat": "priority {{priority}}" }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Top Triggered Falco Rules",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 7 },
+      "targets": [
+        { "expr": "topk(10, sum by (rule_name) (increase(falcosecurity_falco_rules_matches_total[15m])))", "legendFormat": "{{rule_name}}" }
+      ]
+    },
+    {
+      "type": "table",
+      "title": "Recent Rule Matches (raw counts)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 9 },
+      "targets": [
+        { "expr": "topk(15, sum by (rule_name, priority, source) (falcosecurity_falco_rules_matches_total))", "format": "table", "instant": true }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Falco Output Delivery (Falcosidekick)",
+      "description": "status!=ok means Falco could not deliver an alert to a downstream output - investigate immediately, you may be blind to events.",
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 15 },
+      "targets": [
+        { "expr": "sum by (destination, status) (rate(falcosecurity_falcosidekick_outputs_total[5m]))", "legendFormat": "{{destination}} - {{status}}" }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Kernel Event Throughput",
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 17 },
+      "targets": [
+        { "expr": "sum(rate(falcosecurity_scap_n_evts_total[5m]))", "legendFormat": "events/s" }
+      ]
+    },
+
+    {
+      "type": "row",
+      "title": "Vulnerabilities & Misconfigurations (Trivy Operator)",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 24 }
+    },
+    {
+      "type": "stat",
+      "title": "Critical CVEs (cluster-wide)",
+      "gridPos": { "h": 6, "w": 4, "x": 0, "y": 25 },
+      "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [
+        { "color": "green", "value": null },
+        { "color": "orange", "value": 1 },
+        { "color": "red", "value": 10 }
+      ] } }, "overrides": [] },
+      "targets": [
+        { "expr": "sum(trivy_image_vulnerabilities{severity=\"Critical\"})", "legendFormat": "critical" }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "High CVEs (cluster-wide)",
+      "gridPos": { "h": 6, "w": 4, "x": 4, "y": 25 },
+      "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [
+        { "color": "green", "value": null },
+        { "color": "yellow", "value": 1 },
+        { "color": "red", "value": 25 }
+      ] } }, "overrides": [] },
+      "targets": [
+        { "expr": "sum(trivy_image_vulnerabilities{severity=\"High\"})", "legendFormat": "high" }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "Critical Config Audit Findings",
+      "gridPos": { "h": 6, "w": 4, "x": 8, "y": 25 },
+      "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [
+        { "color": "green", "value": null },
+        { "color": "red", "value": 1 }
+      ] } }, "overrides": [] },
+      "targets": [
+        { "expr": "sum(trivy_resource_configaudits{severity=\"Critical\"})", "legendFormat": "critical" }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "Risky RBAC Bindings (Crit/High)",
+      "gridPos": { "h": 6, "w": 4, "x": 12, "y": 25 },
+      "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute", "steps": [
+        { "color": "green", "value": null },
+        { "color": "red", "value": 1 }
+      ] } }, "overrides": [] },
+      "targets": [
+        { "expr": "sum(trivy_role_rbacassessments{severity=~\"Critical|High\"})", "legendFormat": "risky bindings" }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "CVE Count by Severity Over Time",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 31 },
+      "targets": [
+        { "expr": "sum by (severity) (trivy_image_vulnerabilities)", "legendFormat": "{{severity}}" }
+      ]
+    },
+    {
+      "type": "table",
+      "title": "Most Vulnerable Images",
+      "gridPos": { "h": 9, "w": 12, "x": 0, "y": 39 },
+      "targets": [
+        { "expr": "topk(15, sum by (namespace, image_repository, image_tag, severity) (trivy_image_vulnerabilities > 0))", "format": "table", "instant": true }
+      ]
+    },
+    {
+      "type": "table",
+      "title": "Config Audit Failures by Resource",
+      "gridPos": { "h": 9, "w": 12, "x": 12, "y": 39 },
+      "targets": [
+        { "expr": "topk(15, sum by (namespace, name, severity) (trivy_resource_configaudits > 0))", "format": "table", "instant": true }
+      ]
+    }
+  ]
+}
