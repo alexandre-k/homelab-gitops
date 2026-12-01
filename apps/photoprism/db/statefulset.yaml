@@ -23,7 +23,7 @@ spec:
       terminationGracePeriodSeconds: 60   # matches stop_grace_period: 1m
       containers:
         - name: mariadb
-          image: docker.io/library/mariadb:11.4
+          image: docker.io/library/mariadb:13.1
           ports:
             - containerPort: 3306
               name: mysql
