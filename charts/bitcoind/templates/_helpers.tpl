@@ -1,0 +1,23 @@
+{{- define "bitcoind.name" -}}
+{{- .Chart.Name -}}
+{{- end -}}
+
+{{- define "bitcoind.fullname" -}}
+{{- if .Values.fullnameOverride -}}
+{{- .Values.fullnameOverride | trunc 63 | trimSuffix "-" -}}
+{{- else -}}
+{{- printf "%s-%s" .Release.Name (include "bitcoind.name" .) | trunc 63 | trimSuffix "-" -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "bitcoind.labels" -}}
+app.kubernetes.io/name: {{ include "bitcoind.name" . }}
+app.kubernetes.io/instance: {{ .Release.Name }}
+helm.sh/chart: {{ .Chart.Name }}-{{ .Chart.Version }}
+app.kubernetes.io/managed-by: {{ .Release.Service }}
+{{- end -}}
+
+{{- define "bitcoind.selectorLabels" -}}
+app.kubernetes.io/name: {{ include "bitcoind.name" . }}
+app.kubernetes.io/instance: {{ .Release.Name }}
+{{- end -}}

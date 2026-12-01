@@ -1,0 +1,142 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "bitcoind.fullname" . }}
+  labels:
+    {{- include "bitcoind.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "bitcoind.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "bitcoind.selectorLabels" . | nindent 8 }}
+    spec:
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      initContainers:
+      - name: fix-tor-permissions
+        image: "busybox:latest"
+        command: 
+          - sh
+          - -c
+          - |
+            chown -R 1000:1000 /var/lib/tor
+            chmod 700 /var/lib/tor
+            chmod 700 /var/lib/tor/bitcoin-service
+        volumeMounts:
+          - name: tor-data
+            mountPath: /var/lib/tor
+        securityContext:
+          runAsUser: 0
+      - name: fix-bitcoin-permissions
+        image: "busybox:latest"
+        command: ["sh", "-c", "chown -R 1000:1000 /data"]
+        volumeMounts:
+          - name: data
+            mountPath: /data
+        securityContext:
+          runAsUser: 0
+      containers:
+        - name: bitcoind
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["bitcoind"]
+          args:
+              - -conf=/data/bitcoin.conf
+              - -datadir=/data
+            {{- range .Values.extraArgs }}
+            - {{ . }}
+            {{- end }}
+          ports:
+            - name: p2p
+              containerPort: 8333
+              protocol: TCP
+            - name: rpc
+              containerPort: 8332
+              protocol: TCP
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: conf
+              mountPath: /data/bitcoin.conf
+              subPath: bitcoin.conf
+          {{- with .Values.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+
+        # ── Tor sidecar ──
+        - name: tor
+          image: "lncm/tor:0.4.7.9"
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: socks
+              containerPort: 9050
+              protocol: TCP
+            - name: control
+              containerPort: 9051
+              protocol: TCP
+          volumeMounts:
+            - name: torrc
+              mountPath: /etc/tor/torrc
+              subPath: torrc
+            - name: tor-data
+              mountPath: /var/lib/tor
+          {{- with .Values.tor.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+
+        {{- if .Values.metrics.enabled }}
+        - name: exporter
+          image: "{{ .Values.metrics.image.repository }}:{{ .Values.metrics.image.tag }}"
+          imagePullPolicy: {{ .Values.metrics.image.pullPolicy }}
+          env:
+            - name: RPC_ADDRESS
+              value: "http://127.0.0.1:{{ .Values.service.rpcPort }}"
+            - name: RPC_USER
+              value: {{ .Values.rpc.user | quote }}
+            - name: RPC_PASS
+              value: {{ .Values.rpc.password | quote }}
+          ports:
+            - name: metrics
+              containerPort: {{ .Values.metrics.port }}
+          {{- with .Values.metrics.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+        {{- end }}
+
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ include "bitcoind.fullname" . }}-data
+        - name: conf
+          secret:
+            secretName: {{ include "bitcoind.fullname" . }}-conf
+        # ── Tor volumes ──
+        - name: torrc
+          configMap:
+            name: {{ include "bitcoind.fullname" . }}-torrc
+        - name: tor-data
+          persistentVolumeClaim:
+            claimName: {{ include "bitcoind.fullname" . }}-tor-data

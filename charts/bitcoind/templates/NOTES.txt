@@ -1,0 +1,15 @@
+bitcoind ({{ .Values.image.tag }}) has been deployed as "{{ include "bitcoind.fullname" . }}".
+
+Data directory (persisted on the node at {{ .Values.persistence.hostPath }}):
+  kubectl exec -it deploy/{{ include "bitcoind.fullname" . }} -n {{ .Release.Namespace }} -- bitcoin-cli -conf=/root/.bitcoin/bitcoin.conf getblockchaininfo
+
+Watch sync progress:
+  kubectl logs -f deploy/{{ include "bitcoind.fullname" . }} -n {{ .Release.Namespace }}
+
+RPC and P2P are exposed via the Service "{{ include "bitcoind.fullname" . }}" ({{ .Values.service.type }}):
+  - P2P: {{ .Values.service.p2pPort }}
+  - RPC: {{ .Values.service.rpcPort }}  (never expose this outside your trusted network)
+
+Initial block download will take a significant amount of time and disk space
+(mainnet currently needs 700GB+ unpruned). Set extraConfig: ["prune=<MiB>"] in
+values.yaml if you want a pruned node instead.

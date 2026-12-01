@@ -1,0 +1,85 @@
+image:
+  repository: kmalexandre/bitcoin
+  # NOTE: v31 does not exist on Docker Hub as of writing this chart.
+  # The latest available tag is 30.2. Bump this once v31 (or newer) is released.
+  # Check current tags: https://hub.docker.com/r/blockstream/bitcoind/tags
+  tag: "31.1-2"
+  pullPolicy: IfNotPresent
+
+# mainnet | testnet | signet | regtest
+network: mainnet
+
+rpc:
+  user: bitcoin
+  # Change this. Consider moving to an externally-managed Secret in production
+  # (see persistence/security notes in README.md).
+  password: "changeme-please"
+  # CIDR(s) allowed to reach the RPC port. Restrict this to your cluster's pod
+  # network / trusted callers only — never expose RPC to the internet.
+  allowIp: "10.42.0.0/16"
+
+# Extra raw lines appended to bitcoin.conf, e.g.:
+extraConfig:
+  - "txindex=1"
+  - "prune=0"
+  - "dbcache=4000"
+
+# Extra CLI args passed to bitcoind, e.g.:
+# extraArgs:
+#   - "-printtoconsole"
+extraArgs: []
+
+persistence:
+  hostPath: /external/app-data/bitcoin/data/bitcoin/
+  size: 1100Gi
+  storageClassName: bitcoind-local
+  # Must match the output of `kubectl get nodes` — the local PV is pinned to
+  # this specific node since it's backed by a hostPath on that machine.
+  nodeName: nixos
+
+service:
+  type: ClusterIP
+  p2pPort: 8333
+  rpcPort: 8332
+
+resources: {}
+  # Uncomment and tune for your hardware — bitcoind benefits a lot from more RAM (dbcache):
+  # requests:
+  #   cpu: "1"
+  #   memory: 2Gi
+  # limits:
+  #   memory: 4Gi
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+fullnameOverride: ""
+
+metrics:
+  enabled: true
+  port: 3000
+  image:
+    repository: ghcr.io/primexz/bitcoind-exporter
+    tag: latest
+    pullPolicy: IfNotPresent
+  resources: {}
+  serviceMonitor:
+    interval: 30s
+    # Must match the label kube-prometheus-stack's Prometheus is configured to
+    # select on. Default assumes it was installed with:
+    #   helm upgrade --install monitoring prometheus-community/kube-prometheus-stack -n monitoring
+    # which makes Prometheus look for ServiceMonitors labeled release=monitoring.
+    # Check yours with: kubectl get prometheus -n monitoring -o yaml | grep -A5 serviceMonitorSelector
+    releaseLabel: release
+    releaseValue: monitoring
+
+tor:
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 128Mi
+  storageClassName: ""
