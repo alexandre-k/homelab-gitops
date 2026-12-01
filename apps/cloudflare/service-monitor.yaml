@@ -1,0 +1,15 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: cloudflared
+  namespace: cloudflare
+  labels:
+    release: monitoring
+spec:
+  endpoints:
+    - port: metrics
+      interval: 5s
+      path: /metrics
+  selector:
+    matchLabels:
+      app: cloudflared

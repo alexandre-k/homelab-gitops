@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cloudflared-config
+  namespace: cloudflare
+data:
+  config.yaml: |
+    tunnel: 61210860-a070-4640-b372-7c2676d99426
+    credentials-file: /etc/cloudflared/creds/credentials.json
+    protocol: http2
+    ingress:
+      - hostname: vault.packetwraith.site
+        service: http://vaultwarden.vaultwarden.svc.cluster.local:80
+      - hostname: photoprism.packetwraith.site
+        service: http://photos-photoprism.photos.svc.cluster.local:2342
+      - hostname: fulcrum.packetwraith.site
+        service: http://fulcrum-fulcrum.fulcrum.svc.cluster.local:8081
+      - hostname: electrum.packetwraith.site
+        service: tcp://fulcrum-fulcrum.fulcrum.svc.cluster.local:50001
+      - hostname: attest-gate.packetwraith.site
+        service: http://attest-gate.firebase.svc.cluster.local:80
+      - service: http_status:404

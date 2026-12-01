@@ -1,0 +1,23 @@
+apiVersion: v1
+kind: Secret
+metadata:
+    name: cloudflared-creds
+    namespace: cloudflare
+type: Opaque
+data:
+    credentials.json: ENC[AES256_GCM,data:afuNp1wMXn+nSgSqUGbfkBYXupWug77C1+Vtlx9qezj/j+jtL8jII2iajSy13Xc+Co2nGNts1OyVBmcZH6LdPYACm12AFZurKoyOLj6wxejPEw+ey8AaaKUlSvmuOiyqN5qL5y/6OyPx/EYKPjNAswlPM6zEUPJ+j/j7vXGwSZsp+zivZhc7ACWgnaWTs7ai73DwZ03kz+2TAwSbvkP7wmDXO/ACevaYAoA4k65B70BaBDFyl77CIw+5uN22TBfufsCcpr2OssRTLoHiBxg+O5lzpOYf0GDdNGp8s0Rh/Mi7dc204lNhey9HCtQ=,iv:WYiQd7jPn4z1sku0NhB+fJGvP6ESbN56fS3ve7BUd8k=,tag:jjrx3pt3YYueaf+EkbHa5g==,type:str]
+sops:
+    age:
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBRS2ljTlBaZ3lWTDZtaGk2
+            WWxrUWQ4SGxBN29iaDNRUUFaVHVyeklhbUhVCkkvMGE4YWk2Wm94SHNRc3RUZ3pH
+            aWtWWnFXcDZ2SmxxZklRL1pLVmpZZHMKLS0tIGE5eiszdXRFNFhJc0ZqWjM2bWsx
+            QWFadE5ndGM3SFRtVWlmLzA1WWxoU2sK+GDwoTB/0qpmm9q3wqoKZvIQpAFazimv
+            YGknGMksFyys2oIzSH6/SFKg9Y57/rBto/EbAfOPJA36MXc5BAtqUA==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age1fkr2l5egy2f6k7yn84vs7p3uyej3pfcjf4uk0xw95xra0t9pndpsrhary4
+    encrypted_regex: ^(data|stringData)$
+    lastmodified: "2026-12-01T02:42:15Z"
+    mac: ENC[AES256_GCM,data:Lfv1kMk0LaG0SVoMYZp011Xkp3j7i2IUXyM2Y0EeB96OlZ0lAvWDt4/RyJ/+OL8zWqFeamTfi8PYUm9bjejFGJJJg8oGvQQgcIBsPHOOT6gJyHXshTODT18KJ2nQLg1DA9qqjJieJaFQcGlahCsCD4eHM/UILotRGssxv1K+rhE=,iv:Sq70nP7OxrXNqC9pYP4NAWJSiWt1c4xKjCkGyXkcLNs=,tag:yUZw6/Bay/bJuIrqDyB1ZQ==,type:str]
+    version: 3.13.3
