@@ -9,7 +9,7 @@ image:
 
   web:
     repository: ghcr.io/bisq-network/bisq2-api-web-ui
-    tag: 2.1.11.2
+    tag: 2.1.16.0
     digest: sha256:86b93c3b99661bed88011842b2e02504147546687af62b86fdd0a4a5e937add4
     pullPolicy: IfNotPresent
 
