@@ -19,4 +19,6 @@ data:
         service: tcp://fulcrum-fulcrum.fulcrum.svc.cluster.local:50001
       - hostname: attest-gate.packetwraith.site
         service: http://attest-gate.firebase.svc.cluster.local:80
+      - hostname: matrix.packetwraith.site
+        service: http://matrix.matrix.svc.cluster.local:80
       - service: http_status:404

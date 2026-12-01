@@ -1,0 +1,47 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: matrix
+  namespace: matrix
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate   # Required: RocksDB holds an exclusive lock on the data dir
+  selector:
+    matchLabels:
+      app: matrix
+  template:
+    metadata:
+      labels:
+        app: matrix
+    spec:
+      securityContext:
+        fsGroup: 1000
+        runAsUser: 1000
+      containers:
+        - name: continuwuity
+          image: forgejo.ellis.link/continuwuation/continuwuity:latest
+          ports:
+            - containerPort: 6167
+              name: http
+          env:
+            - name: CONTINUWUITY_SERVER_NAME
+              value: "packetwraith.site"
+            - name: CONTINUWUITY_DATABASE_PATH
+              value: "/external/app-data/matrix"
+            - name: CONTINUWUITY_PORT
+              value: "6167"
+            - name: CONTINUWUITY_ADDRESS
+              value: "0.0.0.0"
+            - name: CONTINUWUITY_ALLOW_REGISTRATION
+              value: "false"
+            - name: CONTINUWUITY_ALLOW_FEDERATION
+              value: "true"
+          volumeMounts:
+            - name: data
+              mountPath: /external/app-data/matrix
+      volumes:
+        - name: data
+          hostPath:
+            path: /external/app-data/matrix
+            type: DirectoryOrCreate
