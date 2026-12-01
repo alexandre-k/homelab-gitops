@@ -1,0 +1,78 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postmoogle
+  namespace: matrix
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: postmoogle
+  template:
+    metadata:
+      labels:
+        app: postmoogle
+    spec:
+      containers:
+        - name: postmoogle
+          image: registry.gitlab.com/etke.cc/postmoogle:latest
+          ports:
+            - containerPort: 29329
+              name: appservice
+            - containerPort: 2525
+              name: smtp
+          env:
+            - name: POSTMOOGLE_HOMESERVER
+              value: "http://continuwuity.matrix.svc.cluster.local:8008"
+            - name: POSTMOOGLE_SERVER_NAME
+              value: "packetwraith.site"
+            - name: POSTMOOGLE_DOMAIN
+              value: "mail.packetwraith.site"
+            - name: POSTMOOGLE_APPSERVICE_ADDRESS
+              value: "http://postmoogle.matrix.svc.cluster.local:29329"
+            - name: POSTMOOGLE_APPSERVICE_PORT
+              value: "29329"
+            - name: POSTMOOGLE_SMTP_PORT
+              value: "2525"
+            - name: POSTMOOGLE_DATA_DIR
+              value: "/data"
+            - name: POSTMOOGLE_ADMINS
+              value: "@alex:packetwraith.site"
+            # Generate 64-char random hex tokens for AS_TOKEN and HS_TOKEN:
+            - name: POSTMOOGLE_AS_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: postmoogle-secrets
+                  key: as-token
+            - name: POSTMOOGLE_HS_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: postmoogle-secrets
+                  key: hs-token
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          hostPath:
+            path: /external/app-data/matrix/matrix-email
+            type: DirectoryOrCreate
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postmoogle
+  namespace: matrix
+spec:
+  type: ClusterIP
+  selector:
+    app: postmoogle
+  ports:
+    - name: appservice
+      port: 29329
+      targetPort: 29329
+    - name: smtp
+      port: 25
+      targetPort: 2525

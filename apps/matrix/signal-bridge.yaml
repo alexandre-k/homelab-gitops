@@ -1,0 +1,48 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mautrix-signal
+  namespace: matrix
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate   # SQLite database requires single-writer access
+  selector:
+    matchLabels:
+      app: mautrix-signal
+  template:
+    metadata:
+      labels:
+        app: mautrix-signal
+    spec:
+      securityContext:
+        fsGroup: 1337
+        runAsUser: 1337
+      containers:
+        - name: mautrix-signal
+          image: dock.mau.dev/mautrix/signal:latest
+          ports:
+            - containerPort: 29328
+              name: appservice
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          hostPath:
+            path: /external/app-data/matrix/matrix-signal
+            type: DirectoryOrCreate
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mautrix-signal
+  namespace: matrix
+spec:
+  type: ClusterIP
+  selector:
+    app: mautrix-signal
+  ports:
+    - name: appservice
+      port: 29328
+      targetPort: 29328
