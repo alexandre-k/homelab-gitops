@@ -1,0 +1,114 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: photos
+  namespace: photos
+spec:
+  interval: 10m
+  chart:
+    spec:
+      chart: ./charts/photoprism-plus
+      sourceRef:
+        kind: GitRepository
+        name: flux-system
+        namespace: flux-system
+      reconcileStrategy: Revision
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  valuesFrom:
+    - kind: Secret
+      name: photoprism-secrets
+      valuesKey: values.yaml
+  values:
+    image:
+      repository: photoprism/photoprism
+      tag: "261007"
+      pullPolicy: IfNotPresent
+
+    database:
+      driver: mysql
+      server: "photoprism-mariadb.photos.svc.cluster.local:3306"
+      name: photoprism
+      user: photoprism
+
+    config:
+      PHOTOPRISM_ORIGINALS_LIMIT: "10000"
+      PHOTOPRISM_HTTP_COMPRESSION: "gzip"
+      PHOTOPRISM_HTTP_PORT: "2342"
+      PHOTOPRISM_SITE_URL: "https://photoprism.al3xandr3.space"
+      PHOTOPRISM_SITE_TITLE: "PhotoPrism"
+      PHOTOPRISM_SITE_CAPTION: "Digital Asset Management"
+      PHOTOPRISM_SITE_DESCRIPTION: ""
+      PHOTOPRISM_SITE_AUTHOR: ""
+      PHOTOPRISM_DISABLE_TLS: "true"
+      PHOTOPRISM_SESSION_MAXAGE: 604800
+
+    securityContext:
+      allowPrivilegeEscalation: true
+      runAsNonRoot: false
+      runAsUser: 0
+      runAsGroup: 0
+      capabilities:
+        add:
+          - CHOWN
+          - SETGID
+          - SETUID
+
+    podSecurityContext:
+      fsGroup: 0
+
+    service:
+      type: ClusterIP
+      port: 2342
+
+    persistence:
+      storageClassName: manual
+      originals:
+        size: 100Gi
+      storage:
+        size: 50Gi
+
+    ingress:
+      enabled: true
+      className: nginx
+      annotations:
+        nginx.ingress.kubernetes.io/proxy-pass-headers: "Authorization"
+        acme.cert-manager.io/http01-edit-in-place: "true"
+        cert-manager.io/cluster-issuer: "letsencrypt-prod"
+        nginx.ingress.kubernetes.io/ssl-redirect: "false"
+        nginx.ingress.kubernetes.io/force-ssl-redirect: "false"
+        nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+        nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+        nginx.ingress.kubernetes.io/configuration-snippet: |
+          proxy_set_header Upgrade $http_upgrade;
+          proxy_set_header Connection "Upgrade";
+      hosts:
+        - host: photoprism.al3xandr3.space
+          paths:
+            - path: /
+              pathType: Prefix
+      tls:
+        - hosts:
+            - photoprism.al3xandr3.space
+          secretName: photoprism-tls
+
+    livenessProbe:
+      httpGet:
+        path: /api/v1/status
+        port: 2342
+      initialDelaySeconds: 60
+      periodSeconds: 30
+      failureThreshold: 3
+
+    readinessProbe:
+      httpGet:
+        path: /api/v1/status
+        port: 2342
+      initialDelaySeconds: 30
+      periodSeconds: 10
+
+    terminationGracePeriodSeconds: 60

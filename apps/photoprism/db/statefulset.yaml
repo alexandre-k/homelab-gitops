@@ -1,0 +1,58 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: photoprism-mariadb
+  namespace: photos
+  labels:
+    app: photoprism-mariadb
+spec:
+  serviceName: photoprism-mariadb
+  replicas: 1
+  selector:
+    matchLabels:
+      app: photoprism-mariadb
+  template:
+    metadata:
+      labels:
+        app: photoprism-mariadb
+    spec:
+      # matches user: '1000:1000' in compose
+      securityContext:
+        fsGroup: 1000
+        runAsUser: 1000
+      terminationGracePeriodSeconds: 60   # matches stop_grace_period: 1m
+      containers:
+        - name: mariadb
+          image: docker.io/library/mariadb:11.4
+          ports:
+            - containerPort: 3306
+              name: mysql
+          env:
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: photoprism-secrets
+                  key: root-password
+            - name: MYSQL_DATABASE
+              value: "photoprism"
+            - name: MYSQL_USER
+              value: "photoprism"
+            - name: MYSQL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: photoprism-secrets
+                  key: password
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/mysql
+            - name: config
+              mountPath: /etc/mysql/conf.d/custom.cnf
+              subPath: custom.cnf
+      volumes:
+        - name: data
+          hostPath:
+            path: /external/app-data/photoprism/database
+            type: DirectoryOrCreate
+        - name: config
+          configMap:
+            name: photoprism-mariadb-config

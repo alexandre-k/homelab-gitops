@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: photoprism-mariadb-config
+  namespace: photos
+data:
+  custom.cnf: |
+    [mysqld]
+    transaction-isolation     = READ-COMMITTED
+    character-set-server      = utf8mb4
+    collation-server          = utf8mb4_unicode_ci
+    max-connections           = 512
+    innodb-rollback-on-timeout = OFF
+    innodb-lock-wait-timeout  = 50
