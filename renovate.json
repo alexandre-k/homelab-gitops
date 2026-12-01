@@ -3,7 +3,7 @@
   "extends": [
     "config:recommended"
   ],
-  "prHourlyLimit": 0,
+  "prHourlyLimit": 20,
   "prConcurrentLimit": 20,
   "minimumReleaseAge": "0 days",
   "kubernetes": {
