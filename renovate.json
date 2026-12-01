@@ -38,7 +38,9 @@
       "matchPackageNames": ["*"],
       "automerge": true,
       "automergeType": "pr",
-      "platformAutomerge": true
+      "platformAutomerge": true,
+      "automergeStrategy": "squash",
+      "rebaseWhen": "auto"
     },
     {
       "description": "Block auto-merge for database images, charts, and manifests",
