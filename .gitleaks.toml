@@ -1,16 +1,22 @@
 [extend]
 useDefault = true
 
+[[allowlists]]
+description = "Ignore SOPS configuration file (contains only public age recipients)"
+paths = [
+  '''^\.sops\.ya?ml$''',
+]
+
 [[rules]]
 id = "unencrypted-sops-secret"
 description = "Detect plaintext values inside *.sops.yaml files"
-path = '''.*\.sops\.ya?ml$'''
-regex = '''^\s*[A-Za-z0-9_.-]+:\s*[^\s|>{\[#].*'''
+path = '''.+\.sops\.ya?ml$'''
+regex = '''^[ \t]*[A-Za-z0-9_.-]+:[ \t]*[^\s|>{\[#].*'''
 
 [[rules.allowlists]]
 description = "Allow SOPS ciphertext and standard Kubernetes/SOPS metadata keys"
 regexTarget = "line"
 regexes = [
   '''ENC\[AES256_GCM,''',
-  '''^\s*(apiVersion|kind|metadata|name|namespace|labels|annotations|type|data|stringData|sops|kms|gcp_kms|azure_kv|hc_vault|age|lastmodified|mac|pgp|unencrypted_regex|encrypted_regex|version|enc|recipient):''',
+  '''^[ \t]*(apiVersion|kind|metadata|name|namespace|labels|annotations|type|data|stringData|sops|kms|gcp_kms|azure_kv|hc_vault|age|lastmodified|mac|pgp|unencrypted_regex|encrypted_regex|version|enc|recipient):''',
 ]
