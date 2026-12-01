@@ -56,7 +56,7 @@ spec:
 
       barkd:
         repository: secondark/bark
-        tag: "linux-amd64-nightly-2026-11-13"
+        tag: "linux-amd64-nightly-2026-11-26"
         pullPolicy: IfNotPresent
 
     service:
