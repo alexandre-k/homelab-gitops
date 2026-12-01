@@ -34,7 +34,7 @@ spec:
             - name: CONTINUWUITY_PORT
               value: "8008"
             - name: CONTINUWUITY_ALLOW_REGISTRATION
-              value: "false"
+              value: "true"
             - name: CONTINUWUITY_ALLOW_FEDERATION
               value: "false"
             # Nested TOML sections map to double underscores (__), e.g.:
