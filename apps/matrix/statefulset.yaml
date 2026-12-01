@@ -41,8 +41,8 @@ spec:
             # [global.well_known] client = "https://matrix.packetwraith.site"
             - name: CONTINUWUITY_WELL_KNOWN__CLIENT
                value: "https://matrix.packetwraith.site"
-            # - name: CONTINUWUITY_WELL_KNOWN__SERVER
-            #   value: "matrix.packetwraith.site:443"
+            - name: CONTINUWUITY_WELL_KNOWN__SERVER
+              value: "matrix.packetwraith.site:443"
           volumeMounts:
             - name: data
               mountPath: /var/lib/continuwuity
