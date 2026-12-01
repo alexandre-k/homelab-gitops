@@ -26,7 +26,7 @@ spec:
   values:
     image:
       repository: photoprism/photoprism
-      tag: "261007"
+      tag: "261029"
       pullPolicy: IfNotPresent
 
     database:
