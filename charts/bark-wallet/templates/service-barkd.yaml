@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "bark-wallet.fullname" . }}-barkd
+  labels:
+    {{- include "bark-wallet.labels" . | nindent 4 }}
+    app.kubernetes.io/component: barkd
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "bark-wallet.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: barkd
+  ports:
+    - name: barkd
+      port: {{ .Values.service.barkd.port }}
+      targetPort: {{ .Values.service.barkd.targetPort }}
+      protocol: TCP
+

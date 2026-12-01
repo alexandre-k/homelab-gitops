@@ -1,0 +1,103 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: bark-wallet
+  namespace: bark-wallet
+spec:
+  interval: 10m
+  chart:
+    spec:
+      chart: ./charts/bark-wallet
+      sourceRef:
+        kind: GitRepository
+        name: flux-system
+        namespace: flux-system
+      reconcileStrategy: Revision
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  values:
+    replicaCount: 1
+
+    imagePullSecrets: []
+
+    nameOverride: ""
+    fullnameOverride: "bark-wallet"
+
+    serviceAccount:
+      create: true
+      name: ""
+
+    podSecurityContext: {}
+
+    # The Bark daemon performs its own privilege drop from root to UID/GID 1000.
+    securityContext: {}
+
+    storage:
+      enabled: true
+      # Directory on the Kubernetes node
+      hostPath: /external/app-data/bark-wallet
+      # Creates the directory if it does not already exist
+      type: DirectoryOrCreate
+
+    images:
+      web:
+        repository: secondark/bark-web
+        tag: "0.11.0"
+        pullPolicy: IfNotPresent
+
+      api:
+        repository: secondark/bark-web-api
+        tag: "0.11.0"
+        pullPolicy: IfNotPresent
+
+      barkd:
+        repository: secondark/bark
+        tag: "linux-amd64-nightly-2026-11-13"
+        pullPolicy: IfNotPresent
+
+    service:
+      type: NodePort
+
+      web:
+        port: 4004
+        targetPort: 8080
+
+      api:
+        port: 4001
+        targetPort: 4001
+
+      barkd:
+        port: 4000
+        targetPort: 4000
+
+    api:
+      env:
+        PORT: "4001"
+        WALLET_DIR: /data/.bark
+        WALLET_DATA_PATH: /data/.bark
+        BARKD_URL: http://barkd:4000
+        ARK_SERVER: https://ark.signet.2nd.dev
+        CHAIN_SOURCE: https://esplora.signet.2nd.dev/api
+        BARK_NETWORK: signet
+        BARKD_TOKEN: "" # ◀── Overridden via spec.valuesFrom in apps/bark-wallet/helmrelease.yaml
+
+    ingress:
+      enabled: false
+      className: ""
+      annotations: {}
+      hosts:
+        - host: bark-wallet.al3xandr3.space
+          paths:
+            - path: /
+              pathType: Prefix
+      tls: []
+
+    resources: {}
+
+    nodeSelector: {}
+    tolerations: []
+    affinity: {}

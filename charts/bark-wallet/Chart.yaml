@@ -1,0 +1,10 @@
+apiVersion: v2
+name: bark-wallet
+description: Self-custodial Bitcoin wallet for Lightning, Ark, and on-chain payments
+type: application
+version: 0.1.0
+appVersion: "0.6.0"
+home: https://second.tech
+sources:
+  - https://gitlab.com/ark-bitcoin/labs/bark-web
+

@@ -1,0 +1,59 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "bark-wallet.fullname" . }}-barkd
+  labels:
+    {{- include "bark-wallet.labels" . | nindent 4 }}
+    app.kubernetes.io/component: barkd
+spec:
+  replicas: {{ .Values.replicaCount }}
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "bark-wallet.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: barkd
+  template:
+    metadata:
+      labels:
+        {{- include "bark-wallet.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: barkd
+    spec:
+      serviceAccountName: {{ include "bark-wallet.serviceAccountName" . }}
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: barkd
+          image: {{ include "bark-wallet.image" (dict "image" .Values.images.barkd) }}
+          imagePullPolicy: {{ .Values.images.barkd.pullPolicy }}
+          securityContext:
+            runAsUser: 0
+            runAsGroup: 0
+          command:
+            - /bin/sh
+            - -c
+          args:
+            - >
+              mkdir -p /data/.bark &&
+              chown -R 1000:1000 /data &&
+              exec setpriv --reuid 1000 --regid 1000 --clear-groups
+              /usr/local/bin/barkd
+              --port 4000
+              --host 0.0.0.0
+              --datadir /data/.bark
+              --expose-mnemonic
+          ports:
+            - name: barkd
+              containerPort: 4000
+              protocol: TCP
+          volumeMounts:
+            - name: wallet-data
+              mountPath: /data
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+      volumes:
+        - name: wallet-data
+          persistentVolumeClaim:
+            claimName: {{ include "bark-wallet.fullname" . }}-data
+
