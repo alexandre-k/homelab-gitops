@@ -5,4 +5,10 @@ useDefault = true
 id = "unencrypted-sops-secret"
 description = "Detect *.sops.yaml files missing SOPS encryption metadata"
 path = '''.*\.sops\.ya?ml$'''
-regex = '''(?s)^(?!.*ENC\[AES256_GCM,).*$'''
+regex = '''(?s)\A.+'''
+
+[[rules.allowlists]]
+description = "Allow properly SOPS-encrypted files"
+regexTarget = "match"
+regexes = ['''ENC\[AES256_GCM,''']
+
