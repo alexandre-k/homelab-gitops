@@ -1,0 +1,94 @@
+{{- if .Values.tor.enabled }}
+# ─── Tor SOCKS Proxy Deployment ──────────────────────────────────────────────
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "robosats-client.fullname" . }}-tor
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "robosats-client.labels" . | nindent 4 }}
+    app.kubernetes.io/component: tor
+  {{- with .Values.tor.podAnnotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  replicas: {{ .Values.tor.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "robosats-client.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: tor
+  template:
+    metadata:
+      labels:
+        {{- include "robosats-client.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: tor
+    spec:
+      serviceAccountName: {{ include "robosats-client.serviceAccountName" . }}
+      securityContext:
+        runAsUser: 101
+        runAsGroup: 101
+        fsGroup: 101
+      containers:
+        - name: tor
+          image: "{{ .Values.tor.image.repository }}:{{ .Values.tor.image.tag }}"
+          imagePullPolicy: {{ .Values.tor.image.pullPolicy }}
+          command: ["tor", "-f", "/etc/tor/torrc"]
+          ports:
+            - containerPort: {{ .Values.tor.socksPort }}
+              name: socks
+              protocol: TCP
+          livenessProbe:
+            tcpSocket:
+              port: socks
+            initialDelaySeconds: 30
+            periodSeconds: 15
+            failureThreshold: 6
+          readinessProbe:
+            tcpSocket:
+              port: socks
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          volumeMounts:
+            - name: torrc
+              mountPath: /etc/tor/torrc
+              subPath: torrc
+          resources:
+            {{- toYaml .Values.tor.resources | nindent 12 }}
+      volumes:
+        - name: torrc
+          configMap:
+            name: {{ include "robosats-client.fullname" . }}-torrc
+      {{- with .Values.tor.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tor.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tor.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+---
+# ─── Tor Service ─────────────────────────────────────────────────────────────
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "robosats-client.torServiceName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "robosats-client.labels" . | nindent 4 }}
+    app.kubernetes.io/component: tor
+spec:
+  type: ClusterIP
+  ports:
+    - port: {{ .Values.tor.socksPort }}
+      targetPort: socks
+      protocol: TCP
+      name: socks
+  selector:
+    {{- include "robosats-client.selectorLabels" . | nindent 4 }}
+    app.kubernetes.io/component: tor
+{{- end }}

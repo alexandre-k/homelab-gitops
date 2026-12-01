@@ -1,0 +1,28 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: robosats
+  namespace: robosats
+spec:
+  suspend: true
+  interval: 10m
+  chart:
+    spec:
+      chart: ./charts/robosats
+      sourceRef:
+        kind: GitRepository
+        name: flux-system
+        namespace: flux-system
+      reconcileStrategy: Revision
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  # Uncomment if using robosats-secrets.sops.yaml:
+  # valuesFrom:
+  #   - kind: Secret
+  #     name: robosats-secrets
+  #     valuesKey: values.yaml
+  values: {}

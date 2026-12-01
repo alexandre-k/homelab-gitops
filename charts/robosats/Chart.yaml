@@ -1,0 +1,18 @@
+apiVersion: v2
+name: robosats-client
+description: >
+  Self-hosted RoboSats web client. Two deployments: a Tor SOCKS proxy
+  and the robosats-client nginx app, which reaches Tor by service DNS name.
+type: application
+version: 0.2.0
+appVersion: "v0.8.6-alpha"
+keywords:
+  - bitcoin
+  - lightning
+  - p2p
+  - robosats
+  - tor
+home: https://robosats.org
+sources:
+  - https://github.com/RoboSats/robosats
+  - https://hub.docker.com/r/recksato/robosats-client

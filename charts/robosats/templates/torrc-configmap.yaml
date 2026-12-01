@@ -1,0 +1,16 @@
+{{- if .Values.tor.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "robosats-client.fullname" . }}-torrc
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "robosats-client.labels" . | nindent 4 }}
+    app.kubernetes.io/component: tor
+data:
+  torrc: |
+    SocksPort 0.0.0.0:9050
+    ControlPort 127.0.0.1:9051
+    CookieAuthentication 1
+    Log notice stderr
+{{- end }}

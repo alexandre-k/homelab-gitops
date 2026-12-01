@@ -1,0 +1,96 @@
+# ============================================================
+# RoboSats Web Client — values.yaml
+# ============================================================
+
+global:
+  nameOverride: ""
+  fullnameOverride: ""
+
+# ---------------------------------------------------------------------------
+# RoboSats client
+# ---------------------------------------------------------------------------
+client:
+  image:
+    repository: recksato/robosats-client
+    tag: "v0.8.6-alpha"
+    pullPolicy: IfNotPresent
+
+  replicaCount: 1
+
+  # The image's nginx listens on 12596 (hardcoded in nginx.conf)
+  # All coordinator API calls go through socat → Tor SOCKS on 127.0.0.1:9050
+  # Tor must be enabled for the app to function
+  containerPort: 12596
+
+  service:
+    type: ClusterIP
+    port: 12596
+
+  ingress:
+    enabled: true
+    className: "nginx"
+    annotations:
+      nginx.ingress.kubernetes.io/ssl-redirect: "false"
+      nginx.ingress.kubernetes.io/force-ssl-redirect: "false"
+        # cert-manager.io/cluster-issuer: letsencrypt-prod
+    hosts:
+      - host: robosats.al3xandr3.space
+        paths:
+          - path: /
+            pathType: Prefix
+    tls: []
+    # tls:
+    # - secretName: robosats-tls
+    # hosts:
+    # - robosats.al3xandr3.space
+
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+# ---------------------------------------------------------------------------
+# Tor SOCKS proxy
+# The robosats-client image requires Tor — all coordinator traffic is routed
+# through socat → 127.0.0.1:9050 (hardcoded in the image's startup script).
+# Set enabled: false only if you supply an external Tor SOCKS proxy.
+# ---------------------------------------------------------------------------
+tor:
+  enabled: true
+
+  image:
+    repository: dperson/torproxy
+    tag: "latest"
+    pullPolicy: IfNotPresent
+
+  replicaCount: 1
+  socksPort: 9050
+
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 100m
+      memory: 256Mi
+
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+# ---------------------------------------------------------------------------
+# Service account
+# ---------------------------------------------------------------------------
+serviceAccount:
+  create: true
+  annotations: {}
+  name: ""
