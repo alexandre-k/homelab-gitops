@@ -56,6 +56,16 @@ spec:
                 secretKeyRef:
                   name: postmoogle-secrets
                   key: pickle-key
+          - name: POSTMOOGLE_ENCRYPTION_PICKLE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: postmoogle-secrets
+                  key: pickle-key
+            - name: POSTMOOGLE_PICKLE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: postmoogle-secrets
+                  key: pickle-key
           volumeMounts:
             - name: data
               mountPath: /data
