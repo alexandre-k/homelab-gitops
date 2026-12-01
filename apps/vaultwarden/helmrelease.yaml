@@ -44,10 +44,6 @@ spec:
       tlsSecret: "vaultwarden-tls"    # cert-manager will create this
       additionalAnnotations:
         cert-manager.io/cluster-issuer: "homelab-ca-issuer"   # triggers auto cert creation
-        nginx.ingress.kubernetes.io/ssl-redirect: "false"
-        nginx.ingress.kubernetes.io/force-ssl-redirect: "false"
-        nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
-        nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
         nginx.ingress.kubernetes.io/configuration-snippet: |
           proxy_set_header Upgrade $http_upgrade;
           proxy_set_header Connection "Upgrade";
