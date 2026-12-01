@@ -1,0 +1,169 @@
+## core-lightning Helm chart values
+## Ported from getumbrel/umbrel-apps/core-lightning/docker-compose.yml
+##
+## Three workloads, same as the compose file:
+##   lightningd  -> the actual Core Lightning daemon (elementsproject/lightningd)
+##   app         -> cln-application, the web UI / API gateway in front of lightningd
+##   tor         -> optional Tor daemon, only needed if you want a lightning
+##                  hidden service / .onion access to the REST & gRPC APIs
+##
+## The compose file assumes it's running inside Umbrel, which supplies a
+## Bitcoin node, a shared Tor proxy, and a device domain name. On plain k8s
+## you must supply Bitcoin RPC connection info yourself (see `bitcoind:` below).
+
+global:
+  # Base path used to derive the default hostPath volumes below. Matches
+  # the actual on-disk layout under /external/app-data/core-lightning:
+  #   <hostDataDir>/data/lightningd -> CLN data dir (wallet, channels, hsm_secret!)
+  #   <hostDataDir>/data/app        -> cln-application config dir
+  #   <hostDataDir>/data/tor        -> tor data dir (only used if tor.enabled)
+  hostDataDir: /external/app-data/core-lightning
+
+  # bitcoin | testnet | signet | regtest
+  bitcoinNetwork: bitcoin
+
+  imagePullPolicy: IfNotPresent
+
+# -----------------------------------------------------------------------
+# Storage
+# -----------------------------------------------------------------------
+# hostPath is a direct port of the docker-compose bind mounts and is the
+# simplest way to reuse an existing /external/app-data/core-lightning
+# directory. It requires the pod be scheduled on the node that actually
+# has that path (see storage.nodeSelector), which is fine for a single-node
+# or pinned-node setup but not for a multi-node cluster.
+#
+# Set storage.type to "pvc" instead to use a PersistentVolumeClaim per
+# workload (recommended for multi-node clusters / proper k8s storage).
+storage:
+  type: hostPath   # hostPath | pvc
+
+  # Only used when storage.type=hostPath. Pins the pods to a specific node
+  # so they always land on the node that owns the hostPath data.
+  # Leave empty to disable node pinning (not recommended with hostPath).
+  nodeSelector: {}
+    # kubernetes.io/hostname: my-node
+
+  # Only used when storage.type=pvc
+  pvc:
+    storageClassName: ""   # "" = cluster default
+    lightningdSize: 20Gi
+    appSize: 1Gi
+    torSize: 256Mi
+    accessModes:
+      - ReadWriteOnce
+
+# -----------------------------------------------------------------------
+# External Bitcoin node (required)
+# -----------------------------------------------------------------------
+# docker-compose relied on Umbrel's bundled bitcoind. You need to point
+# this at a reachable bitcoind with RPC enabled.
+bitcoind:
+  host: ""                # e.g. bitcoind.bitcoin.svc.cluster.local
+  rpcPort: 8332
+  rpcUser: ""
+  # Prefer passing the password via an existing Secret (see
+  # bitcoind.existingSecret) rather than plaintext here.
+  rpcPassword: ""
+  # If set, overrides rpcPassword and reads key `rpc-password` from this
+  # existing Secret instead.
+  existingSecret: ""
+
+# -----------------------------------------------------------------------
+# lightningd (the CLN daemon)
+# -----------------------------------------------------------------------
+lightningd:
+  image:
+    repository: elementsproject/lightningd
+    tag: v26.06.6@sha256:094be3630f865c795649d6063a8796afa0f78e82a0c311bb34f2b0bd570c819a
+
+  # Path inside the container where --lightning-dir points (CORE_LIGHTNING_PATH)
+  dataPath: /data/.lightning
+
+  ports:
+    p2p: 9735          # LIGHTNING_HOST peer-to-peer port
+    ws: 7272            # LIGHTNING_WS_PORT - websocket
+    rest: 3010           # CORE_LIGHTNING_REST_PORT - clnrest
+    grpc: 9736           # APP_CORE_LIGHTNING_DAEMON_GRPC_PORT
+
+  # Expose the P2P port outside the cluster so peers can connect to you.
+  # ClusterIP keeps it internal-only; use NodePort/LoadBalancer to accept
+  # inbound peer connections from the public internet.
+  service:
+    type: ClusterIP
+    # type: LoadBalancer   # uncomment to accept public inbound peers
+
+  resources: {}
+    # requests:
+    #   cpu: 250m
+    #   memory: 512Mi
+    # limits:
+    #   memory: 1Gi
+
+  # database-upgrade=true matches the compose file (needed after CLN
+  # version bumps that change the DB schema).
+  extraArgs: []
+    # - --alias=my-node
+    # - --fee-base=1000
+
+# -----------------------------------------------------------------------
+# app (cln-application web UI / API gateway)
+# -----------------------------------------------------------------------
+app:
+  image:
+    repository: ghcr.io/elementsproject/cln-application
+    tag: 26.04@sha256:78f92a973be7e756ad6b3325262ff689512bd2711c80fd5aac5e7f56eb9fb6d7
+
+  # Path inside the container where the app's own config lives (APP_CONFIG_DIR)
+  configPath: /data/config
+
+  # Port the web UI / API listens on (APP_CORE_LIGHTNING_PORT)
+  port: 3001
+
+  # single | multi - APP_SINGLE_SIGN_ON in compose was "true"
+  singleSignOn: true
+
+  # APP_MODE from compose - leave empty to default to whatever the image ships with
+  appMode: ""
+
+  service:
+    type: NodePort
+
+  ingress:
+    enabled: false
+    className: ""
+    annotations: {}
+    host: cln.example.com
+    tls:
+      enabled: false
+      secretName: ""
+
+  resources: {}
+
+# -----------------------------------------------------------------------
+# tor (optional hidden-service access)
+# -----------------------------------------------------------------------
+tor:
+  enabled: false
+
+  image:
+    repository: ghcr.io/getumbrel/tor
+    tag: 0.4.9.11@sha256:e382b8629c0dfef6ceb396b062622d4e4e955b19d6f16b883fd2c0723ad5671a
+
+  socksPort: 9050
+  controlPort: 9051
+
+  # TOR_PASSWORD in compose - the tor control-port password, passed to
+  # lightningd as --tor-service-password so it can authenticate to Tor's
+  # control port and provision the hidden service. Set via existingSecret
+  # in production instead of plaintext here.
+  controlPassword: ""
+  existingSecret: ""
+
+  # torrc's HashedControlPassword must be the *hash* of controlPassword
+  # above, not the plaintext. Generate it with:
+  #   docker run --rm ghcr.io/getumbrel/tor:0.4.9.11 tor --hash-password '<controlPassword>'
+  # and paste the "16:XXXX..." output here.
+  controlPasswordHash: ""
+
+  resources: {}

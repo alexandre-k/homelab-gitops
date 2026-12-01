@@ -1,0 +1,218 @@
+{{- if eq .Values.storage.type "pvc" }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "core-lightning.fullname" . }}-app-config
+  labels:
+    {{- include "core-lightning.labels" . | nindent 4 }}
+spec:
+  accessModes:
+    {{- toYaml .Values.storage.pvc.accessModes | nindent 4 }}
+  {{- if .Values.storage.pvc.storageClassName }}
+  storageClassName: {{ .Values.storage.pvc.storageClassName }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.storage.pvc.appSize }}
+---
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "core-lightning.fullname" . }}-app
+  labels:
+    {{- include "core-lightning.selectorLabels" (dict "root" . "component" "app") | nindent 4 }}
+    {{- include "core-lightning.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "core-lightning.selectorLabels" (dict "root" . "component" "app") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "core-lightning.selectorLabels" (dict "root" . "component" "app") | nindent 8 }}
+    spec:
+      {{- if and (eq .Values.storage.type "hostPath") .Values.storage.nodeSelector }}
+      nodeSelector:
+        {{- toYaml .Values.storage.nodeSelector | nindent 8 }}
+      {{- end }}
+      # cln-application only retries its websocket connection to lightningd
+      # a handful of times on startup, then gives up for good until the pod
+      # is restarted. lightningd can take minutes to become ready (see the
+      # readinessProbe on the lightningd Deployment), so block here until
+      # its ws and rest ports are actually accepting connections before
+      # starting the app - this is what prevents the race that caused the
+      # "Failed to reconnect after 5 attempts" error.
+      initContainers:
+        - name: wait-for-lightningd
+          image: busybox:1.36
+          command:
+            - sh
+            - -c
+            - |
+              until nc -z {{ include "core-lightning.lightningdHost" . }} {{ .Values.lightningd.ports.ws }} && \
+                    nc -z {{ include "core-lightning.lightningdHost" . }} {{ .Values.lightningd.ports.rest }}; do
+                echo "waiting for lightningd ws/rest ports..."
+                sleep 5
+              done
+      containers:
+        - name: app
+          image: "{{ .Values.app.image.repository }}:{{ .Values.app.image.tag }}"
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          command: ["npm", "run", "start"]
+          env:
+            - name: APP_SINGLE_SIGN_ON
+              value: {{ .Values.app.singleSignOn | quote }}
+            - name: APP_HOST
+              value: "0.0.0.0"
+            - name: APP_PORT
+              value: {{ .Values.app.port | quote }}
+            - name: BITCOIN_NETWORK
+              value: {{ .Values.global.bitcoinNetwork | quote }}
+            - name: LIGHTNING_HOST
+              value: {{ include "core-lightning.lightningdHost" . }}
+            - name: LIGHTNING_WS_HOST
+              value: {{ include "core-lightning.lightningdHost" . }}
+            {{- if .Values.tor.enabled }}
+            - name: LIGHTNING_TOR_HOST
+              value: ""   # populate with the .onion address lightningd prints on first start
+            - name: LIGHTNING_WS_TOR_HOST
+              value: ""
+            - name: LIGHTNING_REST_TOR_HOST
+              value: ""
+            - name: LIGHTNING_GRPC_TOR_HOST
+              value: ""
+            {{- end }}
+            - name: APP_CONNECT
+              value: "COMMANDO"
+            {{- if .Values.app.appMode }}
+            - name: APP_MODE
+              value: {{ .Values.app.appMode | quote }}
+            {{- end }}
+            - name: LIGHTNING_DATA_DIR
+              value: {{ .Values.lightningd.dataPath }}
+            - name: APP_CONFIG_FILE
+              value: "{{ .Values.app.configPath }}/config.json"
+            # lightningd writes its commando rune/pubkey vars to
+            # .commando-env at the ROOT of the lightning-dir (NOT inside the
+            # per-network subfolder, and not named commando.conf - confirmed
+            # against a real data dir: <lightning-dir>/.commando-env).
+            - name: LIGHTNING_VARS_FILE
+              value: "{{ .Values.lightningd.dataPath }}/.commando-env"
+            - name: LIGHTNING_WS_PROTOCOL
+              value: "ws"
+            - name: LIGHTNING_WS_PORT
+              value: {{ .Values.lightningd.ports.ws | quote }}
+            - name: LIGHTNING_WS_CLIENT_KEY_FILE
+              value: "{{ .Values.lightningd.dataPath }}/{{ .Values.global.bitcoinNetwork }}/client-key.pem"
+            - name: LIGHTNING_WS_CLIENT_CERT_FILE
+              value: "{{ .Values.lightningd.dataPath }}/{{ .Values.global.bitcoinNetwork }}/client.pem"
+            - name: LIGHTNING_WS_CA_CERT_FILE
+              value: "{{ .Values.lightningd.dataPath }}/{{ .Values.global.bitcoinNetwork }}/ca.pem"
+            - name: LIGHTNING_REST_PROTOCOL
+              value: "https"
+            - name: LIGHTNING_REST_HOST
+              value: {{ .Values.app.ingress.host | default (include "core-lightning.lightningdHost" .) | quote }}
+            - name: LIGHTNING_REST_PORT
+              value: {{ .Values.lightningd.ports.rest | quote }}
+            - name: LIGHTNING_REST_CLIENT_KEY_FILE
+              value: "{{ .Values.lightningd.dataPath }}/{{ .Values.global.bitcoinNetwork }}/client-key.pem"
+            - name: LIGHTNING_REST_CLIENT_CERT_FILE
+              value: "{{ .Values.lightningd.dataPath }}/{{ .Values.global.bitcoinNetwork }}/client.pem"
+            - name: LIGHTNING_REST_CA_CERT_FILE
+              value: "{{ .Values.lightningd.dataPath }}/{{ .Values.global.bitcoinNetwork }}/ca.pem"
+            - name: LIGHTNING_GRPC_HOST
+              value: {{ include "core-lightning.lightningdHost" . }}
+            - name: LIGHTNING_GRPC_PORT
+              value: {{ .Values.lightningd.ports.grpc | quote }}
+            - name: LIGHTNING_GRPC_PROTO_PATH
+              value: "https://github.com/ElementsProject/lightning/tree/master/cln-grpc/proto"
+            - name: LIGHTNING_GRPC_CLIENT_KEY_FILE
+              value: "{{ .Values.lightningd.dataPath }}/{{ .Values.global.bitcoinNetwork }}/client-key.pem"
+            - name: LIGHTNING_GRPC_CLIENT_CERT_FILE
+              value: "{{ .Values.lightningd.dataPath }}/{{ .Values.global.bitcoinNetwork }}/client.pem"
+            - name: LIGHTNING_GRPC_CA_CERT_FILE
+              value: "{{ .Values.lightningd.dataPath }}/{{ .Values.global.bitcoinNetwork }}/ca.pem"
+          ports:
+            - name: http
+              containerPort: {{ .Values.app.port }}
+          volumeMounts:
+            - name: config
+              mountPath: {{ .Values.app.configPath }}
+            - name: lightningd-data
+              mountPath: {{ .Values.lightningd.dataPath }}
+              readOnly: true
+          resources:
+            {{- toYaml .Values.app.resources | nindent 12 }}
+      volumes:
+        - name: config
+          {{- if eq .Values.storage.type "pvc" }}
+          persistentVolumeClaim:
+            claimName: {{ include "core-lightning.fullname" . }}-app-config
+          {{- else }}
+          hostPath:
+            path: {{ .Values.global.hostDataDir }}/data/app
+            type: DirectoryOrCreate
+          {{- end }}
+        - name: lightningd-data
+          {{- if eq .Values.storage.type "pvc" }}
+          persistentVolumeClaim:
+            claimName: {{ include "core-lightning.fullname" . }}-lightningd-data
+          {{- else }}
+          hostPath:
+            path: {{ .Values.global.hostDataDir }}/data/lightningd
+            type: DirectoryOrCreate
+          {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "core-lightning.fullname" . }}-app
+  labels:
+    {{- include "core-lightning.selectorLabels" (dict "root" . "component" "app") | nindent 4 }}
+    {{- include "core-lightning.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.app.service.type }}
+  selector:
+    {{- include "core-lightning.selectorLabels" (dict "root" . "component" "app") | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.app.port }}
+      targetPort: http
+{{- if .Values.app.ingress.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "core-lightning.fullname" . }}-app
+  labels:
+    {{- include "core-lightning.labels" . | nindent 4 }}
+  {{- with .Values.app.ingress.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- if .Values.app.ingress.className }}
+  ingressClassName: {{ .Values.app.ingress.className }}
+  {{- end }}
+  {{- if .Values.app.ingress.tls.enabled }}
+  tls:
+    - hosts:
+        - {{ .Values.app.ingress.host }}
+      secretName: {{ .Values.app.ingress.tls.secretName }}
+  {{- end }}
+  rules:
+    - host: {{ .Values.app.ingress.host }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "core-lightning.fullname" . }}-app
+                port:
+                  number: {{ .Values.app.port }}
+{{- end }}

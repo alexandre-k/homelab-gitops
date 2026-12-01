@@ -1,0 +1,20 @@
+apiVersion: v2
+name: core-lightning
+description: >
+  Core Lightning (CLN) node + web UI (cln-application) + optional Tor,
+  ported from the getumbrel/umbrel-apps core-lightning docker-compose stack.
+type: application
+version: 0.1.0
+appVersion: "26.04"
+keywords:
+  - bitcoin
+  - lightning
+  - core-lightning
+  - cln
+home: https://github.com/ElementsProject/lightning
+sources:
+  - https://github.com/getumbrel/umbrel-apps/tree/master/core-lightning
+  - https://github.com/ElementsProject/lightning
+  - https://github.com/ElementsProject/cln-application
+maintainers:
+  - name: your-name-here

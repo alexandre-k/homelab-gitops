@@ -1,0 +1,100 @@
+{{- if .Values.tor.enabled }}
+{{- if eq .Values.storage.type "pvc" }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "core-lightning.fullname" . }}-tor-data
+  labels:
+    {{- include "core-lightning.labels" . | nindent 4 }}
+spec:
+  accessModes:
+    {{- toYaml .Values.storage.pvc.accessModes | nindent 4 }}
+  {{- if .Values.storage.pvc.storageClassName }}
+  storageClassName: {{ .Values.storage.pvc.storageClassName }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.storage.pvc.torSize }}
+---
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "core-lightning.fullname" . }}-tor
+  labels:
+    {{- include "core-lightning.selectorLabels" (dict "root" . "component" "tor") | nindent 4 }}
+    {{- include "core-lightning.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "core-lightning.selectorLabels" (dict "root" . "component" "tor") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "core-lightning.selectorLabels" (dict "root" . "component" "tor") | nindent 8 }}
+    spec:
+      {{- if and (eq .Values.storage.type "hostPath") .Values.storage.nodeSelector }}
+      nodeSelector:
+        {{- toYaml .Values.storage.nodeSelector | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+      containers:
+        - name: tor
+          image: "{{ .Values.tor.image.repository }}:{{ .Values.tor.image.tag }}"
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          env:
+            - name: HOME
+              value: "/tmp"
+          ports:
+            - name: socks
+              containerPort: {{ .Values.tor.socksPort }}
+            - name: control
+              containerPort: {{ .Values.tor.controlPort }}
+          volumeMounts:
+            - name: torrc
+              mountPath: /etc/tor/torrc
+              subPath: torrc
+              readOnly: true
+            - name: data
+              mountPath: /data
+          resources:
+            {{- toYaml .Values.tor.resources | nindent 12 }}
+      volumes:
+        - name: torrc
+          configMap:
+            name: {{ include "core-lightning.fullname" . }}-tor-config
+        - name: data
+          {{- if eq .Values.storage.type "pvc" }}
+          persistentVolumeClaim:
+            claimName: {{ include "core-lightning.fullname" . }}-tor-data
+          {{- else }}
+          hostPath:
+            path: {{ .Values.global.hostDataDir }}/data/tor
+            type: DirectoryOrCreate
+          {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "core-lightning.torHost" . }}
+  labels:
+    {{- include "core-lightning.selectorLabels" (dict "root" . "component" "tor") | nindent 4 }}
+    {{- include "core-lightning.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "core-lightning.selectorLabels" (dict "root" . "component" "tor") | nindent 4 }}
+  ports:
+    - name: socks
+      port: {{ .Values.tor.socksPort }}
+      targetPort: socks
+    - name: control
+      port: {{ .Values.tor.controlPort }}
+      targetPort: control
+{{- end }}

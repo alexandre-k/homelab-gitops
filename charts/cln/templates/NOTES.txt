@@ -1,0 +1,34 @@
+Core Lightning has been deployed.
+
+Workloads:
+  - {{ include "core-lightning.fullname" . }}-lightningd   (the CLN node)
+  - {{ include "core-lightning.fullname" . }}-app           (web UI, port {{ .Values.app.port }})
+  {{- if .Values.tor.enabled }}
+  - {{ include "core-lightning.fullname" . }}-tor           (hidden-service support)
+  {{- end }}
+
+Access the web UI:
+{{- if .Values.app.ingress.enabled }}
+  https://{{ .Values.app.ingress.host }}
+{{- else }}
+  kubectl port-forward svc/{{ include "core-lightning.fullname" . }}-app {{ .Values.app.port }}:{{ .Values.app.port }} -n {{ .Release.Namespace }}
+  then open http://localhost:{{ .Values.app.port }}
+{{- end }}
+
+IMPORTANT - things you likely still need to do:
+  1. Confirm bitcoind.host / rpcUser / rpcPassword in values.yaml actually
+     point at a reachable, RPC-enabled Bitcoin node.
+  2. Check {{ .Values.global.hostDataDir }} on the target node exists and is
+     writable (uid used by the lightningd/tor images), since storage.type is
+     currently "{{ .Values.storage.type }}".
+  3. lightningd will create hsm_secret in its data dir on first run -
+     BACK THIS FILE UP. Losing it means losing access to on-chain/channel funds.
+  4. LIGHTNING_VARS_FILE is set to {{ .Values.lightningd.dataPath }}/.commando-env
+     (root of the lightning-dir, not the per-network subfolder) - confirmed
+     against a real data directory. If your CLN version differs, check for
+     a *.commando-env / commando.conf file directly under the lightning-dir.
+  {{- if .Values.tor.enabled }}
+  5. Once lightningd has started and provisioned its hidden service, fill in
+     LIGHTNING_TOR_HOST / LIGHTNING_WS_TOR_HOST / etc. in app.yaml (or as
+     extra values) with the .onion address it prints in its logs.
+  {{- end }}

@@ -1,0 +1,154 @@
+{{- if eq .Values.storage.type "pvc" }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "core-lightning.fullname" . }}-lightningd-data
+  labels:
+    {{- include "core-lightning.labels" . | nindent 4 }}
+spec:
+  accessModes:
+    {{- toYaml .Values.storage.pvc.accessModes | nindent 4 }}
+  {{- if .Values.storage.pvc.storageClassName }}
+  storageClassName: {{ .Values.storage.pvc.storageClassName }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.storage.pvc.lightningdSize }}
+---
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "core-lightning.fullname" . }}-lightningd
+  labels:
+    {{- include "core-lightning.selectorLabels" (dict "root" . "component" "lightningd") | nindent 4 }}
+    {{- include "core-lightning.labels" . | nindent 4 }}
+spec:
+  # Must stay at 1 replica: lightningd owns a single wallet/database on disk.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "core-lightning.selectorLabels" (dict "root" . "component" "lightningd") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "core-lightning.selectorLabels" (dict "root" . "component" "lightningd") | nindent 8 }}
+    spec:
+      {{- if and (eq .Values.storage.type "hostPath") .Values.storage.nodeSelector }}
+      nodeSelector:
+        {{- toYaml .Values.storage.nodeSelector | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: lightningd
+          image: "{{ .Values.lightningd.image.repository }}:{{ .Values.lightningd.image.tag }}"
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          env:
+            - name: LIGHTNINGD_NETWORK
+              value: {{ .Values.global.bitcoinNetwork | quote }}
+            - name: BITCOIN_RPC_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "core-lightning.bitcoindSecretName" . }}
+                  key: rpc-password
+            {{- if .Values.tor.enabled }}
+            - name: TOR_SERVICE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "core-lightning.torSecretName" . }}
+                  key: control-password
+            {{- end }}
+          command:
+            - lightningd
+          args:
+            - --bitcoin-rpcconnect={{ .Values.bitcoind.host }}
+            - --bitcoin-rpcuser={{ .Values.bitcoind.rpcUser }}
+            - --bitcoin-rpcpassword=$(BITCOIN_RPC_PASSWORD)
+            - --bitcoin-rpcport={{ .Values.bitcoind.rpcPort }}
+            - --lightning-dir={{ .Values.lightningd.dataPath }}
+            {{- if .Values.tor.enabled }}
+            - --proxy={{ include "core-lightning.torHost" . }}:{{ .Values.tor.socksPort }}
+            - --addr=statictor:{{ include "core-lightning.torHost" . }}:{{ .Values.tor.controlPort }}
+            - --tor-service-password=$(TOR_SERVICE_PASSWORD)
+            {{- end }}
+            - --bind-addr=0.0.0.0:{{ .Values.lightningd.ports.p2p }}
+            - --bind-addr=ws:0.0.0.0:{{ .Values.lightningd.ports.ws }}
+            - --network={{ .Values.global.bitcoinNetwork }}
+            - --database-upgrade=true
+            - --grpc-host=0.0.0.0
+            - --grpc-port={{ .Values.lightningd.ports.grpc }}
+            - --clnrest-host=0.0.0.0
+            - --clnrest-port={{ .Values.lightningd.ports.rest }}
+            {{- range .Values.lightningd.extraArgs }}
+            - {{ . }}
+            {{- end }}
+          ports:
+            - name: p2p
+              containerPort: {{ .Values.lightningd.ports.p2p }}
+            - name: ws
+              containerPort: {{ .Values.lightningd.ports.ws }}
+            - name: rest
+              containerPort: {{ .Values.lightningd.ports.rest }}
+            - name: grpc
+              containerPort: {{ .Values.lightningd.ports.grpc }}
+          volumeMounts:
+            - name: data
+              mountPath: {{ .Values.lightningd.dataPath }}
+          # lightningd can take a long time to become ready (bitcoind sync
+          # check, plugin startup, --database-upgrade on version bumps), and
+          # the ws/p2p listeners aren't opened until near the very end of
+          # startup. Without this, the app pod's Service lookup succeeds
+          # immediately (DNS) but the port refuses connections, and the app
+          # gives up after a handful of retries before lightningd is ready.
+          # Gating pod Readiness on the ws port makes the Service endpoint
+          # only appear once lightningd can actually accept connections.
+          readinessProbe:
+            tcpSocket:
+              port: ws
+            initialDelaySeconds: 10
+            periodSeconds: 5
+            failureThreshold: 60   # allow up to ~5 minutes for first boot / db upgrade
+          livenessProbe:
+            tcpSocket:
+              port: ws
+            initialDelaySeconds: 60
+            periodSeconds: 30
+            failureThreshold: 6
+          resources:
+            {{- toYaml .Values.lightningd.resources | nindent 12 }}
+      volumes:
+        - name: data
+          {{- if eq .Values.storage.type "pvc" }}
+          persistentVolumeClaim:
+            claimName: {{ include "core-lightning.fullname" . }}-lightningd-data
+          {{- else }}
+          hostPath:
+            path: {{ .Values.global.hostDataDir }}/data/lightningd
+            type: DirectoryOrCreate
+          {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "core-lightning.lightningdHost" . }}
+  labels:
+    {{- include "core-lightning.selectorLabels" (dict "root" . "component" "lightningd") | nindent 4 }}
+    {{- include "core-lightning.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.lightningd.service.type }}
+  selector:
+    {{- include "core-lightning.selectorLabels" (dict "root" . "component" "lightningd") | nindent 4 }}
+  ports:
+    - name: p2p
+      port: {{ .Values.lightningd.ports.p2p }}
+      targetPort: p2p
+    - name: ws
+      port: {{ .Values.lightningd.ports.ws }}
+      targetPort: ws
+    - name: rest
+      port: {{ .Values.lightningd.ports.rest }}
+      targetPort: rest
+    - name: grpc
+      port: {{ .Values.lightningd.ports.grpc }}
+      targetPort: grpc

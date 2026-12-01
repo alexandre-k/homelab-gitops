@@ -1,0 +1,38 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: cln
+  namespace: cln
+spec:
+  suspend: true
+  interval: 10m
+  chart:
+    spec:
+      chart: ./charts/cln
+      sourceRef:
+        kind: GitRepository
+        name: flux-system
+        namespace: flux-system
+      reconcileStrategy: Revision
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  values:
+    bitcoind:
+      host: bitcoind-bitcoind.bitcoind.svc.cluster.local
+      rpcUser: bitcoin
+    app:
+      service:
+        type: ClusterIP
+      ingress:
+        enabled: true
+        className: traefik
+        host: cln.home.arpa
+  valuesFrom:
+    - kind: Secret
+      name: cln-secrets
+      valuesKey: rpc-password
+      targetPath: bitcoind.rpcPassword
