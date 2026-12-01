@@ -49,7 +49,7 @@ bitcoind:
 nats:
   image:
     repository: nats
-    tag: "2.10-alpine"
+    tag: "2.15-alpine"
   port: 4222
   resources: {}
 
