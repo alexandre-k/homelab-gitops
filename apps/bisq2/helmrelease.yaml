@@ -4,7 +4,7 @@ metadata:
   name: bisq2
   namespace: bisq2
 spec:
-  suspended: true
+  suspend: true
   interval: 10m
   chart:
     spec:
