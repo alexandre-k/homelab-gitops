@@ -1,0 +1,35 @@
+# vaultwarden-storage.yaml
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: vaultwarden-pv
+spec:
+  capacity:
+    storage: 10Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain   # IMPORTANT: won't delete your data
+  storageClassName: vaultwarden-local
+  local:
+    path: /external/app-data/vaultwarden/data # ← your existing data path
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values:
+                - nixos                  # ← your node name (kubectl get nodes)
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: vaultwarden-data
+  namespace: vaultwarden
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: vaultwarden-local
+  resources:
+    requests:
+      storage: 1Gi

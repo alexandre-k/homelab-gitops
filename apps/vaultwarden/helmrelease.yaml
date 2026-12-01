@@ -1,0 +1,53 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: vaultwarden
+  namespace: vaultwarden
+spec:
+  interval: 30m
+  chart:
+    spec:
+      chart: vaultwarden
+      sourceRef:
+        kind: HelmRepository
+        name: guerzon
+        namespace: vaultwarden
+  install:
+    createNamespace: true
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  values:
+    domain: "https://vault.packetwraith.site"
+
+    signupsAllowed: false # set to false after creating your account
+
+    adminToken:
+      existingSecret: vaultwarden-admin
+      existingSecretKey: token
+
+    image:
+      tag: "1.37.5-alpine"
+
+    storage:
+      enabled: true
+      existingVolumeClaim:
+        claimName: vaultwarden-data    # ← use our pre-created PVC
+          # storageClass: vaultwarden-local    # must match PV storageClassName
+
+    ingress:
+      enabled: true
+      class: "nginx"
+      hostname: "vault.packetwraith.site"
+      tlsSecret: "vaultwarden-tls"    # cert-manager will create this
+      additionalAnnotations:
+        cert-manager.io/cluster-issuer: "homelab-ca-issuer"   # triggers auto cert creation
+        nginx.ingress.kubernetes.io/ssl-redirect: "false"
+        nginx.ingress.kubernetes.io/force-ssl-redirect: "false"
+        nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+        nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
+        nginx.ingress.kubernetes.io/configuration-snippet: |
+          proxy_set_header Upgrade $http_upgrade;
+          proxy_set_header Connection "Upgrade";
