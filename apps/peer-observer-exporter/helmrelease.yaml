@@ -2,7 +2,7 @@ apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
   name: peer-observer
-  namespace: peer-observer
+  namespace: bitcoind
 spec:
   suspend: true
   interval: 10m
@@ -25,4 +25,9 @@ spec:
   #   - kind: Secret
   #     name: peer-observer-secrets
   #     valuesKey: values.yaml
-  values: {}
+  values:
+    prometheus:
+      serviceMonitor:
+        enabled: true
+        labels:
+          release: monitoring

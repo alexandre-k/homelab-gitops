@@ -1,0 +1,32 @@
+name: Build peer-observer-exporter
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "services/peer-observer-exporter/**"
+      - ".github/workflows/build-peer-observer.yaml"
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: services/peer-observer-exporter
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/peer-observer-exporter:latest
+            ghcr.io/${{ github.repository_owner }}/peer-observer-exporter:${{ github.sha }}
