@@ -40,7 +40,7 @@ spec:
             # Nested TOML sections map to double underscores (__), e.g.:
             # [global.well_known] client = "https://matrix.packetwraith.site"
             - name: CONTINUWUITY_WELL_KNOWN__CLIENT
-               value: "https://matrix.packetwraith.site"
+              value: "https://matrix.packetwraith.site"
             - name: CONTINUWUITY_WELL_KNOWN__SERVER
               value: "matrix.packetwraith.site:443"
           volumeMounts:
