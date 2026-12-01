@@ -1,0 +1,8 @@
+apiVersion: v2
+name: bisq2-node
+description: A headless Bisq 2 node with its web UI
+type: application
+version: 0.1.0
+appVersion: "2.1.11.2"
+kubeVersion: ">=1.23.0-0"
+

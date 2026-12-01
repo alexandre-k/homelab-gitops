@@ -1,0 +1,23 @@
+Bisq 2 Node has been deployed.
+
+Service:
+  {{ include "bisq2-node.fullname" . }}:{{ .Values.service.port }}
+
+To access the web UI locally:
+
+  kubectl -n {{ .Release.Namespace }} port-forward \
+    svc/{{ include "bisq2-node.fullname" . }} 8091:{{ .Values.service.port }}
+
+Then open:
+
+  http://127.0.0.1:8091
+
+The node API is not exposed by a Kubernetes Service. It is available only
+inside the Pod at localhost:8090.
+
+{{- if not .Values.ingress.enabled }}
+
+Ingress is disabled. Do not expose this service publicly without configuring
+authentication, because the Bisq pairing code grants access to the node.
+{{- end }}
+
