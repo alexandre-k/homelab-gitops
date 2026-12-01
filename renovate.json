@@ -3,6 +3,11 @@
   "extends": [
     "config:recommended"
   ],
+  "kubernetes": {
+    "managerFilePatterns": [
+      "/^apps/.+\\.ya?ml$/"
+    ]
+  },
   "flux": {
     "managerFilePatterns": [
       "/^apps/.+\\.ya?ml$/",
