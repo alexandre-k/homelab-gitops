@@ -21,12 +21,15 @@ spec:
       retries: 3
   valuesFrom:
     - kind: Secret
-      name: peer-observer-secrets
-      valuesKey: rpc-password
+      name: bitcoind-secrets
+      valuesKey: RPC_PASSWORD
       targetPath: bitcoind.rpcPassword
   values:
     bitcoind:
       rpcUser: "bitcoin"
+    bitcoindPod:
+      dataUID: 1000
+      dataGID: 1000
     prometheus:
       serviceMonitor:
         enabled: true
