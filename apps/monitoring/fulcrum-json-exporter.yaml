@@ -1,0 +1,85 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: fulcrum-json-exporter
+  namespace: monitoring
+spec:
+  interval: 30m
+  chart:
+    spec:
+      chart: prometheus-json-exporter
+      sourceRef:
+        kind: HelmRepository
+        name: prometheus-community
+        namespace: monitoring
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  values:
+    serviceMonitor:
+      enabled: true
+      interval: 30s
+      scrapeTimeout: 10s
+      params:
+        target:
+          - http://fulcrum.fulcrum.svc.cluster.local:8081/stats
+    configuration:
+      config: |
+        modules:
+          default:
+            metrics:
+              - name: fulcrum_header_count
+                path: '{ .Controller["Header count"] }'
+                help: Current blockchain header count in Fulcrum
+                type: value
+              - name: fulcrum_tx_num
+                path: '{ .Controller.TxNum }'
+                help: Total indexed transactions in Fulcrum
+                type: value
+              - name: fulcrum_utxo_set_count
+                path: '{ .Controller["UTXO set"] }'
+                help: Number of UTXOs in Fulcrum's UTXO set
+                type: value
+              - name: fulcrum_utxo_set_bytes
+                path: '{ .Controller["UTXO set bytes"] }'
+                help: Size of Fulcrum's UTXO set in bytes
+                type: value
+              - name: fulcrum_clients_connected
+                path: '{ .ServerManager.clients_connected }'
+                help: Number of currently connected Electrum clients
+                type: value
+              - name: fulcrum_clients_connected_max
+                path: '{ .ServerManager.clients_connected_max }'
+                help: Maximum concurrent Electrum clients connected
+                type: value
+              - name: fulcrum_txs_sent
+                path: '{ .ServerManager.txs_sent }'
+                help: Total transactions broadcast by clients
+                type: value
+              - name: fulcrum_txs_sent_bytes
+                path: '{ .ServerManager.txs_sent_bytes }'
+                help: Total bytes of transactions broadcast by clients
+                type: value
+              - name: fulcrum_mempool_txs
+                path: '{ .Storage.mempool_txs }'
+                help: Number of transactions in Fulcrum mempool
+                type: value
+              - name: fulcrum_mempool_bytes
+                path: '{ .Storage.mempool_bytes }'
+                help: Size of Fulcrum mempool in bytes
+                type: value
+              - name: fulcrum_subscriptions_active
+                path: '{ .Subs.subscriptions_active }'
+                help: Number of active scripthash subscriptions
+                type: value
+              - name: fulcrum_bitcoind_rpcs_in_flight
+                path: '{ .BitcoinD.RPCs_in_flight }'
+                help: Number of in-flight RPCs to bitcoind
+                type: value
+              - name: fulcrum_bitcoind_requests_total
+                path: '{ .BitcoinD.n_requests }'
+                help: Total RPC requests sent to bitcoind
+                type: value

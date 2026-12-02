@@ -6,6 +6,7 @@ configMapGenerator:
     files:
       - dashboard.json
       - security-overview.json
+      - fulcrum.json
 generatorOptions:
   disableNameSuffixHash: true
   labels:
