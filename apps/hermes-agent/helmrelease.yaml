@@ -48,7 +48,7 @@ spec:
         default: local
 
     email:
-      enabled: true
+      enabled: false
       # >>> CHANGE ME: a DEDICATED mailbox for the agent (not your personal inbox) <<<
       address: hermes@example.com
       imapHost: imap.example.com
