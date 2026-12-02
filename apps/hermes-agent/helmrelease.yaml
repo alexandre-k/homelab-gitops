@@ -40,14 +40,12 @@ spec:
     config:
       model:
         default: qwen2.5-3b-Q4_K_M
-        provider: llama-cpp
+        provider: custom:llama-cpp
         context_length: 65536
-
-      providers:
-        llama-cpp:
+      custom_providers:
+        - name: llama-cpp
           base_url: http://192.168.8.176:8080/v1
-          api_key: "sk-no-key-required"
-          type: openai
+          api_key: sk-no-key-required
 
     email:
       enabled: false
