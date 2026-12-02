@@ -81,7 +81,7 @@ jobs:
           cd /tmp/bitcoin
           for p in "$GITHUB_WORKSPACE"/docker/bitcoin/patches/*.patch; do
             echo "Applying $(basename "$p")"
-            git apply --verbose "$p"
+            git apply --verbose -3 "$p"
           done
           git --no-pager diff --stat
 
