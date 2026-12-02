@@ -26,7 +26,7 @@ spec:
           env:
             # Change to "packetwraith.site" if federating via Cloudflare Tunnel
             - name: CONTINUWUITY_SERVER_NAME
-              value: "matrix.home.arpa"
+              value: "matrix.packetsite.wraith"
             - name: CONTINUWUITY_DATABASE_PATH
               value: "/var/lib/continuwuity"
             - name: CONTINUWUITY_ADDRESS
