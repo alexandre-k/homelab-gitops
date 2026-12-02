@@ -40,12 +40,10 @@ spec:
     config:
       model:
         default: qwen2.5-3b-Q4_K_M
-        provider: custom:llama-cpp
+        provider: custom
         context_length: 65536
-      custom_providers:
-        - name: llama-cpp
-          base_url: http://192.168.8.176:8080/v1
-          api_key: sk-no-key-required
+        base_url: http://192.168.8.176:8080/v1
+        api_key: sk-no-key-required
       mcp_servers:
         alltrails:
           url: https://www.alltrails.com/mcp
@@ -206,6 +204,10 @@ spec:
         wolfram:
           url: https://agenttools.wolfram.com/mcp
           enabled: true
+      tts:
+        provider: edge
+        edge:
+          voice: ja-JP-NanamiNeural   # or ja-JP-KeitaNeural for male
       plugins:
         enabled:
           - 0xarchive
@@ -213,6 +215,9 @@ spec:
           - piloterr
           - searchapi
         disabled: []
+      platforms:
+        line:
+          enabled: false
 
     email:
       enabled: false
