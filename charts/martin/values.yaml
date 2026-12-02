@@ -1,0 +1,54 @@
+replicaCount: 1
+
+nameOverride: ""
+fullnameOverride: ""
+
+image:
+  repository: ghcr.io/maplibre/martin
+  tag: "1.9.1"
+  pullPolicy: IfNotPresent
+
+# Connection to PostgreSQL/PostGIS. Either reference an existing Secret
+# containing DATABASE_URL, or set database.url directly (for non-production).
+database:
+  existingSecret: ""
+  existingSecretKey: DATABASE_URL
+  url: ""
+
+# Martin configuration rendered to /etc/martin/config.yaml.
+# ${DATABASE_URL} is substituted from the pod's environment.
+config:
+  listen_addresses: "0.0.0.0:3000"
+  postgres:
+    connection_string: "${DATABASE_URL}"
+    auto_publish:
+      from_schemas:
+        - public
+      tables: true
+      functions: true
+
+service:
+  type: ClusterIP
+  port: 3000
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: martin.home.arpa
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    memory: 512Mi
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

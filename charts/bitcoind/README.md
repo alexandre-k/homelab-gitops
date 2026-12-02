@@ -14,13 +14,13 @@ Check current tags any time: https://hub.docker.com/r/blockstream/bitcoind/tags
 
 ## Before installing
 
-1. **Set the correct node name.** This chart uses a `local` PersistentVolume pinned to a specific node (same pattern as your vaultwarden setup). Run `kubectl get nodes` and set `persistence.nodeName` in `values.yaml` to match — it currently defaults to `nixos`.
+1. **Set the correct node name (optional).** This chart uses a `local` PersistentVolume. If you want to pin it to a specific node, run `kubectl get nodes` and set `persistence.nodeName` in `values.yaml`.
 
 2. **Confirm the hostPath exists and is writable** on that node:
    ```bash
-   ssh admin@<server-ip> 'sudo mkdir -p /external/app-data/bitcoin/data/bitcoin && sudo chown -R 0:0 /external/app-data/bitcoin/data/bitcoin'
+   ssh admin@<server-ip> 'sudo mkdir -p /var/lib/bitcoind && sudo chown -R 1000:1000 /var/lib/bitcoind'
    ```
-   (the image runs as root and expects to own its datadir — adjust ownership if you run the container as a non-root UID)
+   (adjust ownership if you run the container as a different UID)
 
 3. **Set a real RPC password** — either edit `values.yaml` or pass it at install time (recommended, keeps secrets out of git):
    ```bash
@@ -43,7 +43,7 @@ Or with overrides:
 
 ```bash
 helm install bitcoind ./bitcoind -n bitcoind --create-namespace \
-  --set persistence.nodeName=nixos \
+  --set persistence.nodeName=<your-node-name> \
   --set rpc.password="$(openssl rand -hex 24)" \
   --set image.tag=30.2
 ```

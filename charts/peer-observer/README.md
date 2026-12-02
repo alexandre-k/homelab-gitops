@@ -120,7 +120,7 @@ pod, which is a *separate* Helm release we don't control.
 
 Since this is a single-node cluster, `ebpf-extractor` runs as its own
 privileged pod with `hostPID: true`, pinned to the same node
-(`bitcoindPod.nodeName: nixos`). With `hostPID`, its `/proc` shows every
+(`bitcoindPod.nodeName: <your-node-name>`). With `hostPID`, its `/proc` shows every
 process on the node - including `bitcoind`'s, under its host-level PID
 (not the PID `bitcoind` sees for itself inside its own pod, usually `1`).
 The image's entrypoint script (`scripts/ebpf-extractor-entrypoint.sh`)

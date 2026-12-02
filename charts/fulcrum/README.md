@@ -2,15 +2,9 @@
 
 Deploys [Fulcrum](https://github.com/cculianu/Fulcrum) (`cculianu/fulcrum:v2.1.0`, matching your existing setup), pointed at your `bitcoind` deployment and reusing your existing ~45GB+ index rather than resyncing from scratch.
 
-## Critical: which directory gets mounted
+## Storage path
 
-Your data lives at `/external/app-data/fulcrum/`, but Fulcrum itself only ever used the **inner** `data/fulcrum` subdirectory (per the original `docker-compose.yml`: `${APP_DATA_DIR}/data/fulcrum:/data`). This chart's `persistence.hostPath` defaults to:
-
-```
-/external/app-data/fulcrum/data/fulcrum
-```
-
-**Do not point this at the top-level `/external/app-data/fulcrum` folder** — that contains unrelated files (`docker-compose.yml`, `torrc`, `umbrel-app.yml`, etc.) and not the actual `fulc2_db` index. Mounting the wrong path won't necessarily error — Fulcrum may just start indexing into an empty directory, silently triggering a full resync that will take a very long time and hammer your bitcoind node.
+If migrating an existing Umbrel/Docker Compose Fulcrum installation, point `persistence.hostPath` at the **inner** `data/fulcrum` subdirectory (which contains `fulc2_db`), not the top-level app directory. Default `persistence.hostPath` is `/var/lib/fulcrum`.
 
 ## What was intentionally left out
 
@@ -18,7 +12,7 @@ The original `docker-compose.yml` also included an `app_proxy` container and a `
 
 ## Before installing
 
-1. Set `persistence.nodeName` to match `kubectl get nodes` (defaults to `nixos`).
+1. Optionally set `persistence.nodeName` to match `kubectl get nodes` if pinning the PV to a specific node.
 2. Confirm `bitcoind.host` matches your actual bitcoind Service name/namespace. Default assumes `helm install bitcoind ./bitcoind -n bitcoind`, giving `bitcoind-bitcoind.bitcoind.svc.cluster.local`. Check with:
    ```bash
    kubectl get svc -n bitcoind
@@ -32,7 +26,7 @@ The original `docker-compose.yml` also included an `app_proxy` container and a `
 
 ```bash
 helm install fulcrum ./fulcrum -n fulcrum --create-namespace \
-  --set persistence.nodeName=nixos \
+  --set persistence.nodeName=<your-node-name> \
   --set bitcoind.rpcPassword=helloworld
 ```
 

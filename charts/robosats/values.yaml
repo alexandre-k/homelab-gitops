@@ -27,22 +27,15 @@ client:
     port: 12596
 
   ingress:
-    enabled: true
-    className: "nginx"
-    annotations:
-      nginx.ingress.kubernetes.io/ssl-redirect: "false"
-      nginx.ingress.kubernetes.io/force-ssl-redirect: "false"
-        # cert-manager.io/cluster-issuer: letsencrypt-prod
+    enabled: false
+    className: ""
+    annotations: {}
     hosts:
-      - host: robosats.al3xandr3.space
+      - host: robosats.home.arpa
         paths:
           - path: /
             pathType: Prefix
     tls: []
-    # tls:
-    # - secretName: robosats-tls
-    # hosts:
-    # - robosats.al3xandr3.space
 
   resources:
     requests:

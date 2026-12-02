@@ -103,6 +103,36 @@ spec:
               value: {{ .Values.email.homeAddress | quote }}
             {{- end }}
             {{- end }}
+            {{- if .Values.telegram.enabled }}
+            {{- if not .Values.telegram.allowedUsers }}
+            {{- fail "telegram.allowedUsers must list at least one user ID when telegram.enabled is true" }}
+            {{- end }}
+            - name: TELEGRAM_ALLOWED_USERS
+              value: {{ join "," .Values.telegram.allowedUsers | quote }}
+            {{- if .Values.telegram.homeChannel }}
+            - name: TELEGRAM_HOME_CHANNEL
+              value: {{ .Values.telegram.homeChannel | quote }}
+            {{- end }}
+            {{- end }}
+            {{- if .Values.signal.enabled }}
+            {{- if not .Values.signal.allowedUsers }}
+            {{- fail "signal.allowedUsers must list at least one user when signal.enabled is true" }}
+            {{- end }}
+            - name: SIGNAL_HTTP_URL
+              {{- if .Values.signal.sidecar.enabled }}
+              value: {{ printf "http://127.0.0.1:%d" (int .Values.signal.sidecar.port) | quote }}
+              {{- else }}
+              value: {{ required "signal.httpUrl is required when signal.sidecar.enabled is false" .Values.signal.httpUrl | quote }}
+              {{- end }}
+            - name: SIGNAL_ACCOUNT
+              value: {{ required "signal.account is required when signal.enabled is true" .Values.signal.account | quote }}
+            - name: SIGNAL_ALLOWED_USERS
+              value: {{ join "," .Values.signal.allowedUsers | quote }}
+            {{- if .Values.signal.groupAllowedUsers }}
+            - name: SIGNAL_GROUP_ALLOWED_USERS
+              value: {{ join "," .Values.signal.groupAllowedUsers | quote }}
+            {{- end }}
+            {{- end }}
             {{- with .Values.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
@@ -136,6 +166,27 @@ spec:
               mountPath: /opt/data
             - name: dshm
               mountPath: /dev/shm
+        {{- if and .Values.signal.enabled .Values.signal.sidecar.enabled }}
+        - name: signal-cli
+          image: "{{ .Values.signal.sidecar.image.repository }}:{{ .Values.signal.sidecar.image.tag }}"
+          imagePullPolicy: {{ .Values.signal.sidecar.image.pullPolicy }}
+          args:
+            - daemon
+            - --http
+            - {{ printf "0.0.0.0:%d" (int .Values.signal.sidecar.port) | quote }}
+          ports:
+            - name: signal-http
+              containerPort: {{ .Values.signal.sidecar.port }}
+              protocol: TCP
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/signal-cli
+              subPath: signal-cli
+            - name: signal-tmp
+              mountPath: /tmp
+          resources:
+            {{- toYaml .Values.signal.sidecar.resources | nindent 12 }}
+        {{- end }}
       volumes:
         - name: config
           configMap:
@@ -155,6 +206,10 @@ spec:
           emptyDir:
             medium: Memory
             sizeLimit: {{ .Values.shm.sizeLimit }}
+        {{- if and .Values.signal.enabled .Values.signal.sidecar.enabled }}
+        - name: signal-tmp
+          emptyDir: {}
+        {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

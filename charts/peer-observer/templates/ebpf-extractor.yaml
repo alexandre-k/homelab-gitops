@@ -20,8 +20,10 @@ spec:
     spec:
       # Must land on the same node as bitcoind - it attaches to bitcoind's
       # process directly via the host's /proc, which only works same-node.
+      {{- if .Values.bitcoindPod.nodeName }}
       nodeSelector:
         kubernetes.io/hostname: {{ .Values.bitcoindPod.nodeName }}
+      {{- end }}
       # Shares the HOST's PID namespace so this pod's /proc lists bitcoind's
       # process (under its host-level PID) even though bitcoind runs in a
       # completely separate pod. The image's entrypoint script (see

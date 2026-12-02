@@ -20,8 +20,10 @@ spec:
     spec:
       # The data PVC is ReadWriteOnce - a second pod can still mount it
       # read-only as long as it lands on the same node as bitcoind.
+      {{- if .Values.bitcoindPod.nodeName }}
       nodeSelector:
         kubernetes.io/hostname: {{ .Values.bitcoindPod.nodeName }}
+      {{- end }}
       securityContext:
         # debug.log is mode 600, owned by bitcoindPod.dataUID/dataGID inside
         # the PVC - we run as that same UID/GID to be able to read it.

@@ -12,12 +12,11 @@
 ## you must supply Bitcoin RPC connection info yourself (see `bitcoind:` below).
 
 global:
-  # Base path used to derive the default hostPath volumes below. Matches
-  # the actual on-disk layout under /external/app-data/core-lightning:
+  # Base path used to derive the default hostPath volumes below:
   #   <hostDataDir>/data/lightningd -> CLN data dir (wallet, channels, hsm_secret!)
   #   <hostDataDir>/data/app        -> cln-application config dir
   #   <hostDataDir>/data/tor        -> tor data dir (only used if tor.enabled)
-  hostDataDir: /external/app-data/core-lightning
+  hostDataDir: /var/lib/core-lightning
 
   # bitcoin | testnet | signet | regtest
   bitcoinNetwork: bitcoin
@@ -28,8 +27,7 @@ global:
 # Storage
 # -----------------------------------------------------------------------
 # hostPath is a direct port of the docker-compose bind mounts and is the
-# simplest way to reuse an existing /external/app-data/core-lightning
-# directory. It requires the pod be scheduled on the node that actually
+# simplest way to reuse an existing data directory. It requires the pod be scheduled on the node that actually
 # has that path (see storage.nodeSelector), which is fine for a single-node
 # or pinned-node setup but not for a multi-node cluster.
 #

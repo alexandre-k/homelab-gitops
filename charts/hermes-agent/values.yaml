@@ -25,13 +25,13 @@ timezone: UTC
 
 persistence:
   # hostPath | pvc | emptyDir
-  #  hostPath - matches the rest of this cluster (/external/app-data/<app>)
+  #  hostPath - bind-mount a directory on the node
   #  pvc      - dynamic provisioning (k3s local-path works fine, it is a native FS)
   #  emptyDir - throwaway, for testing only (all state is lost on pod restart)
   # Do NOT put /opt/data on NFS/CIFS/virtiofs: SQLite WAL is not safe there.
-  type: hostPath
+  type: pvc
   hostPath:
-    path: /external/app-data/hermes-agent
+    path: /var/lib/hermes-agent
     type: DirectoryOrCreate
   pvc:
     existingClaim: ""
@@ -88,6 +88,45 @@ email:
   # Default delivery target for cron jobs / proactive messages.
   homeAddress: ""
 
+# --- Telegram channel --------------------------------------------------------------
+#
+# Put TELEGRAM_BOT_TOKEN in the Secret referenced by `secrets.existingSecret`.
+telegram:
+  enabled: false
+  # Numeric Telegram user IDs allowed to talk to the agent. REQUIRED when enabled.
+  allowedUsers: []
+  # Optional default chat/user ID for cron jobs / proactive messages.
+  homeChannel: ""
+
+# --- Signal channel ----------------------------------------------------------------
+#
+# Uses native signal-cli in HTTP daemon mode (JSON-RPC + SSE).
+# Enable `signal.sidecar.enabled` to run signal-cli in the same pod (persisted
+# under <data>/signal-cli), or set `signal.httpUrl` to an external daemon.
+signal:
+  enabled: false
+  # Bot phone number in E.164 format (e.g. +1234567890).
+  account: ""
+  # Allowed sender phone numbers or UUIDs. REQUIRED when enabled.
+  allowedUsers: []
+  # Optional allowed group IDs (or "*").
+  groupAllowedUsers: []
+  # External signal-cli HTTP URL (ignored when sidecar.enabled is true).
+  httpUrl: ""
+  sidecar:
+    enabled: true
+    image:
+      repository: registry.gitlab.com/packaging/signal-cli/signal-cli-native
+      tag: latest
+      pullPolicy: IfNotPresent
+    port: 8080
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        memory: 512Mi
+
 # Name of an existing Secret whose keys are injected as env vars (envFrom).
 # Typical keys: EMAIL_PASSWORD, API_SERVER_KEY, HERMES_DASHBOARD_BASIC_AUTH_USERNAME,
 # HERMES_DASHBOARD_BASIC_AUTH_PASSWORD, HERMES_DASHBOARD_BASIC_AUTH_SECRET
@@ -117,6 +156,17 @@ api:
 
 service:
   type: ClusterIP
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: hermes.home.arpa
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
 
 # Chromium (browser tools) needs shared memory; the 64Mi container default crashes it.
 shm:

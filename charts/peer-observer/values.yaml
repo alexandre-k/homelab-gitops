@@ -27,7 +27,7 @@ bitcoind:
   # data directory by default.
   # Pre-filled from the confirmed contents of bitcoin.conf on your cluster.
   rpcUser: "bitcoin"
-  rpcPassword: "ultra-secret-password"
+  rpcPassword: ""
   existingSecret: ""     # optionally supply your own Secret instead
   existingSecretKey: rpc-password
 
@@ -36,7 +36,7 @@ bitcoind:
   # cookie-file auth instead of a user/password.
   cookieFile:
     enabled: false
-    hostPath: ""          # e.g. /external/app-data/bitcoind/.cookie
+    hostPath: ""          # e.g. /var/lib/bitcoind/.cookie
     path: /bitcoind-data/.cookie   # path as mounted in the container
 
   # How often rpc-extractor polls (seconds)
@@ -60,7 +60,7 @@ rpcExtractor:
   image:
     # Build from docker/Dockerfile in this chart (target runtime-rpc-extractor)
     # and push to your own registry, then point this at it.
-    repository: kmalexandre/peer-observer-rpc-extractor
+    repository: your-registry/peer-observer-rpc-extractor
     tag: latest
 
   prometheusPort: 8284   # rpc-extractor's own fetch-timing/error metrics
@@ -80,7 +80,7 @@ metrics:
   image:
     # Build from docker/Dockerfile in this chart (target runtime-metrics)
     # and push to your own registry, then point this at it.
-    repository: kmalexandre/peer-observer-metrics
+    repository: your-registry/peer-observer-metrics
     tag: latest
 
   port: 8282
@@ -127,10 +127,8 @@ grafana:
 # -----------------------------------------------------------------------
 bitcoindPod:
   namespace: bitcoind
-  # Node bitcoind is (always, since this is a single-node cluster) scheduled
-  # on. ebpf-extractor and log-extractor are pinned here too with a
-  # nodeSelector so they can reach it.
-  nodeName: nixos
+  # Optional: pin ebpf-extractor and log-extractor to the node running bitcoind.
+  nodeName: ""
 
   # In-container path to the bitcoind binary (from `which bitcoind` above)
   binPath: /usr/local/bin/bitcoind
@@ -154,7 +152,7 @@ bitcoindPod:
 ebpfExtractor:
   enabled: true
   image:
-    repository: kmalexandre/peer-observer-ebpf-extractor
+    repository: your-registry/peer-observer-ebpf-extractor
     tag: latest
   # Individually disable tracepoint categories - see extractors/ebpf README.
   extraArgs: []
@@ -170,7 +168,7 @@ ebpfExtractor:
 p2pExtractor:
   enabled: true
   image:
-    repository: kmalexandre/peer-observer-p2p-extractor
+    repository: your-registry/peer-observer-p2p-extractor
     tag: latest
   port: 9333
   network: mainnet   # mainnet | testnet3 | testnet4 | signet | regtest
@@ -184,7 +182,7 @@ p2pExtractor:
 logExtractor:
   enabled: true
   image:
-    repository: kmalexandre/peer-observer-log-extractor
+    repository: your-registry/peer-observer-log-extractor
     tag: latest
   resources: {}
 
@@ -205,9 +203,20 @@ logExtractor:
 peersApi:
   enabled: true
   image:
-    repository: kmalexandre/peers-api
+    repository: your-registry/peers-api
     tag: 1.0.8
   port: 8080
+
+  ingress:
+    enabled: false
+    className: ""
+    annotations: {}
+    hosts:
+      - host: peer-observer.home.arpa
+        paths:
+          - path: /
+            pathType: Prefix
+    tls: []
 
   # Off by default: enabling this makes an outbound HTTP call per unique
   # peer IP (to ip-api.com's free tier, cached indefinitely per IP) to

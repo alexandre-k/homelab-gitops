@@ -1,0 +1,9 @@
+apiVersion: v2
+name: martin
+description: Blazing fast and lightweight PostGIS, MBTiles, and PMTiles tile server
+type: application
+version: 0.1.0
+appVersion: "1.9.1"
+home: https://martin.maplibre.org
+sources:
+  - https://github.com/maplibre/martin

@@ -1,0 +1,36 @@
+{{- if and .Values.peersApi.enabled .Values.peersApi.ingress.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "peer-observer.fullname" . }}-peers-api
+  labels:
+    {{- include "peer-observer.selectorLabels" (dict "root" . "component" "peers-api") | nindent 4 }}
+    {{- include "peer-observer.labels" . | nindent 4 }}
+  {{- with .Values.peersApi.ingress.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- with .Values.peersApi.ingress.className }}
+  ingressClassName: {{ . }}
+  {{- end }}
+  {{- with .Values.peersApi.ingress.tls }}
+  tls:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  rules:
+    {{- range .Values.peersApi.ingress.hosts }}
+    - host: {{ .host | quote }}
+      http:
+        paths:
+          {{- range .paths }}
+          - path: {{ .path }}
+            pathType: {{ .pathType | default "Prefix" }}
+            backend:
+              service:
+                name: {{ include "peer-observer.fullname" $ }}-peers-api
+                port:
+                  number: {{ $.Values.peersApi.port }}
+          {{- end }}
+    {{- end }}
+{{- end }}

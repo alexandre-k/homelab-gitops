@@ -13,6 +13,7 @@ spec:
   storageClassName: {{ .Values.persistence.storageClassName }}
   local:
     path: {{ .Values.persistence.hostPath }}
+  {{- if .Values.persistence.nodeName }}
   nodeAffinity:
     required:
       nodeSelectorTerms:
@@ -21,3 +22,4 @@ spec:
               operator: In
               values:
                 - {{ .Values.persistence.nodeName }}
+  {{- end }}

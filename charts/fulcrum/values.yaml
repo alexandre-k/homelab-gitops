@@ -12,7 +12,7 @@ bitcoind:
   rpcUser: bitcoin
   # Pass this at install time instead of leaving it here:
   # --set bitcoind.rpcPassword=helloworld
-  rpcPassword: "changeme"
+  rpcPassword: ""
 
 fulcrum:
   tcpPort: 50001     # Electrum protocol (plaintext TCP)
@@ -33,18 +33,26 @@ fulcrum:
   extraConfig: []
 
 persistence:
-  # IMPORTANT: this must be the inner "data/fulcrum" directory (the one with
-  # fulc2_db in it), not the top-level app directory — that's where the
-  # existing ~45GB+ index lives. Getting this wrong forces a full resync.
-  hostPath: /external/app-data/fulcrum/data/fulcrum
+  hostPath: /var/lib/fulcrum
   size: 200Gi
   storageClassName: fulcrum-local
-  # Must match `kubectl get nodes` output.
-  nodeName: nixos
+  # Optional: pin the local PV to a specific node (`kubectl get nodes`).
+  nodeName: ""
 
 service:
   type: ClusterIP
   tcpPort: 50001
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: fulcrum.home.arpa
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
 
 # Matches the existing data directory ownership (admin, uid/gid 1000) and the
 # original docker-compose `user: '1000:1000'`.

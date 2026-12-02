@@ -17,7 +17,7 @@ yourself:
    and `bitcoind.rpcPassword` (or `bitcoind.existingSecret`) in `values.yaml`
    to a reachable, RPC-enabled bitcoind.
 2. **Data directory** — defaults to hostPath, pointed at
-   `/external/app-data/core-lightning` on whichever node the pods land on
+   `/var/lib/core-lightning` on whichever node the pods land on
    (see `storage.nodeSelector`). Switch `storage.type` to `pvc` for a
    proper multi-node k8s deployment instead.
 3. **Tor** *(optional)* — set `tor.enabled: true`, and `tor.controlPassword`
@@ -32,7 +32,7 @@ helm install cln . -f values.yaml
 
 ## If you're pointing this at an existing data directory
 
-If `/external/app-data/core-lightning` already has data in it from a prior
+If `/var/lib/core-lightning` already has data in it from a prior
 Umbrel install, reuse it as-is rather than starting fresh — the chart's
 hostPath defaults now match that layout directly:
 - `data/app` → mounted as the app's config dir (already has `config.json`)

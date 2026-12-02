@@ -21,7 +21,7 @@ persistence:
   enabled: true
 
   # Directory on the Kubernetes node running Bisq.
-  hostPath: /external/app-data/bisq2-node
+  hostPath: /var/lib/bisq2-node
 
   # Creates the directory if it does not already exist.
   type: DirectoryOrCreate
@@ -50,11 +50,11 @@ terminationGracePeriodSeconds: 60
 # Optional Kubernetes Ingress.
 # Keep this disabled unless you configure authentication separately.
 ingress:
-  enabled: false
+  enabled: true
   className: ""
   annotations: {}
   hosts:
-    - host: bisq2-node.al3xandr3.space
+    - host: bisq2.home.arpa
       paths:
         - path: /
           pathType: Prefix

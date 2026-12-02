@@ -1,8 +1,6 @@
 image:
-  repository: kmalexandre/bitcoin
-  # Managed by .github/workflows/build-bitcoin.yaml — do not edit by hand.
-  # Patched build of the latest stable release: <version>-<patch hash>.
-  tag: "32.1-c6a6e812"
+  repository: blockstream/bitcoind
+  tag: "latest"
   pullPolicy: IfNotPresent
 
 # mainnet | testnet | signet | regtest
@@ -12,7 +10,7 @@ rpc:
   user: bitcoin
   # Change this. Consider moving to an externally-managed Secret in production
   # (see persistence/security notes in README.md).
-  password: "changeme-please"
+  password: ""
   # CIDR(s) allowed to reach the RPC port. Restrict this to your cluster's pod
   # network / trusted callers only — never expose RPC to the internet.
   allowIp: "10.42.0.0/16"
@@ -29,12 +27,11 @@ extraConfig:
 extraArgs: []
 
 persistence:
-  hostPath: /external/app-data/bitcoin/data/bitcoin/
+  hostPath: /var/lib/bitcoind
   size: 1100Gi
   storageClassName: bitcoind-local
-  # Must match the output of `kubectl get nodes` — the local PV is pinned to
-  # this specific node since it's backed by a hostPath on that machine.
-  nodeName: nixos
+  # Optional: pin the local PV to a specific node (`kubectl get nodes`).
+  nodeName: ""
 
 service:
   type: ClusterIP
