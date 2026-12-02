@@ -73,10 +73,10 @@ spec:
       enabled: true
       # >>> CHANGE ME: your numeric Telegram user ID (from @userinfobot) <<<
       allowedUsers:
-        - "000000000"
+        - "584798162"
 
     signal:
-      enabled: true
+      enabled: false
       # >>> CHANGE ME: E.164 phone number linked/registered in signal-cli <<<
       # Link an existing Signal account as a secondary device after first boot:
       #   kubectl exec -n hermes-agent deploy/hermes-agent -c signal-cli -- signal-cli link -n hermes
