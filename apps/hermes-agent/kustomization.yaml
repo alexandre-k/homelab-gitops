@@ -1,0 +1,9 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: hermes-agent
+resources:
+  - namespace.yaml
+  - helmrelease.yaml
+  # Add this line after you have created and SOPS-encrypted the secret
+  # (copy secret.example.yaml -> secret.sops.yaml, fill it in, then encrypt):
+  - secret.sops.yaml

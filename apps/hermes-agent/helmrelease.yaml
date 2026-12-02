@@ -1,0 +1,73 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: hermes-agent
+  namespace: hermes-agent
+spec:
+  interval: 10m
+  chart:
+    spec:
+      # Chart lives in this repo (charts/hermes-agent). Adjust the GitRepository
+      # name/namespace if your flux-system source is called something else.
+      chart: ./charts/hermes-agent
+      reconcileStrategy: Revision
+      sourceRef:
+        kind: GitRepository
+        name: flux-system
+        namespace: flux-system
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  values:
+    image:
+      # Pin an X.Y.Z tag (or digest) once you have picked one; "stable" follows
+      # Nous Research's release gate.
+      tag: stable
+
+    timezone: UTC
+
+    persistence:
+      type: hostPath
+      hostPath:
+        path: /external/app-data/hermes-agent
+
+    # true: config.yaml is rewritten from these values on every pod start.
+    managedConfig: true
+
+    config:
+      model:
+        # >>> CHANGE ME: your llama.cpp server (llama-server) OpenAI endpoint <<<
+        #   in-cluster Service:  http://llama-cpp.<namespace>.svc.cluster.local:8080/v1
+        #   machine on the LAN:  http://192.168.x.x:8080/v1
+        # "localhost" will NOT work: inside the pod it is the pod itself.
+        base_url: http://192.168.8.176:8080/v1
+        # llama-server serves a single model; use your --alias if you set one.
+        default: local
+
+    email:
+      enabled: true
+      # >>> CHANGE ME: a DEDICATED mailbox for the agent (not your personal inbox) <<<
+      address: hermes@example.com
+      imapHost: imap.example.com
+      imapPort: 993
+      smtpHost: smtp.example.com
+      smtpPort: 587
+      # Only these senders can instruct the agent.
+      allowedUsers:
+        - you@example.com
+      pollInterval: 15
+      homeAddress: you@example.com
+
+    secrets:
+      # Secret holding EMAIL_PASSWORD (see secret.example.yaml)
+      existingSecret: hermes-agent-secrets
+
+    resources:
+      requests:
+        cpu: 250m
+        memory: 1Gi
+      limits:
+        memory: 4Gi

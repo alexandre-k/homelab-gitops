@@ -1,0 +1,169 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "hermes-agent.fullname" . }}
+  labels:
+    {{- include "hermes-agent.labels" . | nindent 4 }}
+spec:
+  # State lives in a single SQLite database: exactly one pod, never a rolling overlap.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "hermes-agent.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      labels:
+        {{- include "hermes-agent.selectorLabels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      # No pod/container securityContext on purpose: the image starts as root, its s6
+      # init chowns /opt/data and then drops every service to the "hermes" user
+      # (UID 10000). Forcing runAsUser breaks that sequence.
+      terminationGracePeriodSeconds: 30
+      initContainers:
+        - name: seed-config
+          image: "{{ .Values.initImage.repository }}:{{ .Values.initImage.tag }}"
+          imagePullPolicy: {{ .Values.initImage.pullPolicy }}
+          command: ["sh", "-c"]
+          args:
+            - |
+              set -eu
+              {{- if .Values.managedConfig }}
+              cp /config/config.yaml /data/config.yaml
+              {{- else }}
+              if [ ! -f /data/config.yaml ]; then
+                cp /config/config.yaml /data/config.yaml
+              fi
+              {{- end }}
+              chown 10000:10000 /data/config.yaml
+              chmod 0600 /data/config.yaml
+          volumeMounts:
+            - name: config
+              mountPath: /config
+              readOnly: true
+            - name: data
+              mountPath: /data
+      containers:
+        - name: hermes-agent
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          # ENTRYPOINT is the image's s6 dispatcher; these are its arguments
+          # (same as `docker run ... nousresearch/hermes-agent gateway run`).
+          args: ["gateway", "run"]
+          env:
+            - name: TZ
+              value: {{ .Values.timezone | quote }}
+            {{- if .Values.dashboard.enabled }}
+            - name: HERMES_DASHBOARD
+              value: "1"
+            - name: HERMES_DASHBOARD_PORT
+              value: {{ .Values.dashboard.port | quote }}
+            {{- end }}
+            {{- if .Values.api.enabled }}
+            - name: API_SERVER_ENABLED
+              value: "true"
+            - name: API_SERVER_HOST
+              value: "0.0.0.0"
+            - name: API_SERVER_PORT
+              value: {{ .Values.api.port | quote }}
+            {{- end }}
+            {{- if .Values.email.enabled }}
+            {{- if not .Values.email.allowedUsers }}
+            {{- fail "email.allowedUsers must list at least one sender when email.enabled is true" }}
+            {{- end }}
+            - name: EMAIL_ADDRESS
+              value: {{ required "email.address is required when email.enabled is true" .Values.email.address | quote }}
+            - name: EMAIL_IMAP_HOST
+              value: {{ required "email.imapHost is required when email.enabled is true" .Values.email.imapHost | quote }}
+            - name: EMAIL_IMAP_PORT
+              value: {{ .Values.email.imapPort | quote }}
+            - name: EMAIL_SMTP_HOST
+              value: {{ required "email.smtpHost is required when email.enabled is true" .Values.email.smtpHost | quote }}
+            - name: EMAIL_SMTP_PORT
+              value: {{ .Values.email.smtpPort | quote }}
+            - name: EMAIL_ALLOWED_USERS
+              value: {{ join "," .Values.email.allowedUsers | quote }}
+            - name: EMAIL_POLL_INTERVAL
+              value: {{ .Values.email.pollInterval | quote }}
+            {{- if .Values.email.homeAddress }}
+            - name: EMAIL_HOME_ADDRESS
+              value: {{ .Values.email.homeAddress | quote }}
+            {{- end }}
+            {{- end }}
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          {{- if or .Values.secrets.existingSecret .Values.extraEnvFrom }}
+          envFrom:
+            {{- if .Values.secrets.existingSecret }}
+            - secretRef:
+                name: {{ .Values.secrets.existingSecret }}
+            {{- end }}
+            {{- with .Values.extraEnvFrom }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          {{- end }}
+          {{- if or .Values.api.enabled .Values.dashboard.enabled }}
+          ports:
+            {{- if .Values.api.enabled }}
+            - name: api
+              containerPort: {{ .Values.api.port }}
+              protocol: TCP
+            {{- end }}
+            {{- if .Values.dashboard.enabled }}
+            - name: dashboard
+              containerPort: {{ .Values.dashboard.port }}
+              protocol: TCP
+            {{- end }}
+          {{- end }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /opt/data
+            - name: dshm
+              mountPath: /dev/shm
+      volumes:
+        - name: config
+          configMap:
+            name: {{ include "hermes-agent.fullname" . }}
+        - name: data
+          {{- if eq .Values.persistence.type "hostPath" }}
+          hostPath:
+            path: {{ required "persistence.hostPath.path is required" .Values.persistence.hostPath.path }}
+            type: {{ .Values.persistence.hostPath.type }}
+          {{- else if eq .Values.persistence.type "pvc" }}
+          persistentVolumeClaim:
+            claimName: {{ default (include "hermes-agent.fullname" .) .Values.persistence.pvc.existingClaim }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+        - name: dshm
+          emptyDir:
+            medium: Memory
+            sizeLimit: {{ .Values.shm.sizeLimit }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

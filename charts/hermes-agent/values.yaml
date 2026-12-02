@@ -1,0 +1,142 @@
+# Default values for hermes-agent.
+#
+# Secrets never go in this file. Put them in a Secret (SOPS-encrypted in the Flux
+# repo) and reference it with `secrets.existingSecret`. Every key of that Secret is
+# injected as an environment variable, e.g. EMAIL_PASSWORD.
+
+nameOverride: ""
+fullnameOverride: ""
+
+image:
+  repository: docker.io/nousresearch/hermes-agent
+  # "stable"/"latest" follow the release gate; pin an X.Y.Z tag or a digest for
+  # reproducible deployments (Renovate can bump it).
+  tag: stable
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+# Timezone for the agent (cron jobs, timestamps in replies).
+timezone: UTC
+
+# The gateway keeps per-session state in SQLite under /opt/data. Never run more than
+# one replica against the same data directory, so replicas is fixed to 1 in the
+# Deployment (strategy: Recreate).
+
+persistence:
+  # hostPath | pvc | emptyDir
+  #  hostPath - matches the rest of this cluster (/external/app-data/<app>)
+  #  pvc      - dynamic provisioning (k3s local-path works fine, it is a native FS)
+  #  emptyDir - throwaway, for testing only (all state is lost on pod restart)
+  # Do NOT put /opt/data on NFS/CIFS/virtiofs: SQLite WAL is not safe there.
+  type: hostPath
+  hostPath:
+    path: /external/app-data/hermes-agent
+    type: DirectoryOrCreate
+  pvc:
+    existingClaim: ""
+    storageClassName: ""
+    accessModes:
+      - ReadWriteOnce
+    size: 5Gi
+
+# --- Hermes configuration (rendered to /opt/data/config.yaml) -----------------------
+#
+# `managedConfig: true`  -> config.yaml is overwritten from this chart on every pod
+#                           start (GitOps is the source of truth; changes made with
+#                           `hermes config set` or `hermes setup` inside the pod are lost).
+# `managedConfig: false` -> the file is only written if it does not exist yet; after
+#                           that Hermes owns it and Helm changes are ignored.
+managedConfig: true
+
+# The `config` block below is rendered verbatim as /opt/data/config.yaml.
+# Add any other Hermes setting here.
+config:
+  model:
+    # Name sent to the OpenAI-compatible endpoint. llama.cpp's llama-server serves one
+    # model and is lenient about this value; set it to your --alias if you use one.
+    default: local
+    # "custom" = any OpenAI-compatible server (llama.cpp, vLLM, Ollama, LM Studio...).
+    provider: custom
+    # REQUIRED. Must end in /v1 and have no trailing slash. Inside a pod, "localhost"
+    # is the pod itself, so use a Service DNS name or the LAN IP of the llama.cpp host.
+    #   in-cluster:  http://llama-cpp.<namespace>.svc.cluster.local:8080/v1
+    #   LAN host:    http://192.168.1.50:8080/v1
+    base_url: ""
+    # llama-server ignores the key unless started with --api-key. This value is stored
+    # in a ConfigMap, so only use a throwaway value here.
+    api_key: none
+
+# --- Email channel -----------------------------------------------------------------
+#
+# Hermes' built-in email platform is an IMAP/SMTP chat channel: it polls ONE mailbox
+# and replies in-thread to mail from allowed senders. Use a DEDICATED mailbox for the
+# agent, not your personal inbox. The mailbox password goes in the Secret as
+# EMAIL_PASSWORD. EMAIL_* variables are only rendered when email.enabled is true
+# (blank-but-present EMAIL_* variables make the adapter retry an empty host forever).
+email:
+  enabled: false
+  address: ""
+  imapHost: ""
+  imapPort: 993
+  smtpHost: ""
+  smtpPort: 587
+  # Only these senders can talk to the agent. REQUIRED when email is enabled.
+  allowedUsers: []
+  # Seconds between inbox checks.
+  pollInterval: 15
+  # Default delivery target for cron jobs / proactive messages.
+  homeAddress: ""
+
+# Name of an existing Secret whose keys are injected as env vars (envFrom).
+# Typical keys: EMAIL_PASSWORD, API_SERVER_KEY, HERMES_DASHBOARD_BASIC_AUTH_USERNAME,
+# HERMES_DASHBOARD_BASIC_AUTH_PASSWORD, HERMES_DASHBOARD_BASIC_AUTH_SECRET
+secrets:
+  existingSecret: ""
+
+# Extra environment for anything not covered above.
+extraEnv: []
+# - name: HERMES_SKIP_CONFIG_MIGRATION
+#   value: "1"
+extraEnvFrom: []
+
+# --- Optional network surfaces (both OFF by default) -------------------------------
+#
+# The gateway makes outbound connections only (IMAP/SMTP, your LLM), so it needs no
+# inbound port. Exposed Hermes dashboards/API servers have been abused by scanners:
+# keep these off, or keep them cluster-internal and reach them with port-forward.
+dashboard:
+  enabled: false
+  port: 9119
+  # A non-loopback bind fails closed unless a login is configured. Provide
+  # HERMES_DASHBOARD_BASIC_AUTH_USERNAME / _PASSWORD in the Secret.
+api:
+  enabled: false
+  port: 8642
+  # Requires API_SERVER_KEY (>= 8 chars) in the Secret.
+
+service:
+  type: ClusterIP
+
+# Chromium (browser tools) needs shared memory; the 64Mi container default crashes it.
+shm:
+  sizeLimit: 1Gi
+
+# Init container that writes config.yaml into the data volume.
+initImage:
+  repository: docker.io/library/busybox
+  tag: "1.37"
+  pullPolicy: IfNotPresent
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 1Gi
+  limits:
+    memory: 4Gi
+
+podAnnotations: {}
+podLabels: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}

@@ -1,0 +1,14 @@
+apiVersion: v2
+name: hermes-agent
+description: Hermes Agent (Nous Research) gateway with an IMAP/SMTP email channel and a local llama.cpp backend
+type: application
+version: 0.1.0
+# Tracks the image tag in values.yaml; Renovate/Flux can bump image.tag independently.
+appVersion: "stable"
+keywords:
+  - hermes
+  - agent
+  - llama.cpp
+  - email
+sources:
+  - https://github.com/NousResearch/hermes-agent

@@ -1,0 +1,21 @@
+Hermes Agent {{ .Chart.AppVersion }} is deployed as {{ include "hermes-agent.fullname" . }} in namespace {{ .Release.Namespace }}.
+
+LLM backend : {{ .Values.config.model.base_url }}  (model: {{ .Values.config.model.default }})
+Email       : {{ if .Values.email.enabled }}enabled, mailbox {{ .Values.email.address }}, allowed senders: {{ join ", " .Values.email.allowedUsers }}{{ else }}disabled{{ end }}
+Config mode : {{ if .Values.managedConfig }}managed (config.yaml is overwritten from Helm on every pod start){{ else }}seeded once (Hermes owns config.yaml afterwards){{ end }}
+
+Check it:
+  kubectl -n {{ .Release.Namespace }} logs deploy/{{ include "hermes-agent.fullname" . }} -f
+  kubectl -n {{ .Release.Namespace }} exec deploy/{{ include "hermes-agent.fullname" . }} -- hermes doctor
+  kubectl -n {{ .Release.Namespace }} exec deploy/{{ include "hermes-agent.fullname" . }} -- curl -s {{ .Values.config.model.base_url }}/models
+
+{{- if or .Values.dashboard.enabled .Values.api.enabled }}
+
+Reach the optional services without exposing them:
+{{- if .Values.dashboard.enabled }}
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "hermes-agent.fullname" . }} {{ .Values.dashboard.port }}:{{ .Values.dashboard.port }}
+{{- end }}
+{{- if .Values.api.enabled }}
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "hermes-agent.fullname" . }} {{ .Values.api.port }}:{{ .Values.api.port }}
+{{- end }}
+{{- end }}
