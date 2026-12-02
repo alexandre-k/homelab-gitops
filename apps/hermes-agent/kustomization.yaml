@@ -9,3 +9,4 @@ resources:
   - secret.sops.yaml
   - telegram-secret.sops.yaml
   - matrix-secret.sops.yaml
+  - signal-secret.sops.yaml

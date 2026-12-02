@@ -115,19 +115,20 @@ spec:
             {{- end }}
             {{- end }}
             {{- if .Values.signal.enabled }}
-            {{- if not .Values.signal.allowedUsers }}
-            {{- fail "signal.allowedUsers must list at least one user when signal.enabled is true" }}
-            {{- end }}
             - name: SIGNAL_HTTP_URL
               {{- if .Values.signal.sidecar.enabled }}
               value: {{ printf "http://127.0.0.1:%d" (int .Values.signal.sidecar.port) | quote }}
               {{- else }}
               value: {{ required "signal.httpUrl is required when signal.sidecar.enabled is false" .Values.signal.httpUrl | quote }}
               {{- end }}
+            {{- if .Values.signal.account }}
             - name: SIGNAL_ACCOUNT
-              value: {{ required "signal.account is required when signal.enabled is true" .Values.signal.account | quote }}
+              value: {{ .Values.signal.account | quote }}
+            {{- end }}
+            {{- if .Values.signal.allowedUsers }}
             - name: SIGNAL_ALLOWED_USERS
               value: {{ join "," .Values.signal.allowedUsers | quote }}
+            {{- end }}
             {{- if .Values.signal.groupAllowedUsers }}
             - name: SIGNAL_GROUP_ALLOWED_USERS
               value: {{ join "," .Values.signal.groupAllowedUsers | quote }}

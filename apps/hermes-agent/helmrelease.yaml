@@ -46,6 +46,173 @@ spec:
         - name: llama-cpp
           base_url: http://192.168.8.176:8080/v1
           api_key: sk-no-key-required
+      mcp_servers:
+        alltrails:
+          url: https://www.alltrails.com/mcp
+          enabled: true
+        betterstack:
+          url: https://mcp.betterstack.com
+          auth: oauth
+          enabled: true
+          tools:
+            exclude:
+              - search_documentation
+              - Search documentation
+              - '*instructions*'
+              - execute_query
+              - Execute query
+              - create_cloud_connection
+              - Create cloud connection
+              - '*team_member*'
+              - '*team member*'
+        calendly:
+          url: https://mcp.calendly.com
+          auth: oauth
+          enabled: true
+          tools:
+            exclude:
+              - list_calendly_skills
+              - load_calendly_skill
+        cloudflare:
+          url: https://mcp.cloudflare.com/mcp?codemode=false
+          auth: oauth
+          enabled: true
+          tools:
+            exclude:
+              - docs
+              - '*_radar_*'
+              - '*_accounts_magic_*'
+              - '*_accounts_mnm_*'
+              - '*_accounts_cni_*'
+              - '*_accounts_teamnet_*'
+              - '*_accounts_cloudforceone_*'
+              - '*_accounts_dlp_*'
+              - '*_accounts_devices*'
+              - '*_accounts_dex_*'
+              - '*_accounts_datasecurity_*'
+              - '*_accounts_emailsecurity_*'
+              - '*_accounts_scim_*'
+              - '*_accounts_gateway*'
+              - '*_accounts_zerotrust_*'
+              - '*_accounts_one_*'
+              - '*_accounts_brandprotection_*'
+              - '*_accounts_intel_*'
+              - '*_accounts_urlscanner_*'
+              - '*_accounts_vuln_scanner_*'
+              - '*_zones_securitycenter_*'
+              - '*_accounts_securitycenter_*'
+              - '*_zones_api_gateway_*'
+              - '*_zones_schema_validation*'
+              - '*_zones_token_validation*'
+              - '*_zones_waiting_rooms*'
+              - '*_accounts_addressing_*'
+              - '*_accounts_shares*'
+              - '*_accounts_slurper_*'
+              - '*_zones_web3_*'
+              - '*_accounts_flagship_*'
+              - '*_zones_secondary_dns_*'
+              - '*_accounts_secondary_dns_*'
+              - '*_user_load_balancers*'
+        craft:
+          url: https://mcp.craft.do/my/mcp
+          auth: oauth
+          enabled: true
+        datadog:
+          url: https://mcp.datadoghq.com/api/unstable/mcp-server/mcp
+          auth: oauth
+          enabled: true
+        figma:
+          url: https://mcp.figma.com/mcp
+          auth: oauth
+          enabled: true
+        gamma:
+          url: https://mcp.gamma.app/mcp
+          auth: oauth
+          enabled: true
+          tools:
+            exclude:
+              - get_gamma_viewer_analytics
+              - get_gamma_viewer_detail_analytics
+              - get_gamma_card_analytics
+        hugging_face:
+          url: https://huggingface.co/mcp
+          auth: oauth
+          enabled: true
+        kiwi:
+          url: https://mcp.kiwi.com
+          enabled: true
+          tools:
+            include:
+              - search-flight
+        motherduck:
+          url: https://api.motherduck.com/mcp
+          auth: oauth
+          enabled: true
+          tools:
+            include:
+              - list_columns
+              - list_databases
+              - list_macros
+              - list_shares
+              - list_tables
+              - list_views
+              - query
+              - query_rw
+              - search_catalog
+        prisma-postgres:
+          url: https://mcp.prisma.io/mcp
+          auth: oauth
+          enabled: true
+          tools:
+            exclude:
+              - search_prisma_documentation
+        robinhood:
+          url: https://agent.robinhood.com/mcp/trading
+          auth: oauth
+          enabled: true
+          tools:
+            exclude:
+              - get_option_level_upgrade_info
+              - get_popular_watchlists
+              - follow_watchlist
+              - unfollow_watchlist
+        supabase:
+          url: https://mcp.supabase.com/mcp
+          auth: oauth
+          enabled: true
+        todoist:
+          url: https://ai.todoist.net/mcp
+          auth: oauth
+          enabled: true
+          tools:
+            exclude:
+              - search
+              - fetch
+              - export-project-template
+              - import-project-template
+        trivago:
+          url: https://mcp.trivago.com/mcp
+          enabled: true
+        twelve-data:
+          url: https://mcp.twelvedata.com/mcp
+          auth: oauth
+          enabled: true
+          tools:
+            exclude:
+              - oauth_login
+              - auth_status
+              - oauth_configure
+              - get_api_usage
+        wolfram:
+          url: https://agenttools.wolfram.com/mcp
+          enabled: true
+      plugins:
+        enabled:
+          - 0xarchive
+          - autom
+          - piloterr
+          - searchapi
+        disabled: []
 
     email:
       enabled: false
@@ -70,6 +237,8 @@ spec:
           name: hermes-agent-telegram
       - secretRef:
           name: hermes-agent-matrix
+      - secretRef:
+          name: hermes-agent-signal
 
     telegram:
       enabled: true
@@ -79,12 +248,11 @@ spec:
 
     signal:
       enabled: true
-      # >>> CHANGE ME: E.164 phone number linked/registered in signal-cli <<<
+      # SIGNAL_ACCOUNT and SIGNAL_ALLOWED_USERS are provided via signal-secret.sops.yaml
       # Link an existing Signal account as a secondary device after first boot:
       #   kubectl exec -n hermes-agent deploy/hermes-agent -c signal-cli -- signal-cli link -n hermes
-      account: "+14694450648"
-      allowedUsers:
-        - "+14694450648"
+      account: ""
+      allowedUsers: []
       sidecar:
         enabled: true
 
