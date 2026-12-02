@@ -4,7 +4,6 @@ metadata:
   name: peer-observer
   namespace: bitcoind
 spec:
-  suspend: true
   interval: 10m
   chart:
     spec:
@@ -20,12 +19,14 @@ spec:
   upgrade:
     remediation:
       retries: 3
-  # Uncomment if using peer-observer-secrets.sops.yaml for Bitcoin RPC credentials:
-  # valuesFrom:
-  #   - kind: Secret
-  #     name: peer-observer-secrets
-  #     valuesKey: values.yaml
+  valuesFrom:
+    - kind: Secret
+      name: peer-observer-secrets
+      valuesKey: rpc-password
+      targetPath: bitcoind.rpcPassword
   values:
+    bitcoind:
+      rpcUser: "bitcoin"
     prometheus:
       serviceMonitor:
         enabled: true
