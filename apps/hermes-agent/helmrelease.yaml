@@ -259,7 +259,7 @@ spec:
       account: ""
       allowedUsers: []
       sidecar:
-        enabled: true
+        enabled: false
 
     matrix:
       enabled: true
