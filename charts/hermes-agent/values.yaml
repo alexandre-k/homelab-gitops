@@ -125,7 +125,7 @@ shm:
 # Init container that writes config.yaml into the data volume.
 initImage:
   repository: docker.io/library/busybox
-  tag: "1.37"
+  tag: "1.38"
   pullPolicy: IfNotPresent
 
 resources:
