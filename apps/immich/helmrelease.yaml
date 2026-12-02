@@ -1,0 +1,74 @@
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: immich
+  namespace: immich
+spec:
+  interval: 1h
+  url: oci://ghcr.io/immich-app/immich-charts/immich
+  layerSelector:
+    mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+    operation: copy
+  ref:
+    semver: ">=0.10.0"
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: immich
+  namespace: immich
+spec:
+  interval: 30m
+  timeout: 15m
+  chartRef:
+    kind: OCIRepository
+    name: immich
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  values:
+    # The chart does not track Immich releases: pin the app version here.
+    image:
+      tag: v3.4.2
+
+    env:
+      # Shared CNPG cluster (apps/postgresql)
+      DB_HOSTNAME: postgres-rw.postgresql.svc.cluster.local
+      DB_PORT: "5432"
+      DB_DATABASE_NAME: immich
+      DB_USERNAME:
+        valueFrom:
+          secretKeyRef:
+            name: immich-db
+            key: DB_USERNAME
+      DB_PASSWORD:
+        valueFrom:
+          secretKeyRef:
+            name: immich-db
+            key: DB_PASSWORD
+      # vector/vchord/cube/earthdistance are pre-created by the CNPG Database
+      # object (the immich role is not a superuser and cannot create them).
+      DB_VECTOR_EXTENSION: vectorchord
+
+    immich:
+      persistence:
+        library:
+          existingClaim: immich-library
+
+    valkey:
+      enabled: true
+
+    server:
+      enabled: true
+
+    machine-learning:
+      enabled: true
+      persistence:
+        cache:
+          enabled: true
+          size: 10Gi
+          type: persistentVolumeClaim
+          accessMode: ReadWriteOnce

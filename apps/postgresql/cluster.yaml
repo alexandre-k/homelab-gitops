@@ -1,0 +1,84 @@
+# Shared PostgreSQL 18 cluster managed by CloudNativePG.
+#
+# Extensions are NOT baked into the image: they are mounted as OCI image
+# volumes (Kubernetes ImageVolume, GA in 1.35) and found through PostgreSQL 18's
+# extension_control_path / dynamic_library_path. The extension images must be
+# built for the same PostgreSQL major (18) and Debian release (trixie) as
+# imageName.
+#
+#   vchord + pgvector -> Immich (smart search / face recognition)
+#   postgis           -> Martin (vector tiles)
+#
+# Each application gets its own role + database (see databases.yaml). To add
+# another app: add a role below, a Database object, and a role secret.
+#
+# Service endpoints: postgres-rw.postgresql.svc.cluster.local:5432 (primary)
+#                    postgres-ro / postgres-r (replicas, if instances > 1)
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: postgres
+  namespace: postgresql
+spec:
+  instances: 1
+  # renovate: datasource=docker depName=ghcr.io/cloudnative-pg/postgresql
+  imageName: ghcr.io/cloudnative-pg/postgresql:18-minimal-trixie
+
+  storage:
+    storageClass: postgresql-local
+    size: 50Gi
+
+  # Superuser access is handy for one-off maintenance (kubectl cnpg psql).
+  enableSuperuserAccess: true
+
+  postgresql:
+    shared_preload_libraries:
+      - vchord
+    parameters:
+      shared_buffers: "512MB"
+      max_connections: "200"
+      # Immich recommends a larger maintenance_work_mem for index builds
+      maintenance_work_mem: "512MB"
+    extensions:
+      - name: pgvector
+        image:
+          reference: ghcr.io/cloudnative-pg/pgvector:0.8.1-18-trixie
+      - name: vchord
+        image:
+          reference: ghcr.io/tensorchord/vchord-scratch:pg18-v1.1.1
+        # The vchord-scratch image keeps the Debian layout
+        extension_control_path:
+          - usr/share/postgresql/18
+        dynamic_library_path:
+          - usr/lib/postgresql/18/lib
+      - name: postgis
+        image:
+          reference: ghcr.io/cloudnative-pg/postgis-extension:3.6.1-18-trixie
+        ld_library_path:
+          - system
+
+  bootstrap:
+    initdb:
+      # Default "app" database is unused; apps get their own via Database CRs
+      database: app
+      owner: app
+
+  managed:
+    roles:
+      - name: immich
+        ensure: present
+        login: true
+        passwordSecret:
+          name: immich-db-role
+      - name: martin
+        ensure: present
+        login: true
+        passwordSecret:
+          name: martin-db-role
+
+  resources:
+    requests:
+      cpu: 250m
+      memory: 1Gi
+    limits:
+      memory: 4Gi

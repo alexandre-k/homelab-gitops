@@ -1,0 +1,21 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: postgresql
+---
+# Static hostPath volume for the single CNPG instance. CNPG creates a PVC
+# named postgres-1 with storageClassName postgresql-local, which binds here.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: postgresql-local-pv
+spec:
+  capacity:
+    storage: 50Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: postgresql-local
+  hostPath:
+    path: /external/app-data/postgresql
+    type: DirectoryOrCreate

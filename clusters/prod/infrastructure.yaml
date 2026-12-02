@@ -1,0 +1,17 @@
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: infrastructure
+  namespace: flux-system
+spec:
+  interval: 10m
+  path: ./infrastructure
+  prune: true
+  # Wait for the operators (and therefore their CRDs) to be ready before
+  # `apps` is reconciled, otherwise the CNPG Cluster/Database objects in
+  # ./apps/postgresql would fail the server-side dry-run.
+  wait: true
+  timeout: 10m
+  sourceRef:
+    kind: GitRepository
+    name: flux-system

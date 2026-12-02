@@ -1,0 +1,35 @@
+# One database per application, each owned by its own role (cluster.yaml).
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: immich
+  namespace: postgresql
+spec:
+  cluster:
+    name: postgres
+  name: immich
+  owner: immich
+  extensions:
+    # Immich needs vchord (+ vector as its dependency), cube and earthdistance
+    - name: vector
+      ensure: present
+    - name: vchord
+      ensure: present
+    - name: cube
+      ensure: present
+    - name: earthdistance
+      ensure: present
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: martin
+  namespace: postgresql
+spec:
+  cluster:
+    name: postgres
+  name: martin
+  owner: martin
+  extensions:
+    - name: postgis
+      ensure: present
