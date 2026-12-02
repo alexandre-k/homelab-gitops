@@ -40,6 +40,15 @@ spec:
 
     server:
       enabled: true
+      persistence:
+        photoprism-external:
+          enabled: true
+          type: hostPath
+          hostPath: /external/app-data/photos
+          hostPathType: Directory
+          globalMounts:
+            - path: /mnt/photoprism
+              readOnly: true
       controllers:
         main:
           containers:
@@ -65,6 +74,7 @@ spec:
                 # vector/vchord/cube/earthdistance are pre-created by the CNPG Database
                 # object (the immich role is not a superuser and cannot create them).
                 DB_VECTOR_EXTENSION: vectorchord
+                IMMICH_HOST: "0.0.0.0"
 
     machine-learning:
       enabled: true
