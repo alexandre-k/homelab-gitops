@@ -17,55 +17,28 @@ spec:
     spec:
       containers:
         - name: postmoogle
-          image: registry.gitlab.com/etke.cc/postmoogle:latest
+          image: ghcr.io/etkecc/postmoogle:latest
+          securityContext:
+            runAsUser: 10001
+            runAsGroup: 10001
           ports:
-            - containerPort: 29329
-              name: appservice
             - containerPort: 2525
               name: smtp
           env:
             - name: POSTMOOGLE_HOMESERVER
               value: "http://continuwuity.matrix.svc.cluster.local:8008"
-            - name: POSTMOOGLE_SERVER_NAME
-              value: "packetwraith.site"
-            - name: POSTMOOGLE_DOMAIN
+            - name: POSTMOOGLE_LOGIN
+              value: "moogle"
+            - name: POSTMOOGLE_PASSWORD
+              valueFrom: {secretKeyRef: {name: postmoogle-secrets, key: password}}
+            - name: POSTMOOGLE_DOMAINS
               value: "mail.packetwraith.site"
-            - name: POSTMOOGLE_APPSERVICE_ADDRESS
-              value: "http://postmoogle.matrix.svc.cluster.local:29329"
-            - name: POSTMOOGLE_APPSERVICE_PORT
-              value: "29329"
-            - name: POSTMOOGLE_SMTP_PORT
+            - name: POSTMOOGLE_PORT
               value: "2525"
-            - name: POSTMOOGLE_DATA_DIR
-              value: "/data"
+            - name: POSTMOOGLE_DATA_SECRET
+              valueFrom: {secretKeyRef: {name: postmoogle-secrets, key: data-secret}}
             - name: POSTMOOGLE_ADMINS
-              value: "@alex:packetwraith.site"
-            # Generate 64-char random hex tokens for AS_TOKEN and HS_TOKEN:
-            - name: POSTMOOGLE_AS_TOKEN
-              valueFrom:
-                secretKeyRef:
-                  name: postmoogle-secrets
-                  key: as-token
-            - name: POSTMOOGLE_HS_TOKEN
-              valueFrom:
-                secretKeyRef:
-                  name: postmoogle-secrets
-                  key: hs-token
-            - name: POSTMOOGLE_ENCRYPTION_PICKLE_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: postmoogle-secrets
-                  key: pickle-key
-          - name: POSTMOOGLE_ENCRYPTION_PICKLE_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: postmoogle-secrets
-                  key: pickle-key
-            - name: POSTMOOGLE_PICKLE_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: postmoogle-secrets
-                  key: pickle-key
+              value: "@alex:matrix.packetwraith.site"
           volumeMounts:
             - name: data
               mountPath: /data
