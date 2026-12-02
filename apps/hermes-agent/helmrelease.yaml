@@ -252,7 +252,7 @@ spec:
         - "584798162"
 
     signal:
-      enabled: true
+      enabled: false
       # SIGNAL_ACCOUNT and SIGNAL_ALLOWED_USERS are provided via signal-secret.sops.yaml
       # Link an existing Signal account as a secondary device after first boot:
       #   kubectl exec -n hermes-agent deploy/hermes-agent -c signal-cli -- signal-cli link -n hermes

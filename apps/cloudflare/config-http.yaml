@@ -21,4 +21,6 @@ data:
         service: http://attest-gate.firebase.svc.cluster.local:80
       - hostname: matrix.packetwraith.site
         service: http://continuwuity.matrix.svc.cluster.local:8008
+      - hostname: hermes.packetwraith.site
+        service: http://hermes-agent.hermes-agent.svc.cluster.local:8008
       - service: http_status:404
