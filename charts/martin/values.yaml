@@ -5,7 +5,7 @@ fullnameOverride: ""
 
 image:
   repository: ghcr.io/maplibre/martin
-  tag: "1.9.1"
+  tag: "1.16.1"
   pullPolicy: IfNotPresent
 
 # Connection to PostgreSQL/PostGIS. Either reference an existing Secret
