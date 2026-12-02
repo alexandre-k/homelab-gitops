@@ -1,0 +1,117 @@
+name: Build patched bitcoind
+
+# Builds the latest stable bitcoin/bitcoin release with the patches in
+# docker/bitcoin/patches applied, pushes it to Docker Hub, and bumps
+# charts/bitcoind/values.yaml so Flux rolls it out.
+#
+# Image tag: <version>-<hash of Dockerfile+patches>, e.g. 31.1-1a2b3c4d
+# The hash makes sure a patch change produces a new immutable tag.
+#
+# Required repo secrets: DOCKERHUB_USERNAME, DOCKERHUB_TOKEN
+
+on:
+  schedule:
+    - cron: "0 3 * * *" # daily: pick up new stable releases
+  push:
+    branches: [main]
+    paths:
+      - "docker/bitcoin/**"
+      - ".github/workflows/build-bitcoin.yaml"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Rebuild even if the tag already exists on Docker Hub"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-bitcoin
+  cancel-in-progress: false
+
+env:
+  IMAGE: docker.io/kmalexandre/bitcoin
+  VALUES_FILE: charts/bitcoind/values.yaml
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Resolve latest stable bitcoin release
+        id: meta
+        run: |
+          # Stable tags only: vX.Y or vX.Y.Z (excludes rcN)
+          GIT_TAG=$(git ls-remote --tags --refs https://github.com/bitcoin/bitcoin.git \
+            | awk -F/ '{print $3}' \
+            | grep -E '^v[0-9]+\.[0-9]+(\.[0-9]+)?$' \
+            | sort -V | tail -n1)
+          VERSION=${GIT_TAG#v}
+          HASH=$(cat docker/bitcoin/Dockerfile docker/bitcoin/patches/*.patch | sha256sum | cut -c1-8)
+          echo "git_tag=$GIT_TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=$VERSION-$HASH" >> "$GITHUB_OUTPUT"
+          echo "Latest stable: $GIT_TAG -> image tag $VERSION-$HASH"
+
+      - uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Check if image already exists
+        id: exists
+        run: |
+          if [ "${{ inputs.force }}" != "true" ] && \
+             docker manifest inspect "$IMAGE:${{ steps.meta.outputs.tag }}" >/dev/null 2>&1; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "Image already exists, skipping build."
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Fetch bitcoin source and apply patches
+        if: steps.exists.outputs.skip != 'true'
+        run: |
+          git clone --depth 1 --branch "${{ steps.meta.outputs.git_tag }}" \
+            https://github.com/bitcoin/bitcoin.git /tmp/bitcoin
+          cd /tmp/bitcoin
+          for p in "$GITHUB_WORKSPACE"/docker/bitcoin/patches/*.patch; do
+            echo "Applying $(basename "$p")"
+            git apply --verbose "$p"
+          done
+          git --no-pager diff --stat
+
+      - uses: docker/setup-buildx-action@v4
+        if: steps.exists.outputs.skip != 'true'
+
+      - uses: docker/build-push-action@v7
+        if: steps.exists.outputs.skip != 'true'
+        with:
+          context: /tmp/bitcoin
+          file: docker/bitcoin/Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:${{ steps.meta.outputs.tag }}
+            ${{ env.IMAGE }}:${{ steps.meta.outputs.version }}
+            ${{ env.IMAGE }}:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Point chart at the new image
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          sed -i -E "s|^(  tag: ).*$|\1\"$TAG\"|" "$VALUES_FILE"
+          if git diff --quiet; then
+            echo "Chart already uses $TAG"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git commit -am "bitcoind: use $IMAGE:$TAG"
+          git pull --rebase origin "${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"

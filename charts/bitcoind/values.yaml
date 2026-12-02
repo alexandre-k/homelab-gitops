@@ -1,8 +1,7 @@
 image:
   repository: kmalexandre/bitcoin
-  # NOTE: v31 does not exist on Docker Hub as of writing this chart.
-  # The latest available tag is 30.2. Bump this once v31 (or newer) is released.
-  # Check current tags: https://hub.docker.com/r/blockstream/bitcoind/tags
+  # Managed by .github/workflows/build-bitcoin.yaml — do not edit by hand.
+  # Patched build of the latest stable release: <version>-<patch hash>.
   tag: "31.1-2"
   pullPolicy: IfNotPresent
 

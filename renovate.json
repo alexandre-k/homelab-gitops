@@ -36,6 +36,11 @@
   ],
   "packageRules": [
     {
+      "description": "Patched bitcoind image is bumped by .github/workflows/build-bitcoin.yaml",
+      "matchPackageNames": ["kmalexandre/bitcoin"],
+      "enabled": false
+    },
+    {
       "description": "Auto-merge all dependency updates by default (including major and 0.x)",
       "matchPackageNames": ["*"],
       "matchUpdateTypes": ["major", "minor", "patch", "digest", "pin", "rollback"],
