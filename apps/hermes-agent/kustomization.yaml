@@ -8,3 +8,4 @@ resources:
   # (copy secret.example.yaml -> secret.sops.yaml, fill it in, then encrypt):
   - secret.sops.yaml
   - telegram-secret.sops.yaml
+  - matrix-secret.sops.yaml
