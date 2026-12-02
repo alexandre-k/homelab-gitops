@@ -1,0 +1,34 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: martin
+  namespace: martin
+spec:
+  interval: 10m
+  chart:
+    spec:
+      chart: ./charts/martin
+      sourceRef:
+        kind: GitRepository
+        name: flux-system
+        namespace: flux-system
+      reconcileStrategy: Revision
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  values:
+    database:
+      existingSecret: martin-db
+      existingSecretKey: DATABASE_URL
+
+    ingress:
+      enabled: true
+      className: traefik
+      hosts:
+        - host: martin.home.arpa
+          paths:
+            - path: /
+              pathType: Prefix

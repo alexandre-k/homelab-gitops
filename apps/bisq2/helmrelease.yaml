@@ -20,4 +20,14 @@ spec:
   upgrade:
     remediation:
       retries: 3
-  values: {}
+  values:
+    persistence:
+      hostPath: /external/app-data/bisq2-node
+    ingress:
+      enabled: true
+      className: traefik
+      hosts:
+        - host: bisq2.home.arpa
+          paths:
+            - path: /
+              pathType: Prefix

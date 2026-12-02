@@ -33,7 +33,7 @@ concurrency:
 
 env:
   IMAGE: docker.io/kmalexandre/bitcoin
-  VALUES_FILE: charts/bitcoind/values.yaml
+  VALUES_FILE: apps/bitcoind/helmrelease.yaml
 
 jobs:
   build:
@@ -105,7 +105,7 @@ jobs:
       - name: Point chart at the new image
         run: |
           TAG="${{ steps.meta.outputs.tag }}"
-          sed -i -E "s|^(  tag: ).*$|\1\"$TAG\"|" "$VALUES_FILE"
+          sed -i -E "s|^([ ]+tag: ).*$|\1\"$TAG\"|" "$VALUES_FILE"
           if git diff --quiet; then
             echo "Chart already uses $TAG"
             exit 0

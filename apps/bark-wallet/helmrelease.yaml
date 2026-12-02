@@ -86,11 +86,11 @@ spec:
         BARKD_TOKEN: "" # ◀── Overridden via spec.valuesFrom in apps/bark-wallet/helmrelease.yaml
 
     ingress:
-      enabled: false
+      enabled: true
       className: ""
       annotations: {}
       hosts:
-        - host: bark-wallet.al3xandr3.space
+        - host: bark.home.arpa
           paths:
             - path: /
               pathType: Prefix

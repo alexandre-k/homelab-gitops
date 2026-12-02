@@ -21,6 +21,8 @@ spec:
     remediation:
       retries: 3
   values:
+    global:
+      hostDataDir: /external/app-data/core-lightning
     bitcoind:
       host: bitcoind-bitcoind.bitcoind.svc.cluster.local
       rpcUser: bitcoin

@@ -57,7 +57,7 @@
         "/postgres/"
       ],
       "matchFileNames": [
-        "apps/photoprism/db/**",
+        "apps/postgresql/**",
         "charts/*db*/**"
       ],
       "automerge": false

@@ -65,6 +65,39 @@ spec:
       # Secret holding EMAIL_PASSWORD (see secret.example.yaml)
       existingSecret: hermes-agent-secrets
 
+    extraEnvFrom:
+      - secretRef:
+          name: hermes-agent-telegram
+
+    telegram:
+      enabled: true
+      # >>> CHANGE ME: your numeric Telegram user ID (from @userinfobot) <<<
+      allowedUsers:
+        - "000000000"
+
+    signal:
+      enabled: true
+      # >>> CHANGE ME: E.164 phone number linked/registered in signal-cli <<<
+      # Link an existing Signal account as a secondary device after first boot:
+      #   kubectl exec -n hermes-agent deploy/hermes-agent -c signal-cli -- signal-cli link -n hermes
+      account: "+10000000000"
+      allowedUsers:
+        - "+10000000000"
+      sidecar:
+        enabled: true
+
+    dashboard:
+      enabled: true
+
+    ingress:
+      enabled: true
+      className: traefik
+      hosts:
+        - host: hermes.home.arpa
+          paths:
+            - path: /
+              pathType: Prefix
+
     resources:
       requests:
         cpu: 250m

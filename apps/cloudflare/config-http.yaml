@@ -11,8 +11,8 @@ data:
     ingress:
       - hostname: vault.packetwraith.site
         service: http://vaultwarden.vaultwarden.svc.cluster.local:80
-      - hostname: photoprism.packetwraith.site
-        service: http://photos-photoprism.photos.svc.cluster.local:2342
+      - hostname: immich.packetwraith.site
+        service: http://immich-server.immich.svc.cluster.local:2283
       - hostname: fulcrum.packetwraith.site
         service: http://fulcrum-fulcrum.fulcrum.svc.cluster.local:8081
       - hostname: electrum.packetwraith.site

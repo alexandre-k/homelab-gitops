@@ -21,6 +21,14 @@ spec:
     remediation:
       retries: 3
   # Override values from charts/bitcoind/values.yaml here if needed:
+  values:
+    image:
+      repository: docker.io/kmalexandre/bitcoin
+      # Managed by .github/workflows/build-bitcoin.yaml — do not edit by hand.
+      tag: "32.1-c6a6e812"
+    persistence:
+      hostPath: /external/app-data/bitcoin/data/bitcoin/
+      nodeName: nixos
   valuesFrom:
     - kind: Secret
       name: bitcoind-secrets

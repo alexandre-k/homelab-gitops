@@ -25,19 +25,13 @@ spec:
       className: nginx
 
       hosts:
-        - host: forgejo.al3xandr3.space
+        - host: forgejo.home.arpa
           paths:
             - path: /
               pathType: Prefix
-
-      tls:
-        - secretName: forgejo-tls
-          hosts:
-            - forgejo.al3xandr3.space
-
     gitea:
       config:
         server:
-          DOMAIN: forgejo.al3xandr3.space
-          ROOT_URL: https://forgejo.al3xandr3.space/
+          DOMAIN: forgejo.home.arpa
+          ROOT_URL: http://forgejo.home.arpa/
 

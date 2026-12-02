@@ -28,8 +28,35 @@ spec:
     bitcoind:
       rpcUser: "bitcoin"
     bitcoindPod:
+      nodeName: nixos
       dataUID: 1000
       dataGID: 1000
+    rpcExtractor:
+      image:
+        repository: kmalexandre/peer-observer-rpc-extractor
+    metrics:
+      image:
+        repository: kmalexandre/peer-observer-metrics
+    ebpfExtractor:
+      image:
+        repository: kmalexandre/peer-observer-ebpf-extractor
+    p2pExtractor:
+      image:
+        repository: kmalexandre/peer-observer-p2p-extractor
+    logExtractor:
+      image:
+        repository: kmalexandre/peer-observer-log-extractor
+    peersApi:
+      image:
+        repository: kmalexandre/peers-api
+      ingress:
+        enabled: true
+        className: traefik
+        hosts:
+          - host: peer-observer.home.arpa
+            paths:
+              - path: /
+                pathType: Prefix
     prometheus:
       serviceMonitor:
         enabled: true

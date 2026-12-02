@@ -20,3 +20,15 @@ spec:
   upgrade:
     remediation:
       retries: 3
+  values:
+    persistence:
+      hostPath: /external/app-data/fulcrum/data/fulcrum
+      nodeName: nixos
+    ingress:
+      enabled: true
+      className: traefik
+      hosts:
+        - host: fulcrum.home.arpa
+          paths:
+            - path: /
+              pathType: Prefix

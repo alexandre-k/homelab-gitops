@@ -25,4 +25,13 @@ spec:
   #   - kind: Secret
   #     name: robosats-secrets
   #     valuesKey: values.yaml
-  values: {}
+  values:
+    client:
+      ingress:
+        enabled: true
+        className: traefik
+        hosts:
+          - host: robosats.home.arpa
+            paths:
+              - path: /
+                pathType: Prefix
