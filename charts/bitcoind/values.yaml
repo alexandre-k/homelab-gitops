@@ -2,7 +2,7 @@ image:
   repository: kmalexandre/bitcoin
   # Managed by .github/workflows/build-bitcoin.yaml — do not edit by hand.
   # Patched build of the latest stable release: <version>-<patch hash>.
-  tag: "31.1-2"
+  tag: "32.1-c6a6e812"
   pullPolicy: IfNotPresent
 
 # mainnet | testnet | signet | regtest
