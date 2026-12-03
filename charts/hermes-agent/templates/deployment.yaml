@@ -171,7 +171,12 @@ spec:
         - name: signal-cli
           image: "{{ .Values.signal.sidecar.image.repository }}:{{ .Values.signal.sidecar.image.tag }}"
           imagePullPolicy: {{ .Values.signal.sidecar.image.pullPolicy }}
+          securityContext:
+            runAsUser: 10000
+            runAsGroup: 10000
           args:
+            - --config
+            - /var/lib/signal-cli
             - daemon
             - --http
             - {{ printf "0.0.0.0:%d" (int .Values.signal.sidecar.port) | quote }}
