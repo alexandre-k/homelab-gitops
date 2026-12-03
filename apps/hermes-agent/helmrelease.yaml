@@ -259,7 +259,7 @@ spec:
       sidecar:
         enabled: true
       link:
-        enabled: true
+        enabled: false
 
     matrix:
       enabled: true
