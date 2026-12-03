@@ -104,6 +104,9 @@ telegram:
 # Enable `signal.sidecar.enabled` to run signal-cli in the same pod (persisted
 # under <data>/signal-cli), or set `signal.httpUrl` to an external daemon.
 signal:
+  link:
+    enabled: false
+    deviceName: hermes
   enabled: false
   # Bot phone number in E.164 format (e.g. +1234567890).
   account: ""

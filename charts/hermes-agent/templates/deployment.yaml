@@ -24,6 +24,7 @@ spec:
         {{- with .Values.podLabels }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
+      signal-link: {{ .Values.signal.link.enabled | quote }}
     spec:
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:

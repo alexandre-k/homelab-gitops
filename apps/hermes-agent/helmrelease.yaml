@@ -258,6 +258,8 @@ spec:
       #   kubectl exec -n hermes-agent deploy/hermes-agent -c signal-cli -- signal-cli link -n hermes
       sidecar:
         enabled: true
+      link:
+        enabled: true
 
     matrix:
       enabled: true
