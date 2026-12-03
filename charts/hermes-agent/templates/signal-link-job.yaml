@@ -1,0 +1,35 @@
+{{- if and .Values.signal.enabled .Values.signal.link.enabled }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "hermes-agent.fullname" . }}-signal-link
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 600
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: link
+          image: "{{ .Values.signal.sidecar.image.repository }}:{{ .Values.signal.sidecar.image.tag }}"
+          securityContext:
+            runAsUser: 10000
+            runAsGroup: 10000
+          args: ["--config", "/var/lib/signal-cli", "link", "-n", {{ .Values.signal.link.deviceName | quote }}]
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/signal-cli
+              subPath: signal-cli
+      volumes:
+        - name: data
+          {{- if eq .Values.persistence.type "hostPath" }}
+          hostPath:
+            path: {{ .Values.persistence.hostPath.path }}
+            type: {{ .Values.persistence.hostPath.type }}
+          {{- else if eq .Values.persistence.type "pvc" }}
+          persistentVolumeClaim:
+            claimName: {{ default (include "hermes-agent.fullname" .) .Values.persistence.pvc.existingClaim }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+{{- end }}
