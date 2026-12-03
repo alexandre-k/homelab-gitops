@@ -19,12 +19,12 @@ spec:
         {{- with .Values.podAnnotations }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
+        signal-link: {{ .Values.signal.link.enabled | quote }}
       labels:
         {{- include "hermes-agent.selectorLabels" . | nindent 8 }}
         {{- with .Values.podLabels }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
-      signal-link: {{ .Values.signal.link.enabled | quote }}
     spec:
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
