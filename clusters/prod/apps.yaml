@@ -5,10 +5,9 @@ metadata:
   namespace: flux-system
 spec:
   interval: 10m
-  dependsOn:
-    - name: infrastructure
   path: ./apps
-  prune: true
+  prune: true            # removed resources get deleted from the cluster
+  wait: true
   sourceRef:
     kind: GitRepository
     name: flux-system
@@ -16,3 +15,5 @@ spec:
     provider: sops
     secretRef:
       name: sops-age
+  dependsOn:
+    - name: infrastructure
