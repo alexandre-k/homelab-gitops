@@ -5,28 +5,18 @@ metadata:
   namespace: ai
 data:
   config.yaml: |
-    healthCheckTimeout: 120
+    healthCheckTimeout: 180
+    logLevel: debug
 
     models:
+      qwen2.5-vl-3b:
+        cmd: "llama-server --model /models/Qwen2.5-VL-3B-Instruct-Q4_K_M.gguf --mmproj /models/mmproj-Qwen2.5-VL-3B-Instruct-f16.gguf --alias qwen2.5-vl-3b --port ${PORT} --ctx-size 4096 --threads 4 --flash-attn auto"
+        ttl: 600
+
       smolvlm2-500m-instruct:
-        cmd: >
-          llama-server
-          --model /models/SmolVLM2-500M-Video-Instruct-Q4_K_M.gguf
-          --mmproj /models/mmproj-SmolVLM2-500M-Video-Instruct-f16.gguf
-          --alias smolvlm2-500m-instruct
-          --port ${PORT}
-          --ctx-size 4096
-          --n-gpu-layers 99
-          --flash-attn
+        cmd: "llama-server --model /models/SmolVLM2-500M-Video-Instruct-Q8_0.gguf --mmproj /models/mmproj-SmolVLM2-500M-Video-Instruct-f16.gguf --alias smolvlm2-500m-instruct --port ${PORT} --ctx-size 4096 --threads 4 --flash-attn auto"
         ttl: 600
 
       plamo-3-translate-2b:
-        cmd: >
-          llama-server
-          --model /models/plamo-3-translate-2b-Q4_K_M.gguf
-          --alias plamo-3-translate-2b
-          --port ${PORT}
-          --ctx-size 8192
-          --n-gpu-layers 99
-          --flash-attn
+        cmd: "llama-server --model /models/plamo-3-translate-2b-Q4_K_M.gguf --alias plamo-3-translate-2b --port ${PORT} --ctx-size 8192 --threads 4 --flash-attn auto"
         ttl: 600
