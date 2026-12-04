@@ -251,8 +251,8 @@ spec:
           name: hermes-agent-telegram
       - secretRef:
           name: hermes-agent-matrix
-      - secretRef:
-          name: hermes-agent-signal
+     #  - secretRef:
+     #      name: hermes-agent-signal
 
     telegram:
       enabled: true
