@@ -11,6 +11,7 @@ resources:
   - fulcrum
   - hermes-agent
   - immich
+  - llama-swap
   # - martin
   - matrix
   - monitoring

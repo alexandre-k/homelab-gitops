@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: llama-swap
+  namespace: ai
+spec:
+  type: ClusterIP
+  selector:
+    app: llama-swap
+  ports:
+    - name: http
+      port: 9931
+      targetPort: http

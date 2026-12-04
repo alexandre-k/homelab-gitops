@@ -1,0 +1,32 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: llama-swap-config
+  namespace: ai
+data:
+  config.yaml: |
+    healthCheckTimeout: 120
+
+    models:
+      smolvlm2-500m-instruct:
+        cmd: >
+          llama-server
+          --model /models/SmolVLM2-500M-Video-Instruct-Q4_K_M.gguf
+          --mmproj /models/mmproj-SmolVLM2-500M-Video-Instruct-f16.gguf
+          --alias smolvlm2-500m-instruct
+          --port ${PORT}
+          --ctx-size 4096
+          --n-gpu-layers 99
+          --flash-attn
+        ttl: 600
+
+      plamo-3-translate-2b:
+        cmd: >
+          llama-server
+          --model /models/plamo-3-translate-2b-Q4_K_M.gguf
+          --alias plamo-3-translate-2b
+          --port ${PORT}
+          --ctx-size 8192
+          --n-gpu-layers 99
+          --flash-attn
+        ttl: 600
