@@ -117,7 +117,7 @@ signal:
   # External signal-cli HTTP URL (ignored when sidecar.enabled is true).
   httpUrl: ""
   sidecar:
-    enabled: true
+    enabled: false
     image:
       repository: registry.gitlab.com/packaging/signal-cli/signal-cli-native
       tag: latest
