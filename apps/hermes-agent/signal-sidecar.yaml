@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: signal-link
+  namespace: hermes-agent
+spec:
+  restartPolicy: Never
+  # securityContext: copy from the sidecar if the chart sets one
+  containers:
+    - name: signal-cli
+      image: <signal.sidecar.image.repository>:<tag>
+      stdin: true
+      tty: true
+      args: ["--config", "/var/lib/signal-cli", "link", "-n", "hermes"]
+      volumeMounts:
+        - name: data
+          mountPath: /var/lib/signal-cli
+          subPath: signal-cli
+  volumes:
+    - name: data
+      hostPath:
+        path: /external/app-data/hermes-agent
