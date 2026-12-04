@@ -1,0 +1,12 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+- fulcrum-json-exporter.yaml
+- helmrepositories.yaml
+- ingress-lan.yaml
+- kube-prometheus-stack.yaml
+- loki.yaml
+- monitoring-secrets.sops.yaml
+- namespace.yaml
+- otel-collector.yaml
+- tempo.yaml

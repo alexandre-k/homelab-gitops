@@ -1,0 +1,21 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - attest-gate
+  - bark-wallet
+  # - bisq2
+  - bitcoind
+  # - cln
+  - cloudflare
+  # - forgejo
+  - fulcrum
+  - hermes-agent
+  - immich
+  - kustomization.yaml
+  # - martin
+  - matrix
+  - monitoring
+  # - peer-observer-exporter
+  - postgresql
+  # - robosats
+  - vaultwarden
