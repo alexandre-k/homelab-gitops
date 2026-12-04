@@ -16,7 +16,7 @@ spec:
       containers:
       - name: cloudflared
         # renovate: datasource=docker depName=cloudflare/cloudflared
-        image: cloudflare/cloudflared:2026.11.2
+        image: cloudflare/cloudflared:2026.12.0
         args:
         - tunnel
         - --metrics
