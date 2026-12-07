@@ -1,0 +1,79 @@
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: mautrix-whatsapp
+  namespace: matrix
+spec:
+  interval: 1h
+  url: oci://ghcr.io/cyclikal94/matrix-helm-charts/mautrix-whatsapp
+  layerSelector:
+    mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+    operation: copy
+  ref:
+    semver: ">=0.1.0"
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: mautrix-whatsapp
+  namespace: matrix
+spec:
+  interval: 30m
+  timeout: 10m
+  chartRef:
+    kind: OCIRepository
+    name: mautrix-whatsapp
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  values:
+    homeserver:
+      address: http://continuwuity.matrix.svc.cluster.local:8008
+      domain: matrix.packetwraith.site
+
+    appservice:
+      id: whatsapp
+      bot:
+        username: whatsappbot
+
+    registration:
+      autoGenerate: true
+      managedSecret:
+        enabled: true
+      # Continuwuity does not consume Synapse-style ConfigMap injection
+      synapseNamespace: ""
+
+    doublePuppet:
+      enabled: true
+      registration:
+        autoGenerate: true
+        managedSecret:
+          enabled: true
+
+    # Prefer SQLite to match existing signal/email bridges and avoid extra Postgres
+    postgres:
+      enabled: false
+
+    config:
+      baseExtra: |
+        database:
+          type: sqlite3-fk-wal
+          uri: file:/data/mautrix-whatsapp.db?_txlock=immediate
+        bridge:
+          permissions:
+            "*": relay
+            "@admins:matrix.packetwraith.site": admin
+            "matrix.packetwraith.site": user
+      networkExtra: |
+        # Optional network-specific tweaks can go here
+
+    persistence:
+      enabled: true
+      storageClassName: local-path
+      size: 5Gi
+      accessMode: ReadWriteOnce
+
+    logging: info
