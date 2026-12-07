@@ -1,77 +1,106 @@
-apiVersion: source.toolkit.fluxcd.io/v1
-kind: OCIRepository
+apiVersion: v1
+kind: Service
 metadata:
   name: mautrix-linkedin
   namespace: matrix
 spec:
-  interval: 1h
-  url: oci://ghcr.io/cyclikal94/matrix-helm-charts/mautrix-linkedin
-  layerSelector:
-    mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
-    operation: copy
-  ref:
-    semver: ">=0.1.0"
+  selector:
+    app: mautrix-linkedin
+  ports:
+    - name: appservice
+      port: 29319
+      targetPort: 29319
 ---
-apiVersion: helm.toolkit.fluxcd.io/v2
-kind: HelmRelease
+apiVersion: apps/v1
+kind: StatefulSet
 metadata:
   name: mautrix-linkedin
   namespace: matrix
 spec:
-  interval: 30m
-  timeout: 10m
-  chartRef:
-    kind: OCIRepository
-    name: mautrix-linkedin
-  install:
-    remediation:
-      retries: 3
-  upgrade:
-    remediation:
-      retries: 3
-  values:
-    homeserver:
-      address: http://continuwuity.matrix.svc.cluster.local:8008
-      domain: matrix.packetwraith.site
-
-    appservice:
-      id: linkedin
-      bot:
-        username: linkedinbot
-
-    registration:
-      autoGenerate: true
-      managedSecret:
-        enabled: true
-      synapseNamespace: ""
-
-    doublePuppet:
-      enabled: true
-      registration:
-        autoGenerate: true
-        managedSecret:
-          enabled: true
-
-    postgres:
-      enabled: false
-
-    config:
-      baseExtra: |
-        database:
-          type: sqlite3-fk-wal
-          uri: file:/data/mautrix-linkedin.db?_txlock=immediate
-        bridge:
-          permissions:
-            "*": relay
-            "@admins:matrix.packetwraith.site": admin
-            "matrix.packetwraith.site": user
-      networkExtra: |
-        # Optional network-specific tweaks can go here
-
-    persistence:
-      enabled: true
-      storageClassName: local-path
-      size: 5Gi
-      accessMode: ReadWriteOnce
-
-    logging: info
+  serviceName: mautrix-linkedin
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mautrix-linkedin
+  template:
+    metadata:
+      labels:
+        app: mautrix-linkedin
+    spec:
+      initContainers:
+        # 1. Let the bridge write its own example config
+        - name: generate-config
+          image: dock.mau.dev/mautrix/linkedin:latest
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -ex
+              if [ ! -s /data/config.yaml ]; then
+                /usr/bin/mautrix-linkedin -c /data/config.yaml -e
+              fi
+          securityContext:
+            runAsUser: 0
+          volumeMounts:
+            - name: data
+              mountPath: /data
+        # 2. Patch only the keys we need (once)
+        - name: patch-config
+          image: mikefarah/yq:4
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -ex
+              if [ ! -f /data/.patched ]; then
+                yq -i '
+                  .homeserver.address = "http://continuwuity.matrix.svc.cluster.local:8008" |
+                  .homeserver.domain = "matrix.packetwraith.site" |
+                  .appservice.address = "http://mautrix-linkedin.matrix.svc.cluster.local:29319" |
+                  .appservice.hostname = "0.0.0.0" |
+                  .appservice.port = 29319 |
+                  .appservice.id = "linkedin" |
+                  .appservice.bot.username = "linkedinbot" |
+                  .database.type = "sqlite3-fk-wal" |
+                  .database.uri = "file:/data/mautrix-linkedin.db?_txlock=immediate" |
+                  .bridge.permissions = {"matrix.packetwraith.site": "user", "@alex:matrix.packetwraith.site": "admin"}
+                ' /data/config.yaml
+                touch /data/.patched
+              fi
+          securityContext:
+            runAsUser: 0
+          volumeMounts:
+            - name: data
+              mountPath: /data
+        # 3. Generate registration from the final config, fix ownership
+        - name: generate-registration
+          image: dock.mau.dev/mautrix/linkedin:latest
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -ex
+              if [ ! -s /data/registration.yaml ]; then
+                /usr/bin/mautrix-linkedin -c /data/config.yaml -r /data/registration.yaml -g
+              fi
+              chown -R 1337:1337 /data
+          securityContext:
+            runAsUser: 0
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      containers:
+        - name: mautrix-linkedin
+          image: dock.mau.dev/mautrix/linkedin:latest
+          command: ["/usr/bin/mautrix-linkedin"]
+          args: ["-c", "/data/config.yaml", "-r", "/data/registration.yaml", "--no-update"]
+          securityContext:
+            runAsUser: 1337
+          ports:
+            - containerPort: 29319
+              name: appservice
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          hostPath:
+            path: /external/app-data/matrix/matrix-linkedin
+            type: DirectoryOrCreate
