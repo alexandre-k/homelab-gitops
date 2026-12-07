@@ -8,3 +8,5 @@ resources:
 - service.yaml
 - signal-bridge.yaml
 - statefulset.yaml
+- mautrix-whatsapp.yaml
+- mautrix-linkedin.yaml
