@@ -27,7 +27,7 @@ spec:
       containers:
         - name: sec-sentinel
           # Tag bumped by .github/workflows/build-sec-sentinel.yaml after each build.
-          image: ghcr.io/alexandre-k/sec-sentinel:0.1.0
+          image: ghcr.io/alexandre-k/sec-sentinel:0.1.0-6552c7c0@sha256:38308de24590e6da9acbffe16f7380d5d061b435ba112f6e0f3dd9be9cf7a688
           args: ["serve"]
           env:
             - name: SENTINEL_CONFIG
