@@ -34,7 +34,7 @@ spec:
       containers:
         - name: app
           # Tag bumped by .github/workflows/build-product-research.yaml after each build.
-          image: ghcr.io/alexandre-k/product-research:0.1.0
+          image: ghcr.io/alexandre-k/product-research:0.1.0-54475e25@sha256:cc2690fac5103c7871adfcf56a761da78444988079e7b5882af959bce5a4f57b
           args: ["serve"]
           env:
             - name: DB_PATH
