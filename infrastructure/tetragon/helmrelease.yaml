@@ -1,9 +1,13 @@
 # Cilium Tetragon: eBPF runtime security sensor, tuned for a memory-constrained node.
 #
-# Budget (steady state RSS): agent ~60-90 MiB, export-stdout ~5 MiB.
+# Budget: agent Go heap ~60-90 MiB + kernel BPF maps, export-stdout ~5 MiB.
 #   - operator disabled (CRDs come from the chart): -1 pod
 #   - processCacheSize 8192 (default 65536): the node runs far fewer processes
-#   - GOMEMLIMIT keeps the Go heap under the container limit (GC before OOM)
+#   - execve-map-entries 8192 (default 32768 = 28 MiB preallocated): same sizing
+#   - GOMEMLIMIT caps the Go heap only; BPF maps are charged to the container's
+#     memory cgroup on top of it (kernel >= 5.11 memcg accounting), so the limit
+#     must cover heap + maps. With 128Mi the 28 MiB execve_map failed with
+#     "map create: cannot allocate memory" and the agent crash-looped (exit 255).
 #   - JSON export restricted by allowlist to watched workloads + our kprobe policies
 # Events -> export-stdout container -> OTel collector (filelog) -> Loki -> sec-sentinel.
 # Policies: infrastructure/config/tracingpolicies.yaml and per quick-app (templates/quick-app-sandbox).
@@ -63,18 +67,24 @@ spec:
       # Drop bulky fields sec-sentinel never reads.
       fieldFilters: |-
         {"fields":"process.cap,process.ns,process.process_credentials,process.user,parent.cap,parent.ns,parent.process_credentials,parent.user,parent.pod","action":"EXCLUDE"}
+      # Kernel-side BPF map size, independent of processCacheSize (user-space cache).
+      extraArgs:
+        execve-map-entries: "8192"
       extraEnv:
         - name: GOMEMLIMIT
           value: "100MiB"
       prometheus:
         serviceMonitor:
           enabled: false
+      # Limit = Go heap (GOMEMLIMIT) + BPF maps: base sensor (~7 MiB execve_map,
+      # ring buffer, cgroup/policy-filter maps) plus maps of every TracingPolicy
+      # (one per quick app). The upstream chart sets no limit at all.
       resources:
         requests:
           cpu: 25m
-          memory: 64Mi
-        limits:
           memory: 128Mi
+        limits:
+          memory: 512Mi
     export:
       mode: stdout
       resources:
