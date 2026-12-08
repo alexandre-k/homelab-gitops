@@ -1,0 +1,62 @@
+# Locally-managed tunnel (credentials.json in a Secret).
+tunnel:
+  # Tunnel UUID (`cloudflared tunnel list`). Required.
+  id: ""
+  # Secret holding `credentials.json` ({AccountTag, TunnelID, TunnelSecret}).
+  credentialsSecret: cloudflared-creds
+  protocol: http2
+
+image:
+  repository: cloudflare/cloudflared
+  tag: "2026.12.0"
+  pullPolicy: IfNotPresent
+
+# Two connectors: a rolling restart (config change, secret rotation, upgrade)
+# never drops the tunnel.
+replicas: 2
+
+dns:
+  # Publish a CNAME <hostname> -> <tunnel.id>.cfargotunnel.com for every route.
+  enabled: true
+  # Every route hostname must be inside this zone (checked at render time).
+  zone: ""
+  proxied: true
+  # 0 = provider default ("auto" on Cloudflare).
+  ttl: 0
+
+# THE single source of truth for public exposure. One entry per hostname:
+#   - hostname: app.example.com              # FQDN, inside dns.zone
+#     service: http://svc.ns.svc.cluster.local:80
+#     originRequest: {}                      # optional, passed through to cloudflared
+#     dns: true                              # optional, false = tunnel route only
+#     edge: true                             # optional, route through Traefik for JSON access
+#                                            # logs (CF-Connecting-IP / CF-IPCountry) used by sec-sentinel
+routes: []
+
+# Routes with `edge: true` go cloudflared -> Traefik (k3s bundled) -> app. The chart
+# renders the matching Ingress in the app's namespace, parsed from `service`
+# (http://<svc>.<namespace>.svc.cluster.local:<port>). HTTP(S) routes only.
+edge:
+  service: http://traefik.kube-system.svc.cluster.local:80
+  ingressClassName: traefik
+
+# Last ingress rule (cloudflared requires a catch-all).
+catchAll: http_status:404
+
+metrics:
+  port: 50000
+  serviceMonitor:
+    enabled: true
+    interval: 30s
+    labels: {}
+
+resources:
+  requests:
+    cpu: 10m
+    memory: 32Mi
+  limits:
+    memory: 128Mi
+
+podAnnotations: {}
+nodeSelector: {}
+tolerations: []

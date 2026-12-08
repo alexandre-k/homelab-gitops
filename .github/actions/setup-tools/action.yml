@@ -1,0 +1,46 @@
+name: Setup GitOps tools
+description: Pinned sops, kustomize, kubeconform, helm, yq, flux, kubectl, PyYAML (+ flux-local)
+inputs:
+  flux-local:
+    description: Also install flux-local
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+      with:
+        python-version: "3.13"
+    - uses: fluxcd/flux2/action@e88c09e3cc65fe1be6ec3c39cc2263cfa75c8911 # v2.10.1
+      with:
+        version: 2.10.1
+    - name: Install CLI tools
+      shell: bash
+      env:
+        # renovate: datasource=github-releases depName=getsops/sops
+        SOPS_VERSION: v3.13.3
+        # renovate: datasource=github-releases depName=kubernetes-sigs/kustomize extractVersion=^kustomize/(?<version>.+)$
+        KUSTOMIZE_VERSION: v5.7.1
+        # renovate: datasource=github-releases depName=yannh/kubeconform
+        KUBECONFORM_VERSION: v0.7.0
+        # renovate: datasource=github-releases depName=helm/helm
+        HELM_VERSION: v3.19.0
+        # renovate: datasource=github-releases depName=mikefarah/yq
+        YQ_VERSION: v4.48.1
+        # renovate: datasource=github-releases depName=kubernetes/kubernetes
+        KUBECTL_VERSION: v1.35.0
+      run: |
+        set -euo pipefail
+        bin="$RUNNER_TEMP/bin"; mkdir -p "$bin"; echo "$bin" >> "$GITHUB_PATH"
+        curl -sfL -o "$bin/sops" "https://github.com/getsops/sops/releases/download/${SOPS_VERSION}/sops-${SOPS_VERSION}.linux.amd64"
+        curl -sfL "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2F${KUSTOMIZE_VERSION}/kustomize_${KUSTOMIZE_VERSION}_linux_amd64.tar.gz" | tar -xz -C "$bin"
+        curl -sfL "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" | tar -xz -C "$bin" kubeconform
+        curl -sfL "https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz" | tar -xz -C "$bin" --strip-components=1 linux-amd64/helm
+        curl -sfL -o "$bin/yq" "https://github.com/mikefarah/yq/releases/download/${YQ_VERSION}/yq_linux_amd64"
+        curl -sfL -o "$bin/kubectl" "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/amd64/kubectl"
+        chmod +x "$bin"/*
+        pip install --quiet pyyaml==6.0.3
+    - name: Install flux-local
+      if: inputs.flux-local == 'true'
+      shell: bash
+      # flux-local is sunset upstream (successor: home-operations/flate); pinned to the final release.
+      run: pip install --quiet flux-local==8.4.0

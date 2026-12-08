@@ -1,0 +1,28 @@
+# Password for the CNPG managed role (apps/postgresql/cluster.yaml). Rotated by
+# `just rotate-secret` together with the consuming app secret (scripts/rotation.yaml).
+apiVersion: v1
+kind: Secret
+metadata:
+    name: martin-db-role
+    namespace: postgresql
+    labels:
+        cnpg.io/reload: "true"
+type: kubernetes.io/basic-auth
+stringData:
+    username: ENC[AES256_GCM,data:/wLMM/87,iv:6orlQbsRrfSw8jEUTHFdINZEuZ6YGE1ShGmpv2QpDHc=,tag:sif4BL2Oc0/ihuJQJHKj/w==,type:str]
+    password: ENC[AES256_GCM,data:00qjaHoLemao/tI5owdV1bzD3kNmaPxbOInzj9n2TQgQPIIkEuCGrPJB0WEdWZLFCvxxzV+Wop2rcPangR8Ylw==,iv:51REN+nBwDSlal5ucCZT1/NETML816ZWNLE1G7zdI30=,tag:B5vrT07MYCqnifK01dt2ew==,type:str]
+sops:
+    age:
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBRckx2S0VPdEV5aXUvM0NX
+            UnJzR2NvTTUvakNmRjB2cWdjS1ozQkJvTVdFCld0RUhBaEtrNXZzbithdDlvUjlv
+            cWVDUDhYYWdvRW90S1F3MzF3ZVUxTjQKLS0tIExmZ0JCbHZDMm5IblBaV01CYWtI
+            emZRTGw2c25teDVXNXpVZHF6T1V6UDgKB892jqLTmMzdvIHs3sHANMFSXOzhOAeC
+            W/tS6v9t35oFkughaGKAhLqeCJkEPuZDuB+FLqduWc777UInZhoMRA==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age1fkr2l5egy2f6k7yn84vs7p3uyej3pfcjf4uk0xw95xra0t9pndpsrhary4
+    encrypted_regex: ^(data|stringData)$
+    lastmodified: "2026-12-08T02:53:03Z"
+    mac: ENC[AES256_GCM,data:8oZ+w+n+pZuGpqlon/mSY0NMKFOQ58O+IR6m2kODqb3geQ96gSOEdlrDXIV11djnwASHLIumBUudMuTpPAXyVZK9ufPkpS7WlAgSx3TVyzTV0htvspaRLieaPZZjNjesqmxrciYnyAfbTRd/L2UC0hnAwrsZsW0Z0P9Jm5aRcKc=,iv:1k1mUQFXl4Hn146V66l4i+JvZGYT+SOKuNL7qn6e8i4=,tag:6/ILqiPkxuZ0BqYLauxG1A==,type:str]
+    version: 3.13.3

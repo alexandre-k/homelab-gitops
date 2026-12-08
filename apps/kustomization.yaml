@@ -17,5 +17,6 @@ resources:
   - monitoring
   # - peer-observer-exporter
   - postgresql
+  - security
   # - robosats
   - vaultwarden

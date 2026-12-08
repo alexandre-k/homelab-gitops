@@ -1,0 +1,24 @@
+{{- include "cft.validate" . }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "cft.name" . }}
+  labels:
+    {{- include "cft.labels" . | nindent 4 }}
+data:
+  config.yaml: |
+    tunnel: {{ .Values.tunnel.id }}
+    credentials-file: /etc/cloudflared/creds/credentials.json
+    protocol: {{ .Values.tunnel.protocol }}
+    metrics: 0.0.0.0:{{ .Values.metrics.port }}
+    no-autoupdate: true
+    ingress:
+    {{- range .Values.routes }}
+      - hostname: {{ .hostname | quote }}
+        service: {{ ternary $.Values.edge.service .service (eq (toString .edge) "true") | quote }}
+        {{- with .originRequest }}
+        originRequest:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+    {{- end }}
+      - service: {{ .Values.catchAll | quote }}

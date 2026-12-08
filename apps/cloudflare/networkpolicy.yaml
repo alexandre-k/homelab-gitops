@@ -1,0 +1,18 @@
+# Nothing may connect *to* the tunnel connectors except Prometheus (metrics).
+# Egress stays open: connectors must reach Cloudflare's edge (7844) and every
+# backend Service listed in helmrelease.yaml.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: cloudflared-ingress
+  namespace: cloudflare
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+      ports:
+        - {protocol: TCP, port: 50000}

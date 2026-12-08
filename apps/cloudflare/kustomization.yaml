@@ -1,9 +1,8 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-- cloudflared-creds.sops.yaml
-- config-http.yaml
-- deployment.yaml
 - namespace.yaml
-- service-monitor.yaml
-- service.yaml
+- cloudflared-creds.sops.yaml
+# Public hostnames are declared ONLY in helmrelease.yaml (`values.routes`).
+- helmrelease.yaml
+- networkpolicy.yaml

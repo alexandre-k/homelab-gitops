@@ -1,3 +1,4 @@
+# Layer 3: applications.
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
@@ -5,6 +6,8 @@ metadata:
   namespace: flux-system
 spec:
   interval: 10m
+  retryInterval: 1m
+  timeout: 15m
   path: ./apps
   prune: true            # removed resources get deleted from the cluster
   wait: true
@@ -16,4 +19,4 @@ spec:
     secretRef:
       name: sops-age
   dependsOn:
-    - name: infrastructure
+    - name: infrastructure-config

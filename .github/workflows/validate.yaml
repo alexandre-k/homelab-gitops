@@ -1,0 +1,70 @@
+name: Validate manifests
+
+# Blocks merging anything that does not build, render, schema-validate, or that
+# contains an unencrypted / unregistered secret. Same checks as `just validate`.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: ./.github/actions/setup-tools
+        with:
+          flux-local: "true"
+      - name: scripts/validate.sh
+        env:
+          CI: "true"
+        run: scripts/validate.sh
+
+  diff:
+    # Rendered diff of every HelmRelease / Kustomization vs main, in the job summary.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        resource: [helmrelease, kustomization]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+          path: main
+      - uses: ./.github/actions/setup-tools
+        with:
+          flux-local: "true"
+      - name: flux-local diff ${{ matrix.resource }}
+        run: |
+          set -euo pipefail
+          diff=$(flux-local diff "${{ matrix.resource }}" --unified 6 --path clusters/prod \
+                   --path-orig main/clusters/prod --all-namespaces \
+                   --strip-attrs "helm.sh/chart,checksum/config,app.kubernetes.io/version,chart" \
+                   --limit-bytes 20000)
+          {
+            echo "### flux-local diff: ${{ matrix.resource }}"
+            if [[ -z "$diff" ]]; then echo "No changes."; else printf '```diff\n%s\n```\n' "$diff"; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  renovate-config:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: renovate-config-validator
+        env:
+          # renovate: datasource=npm depName=renovate
+          RENOVATE_VERSION: "42.0.0"
+        run: npx --yes --package "renovate@${RENOVATE_VERSION}" -- renovate-config-validator --strict renovate.json

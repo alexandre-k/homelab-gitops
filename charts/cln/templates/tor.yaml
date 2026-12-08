@@ -5,7 +5,7 @@ kind: PersistentVolumeClaim
 metadata:
   name: {{ include "core-lightning.fullname" . }}-tor-data
   labels:
-    {{- include "core-lightning.labels" . | nindent 4 }}
+    {{- include "core-lightning.standaloneLabels" . | nindent 4 }}
 spec:
   accessModes:
     {{- toYaml .Values.storage.pvc.accessModes | nindent 4 }}

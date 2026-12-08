@@ -1,0 +1,28 @@
+# Passwords for the CNPG managed roles. The same values are duplicated in the
+# consuming apps' namespaces (apps/immich, apps/martin). Edit with: sops <file>
+apiVersion: v1
+kind: Secret
+metadata:
+    name: immich-db-role
+    namespace: postgresql
+    labels:
+        cnpg.io/reload: "true"
+type: kubernetes.io/basic-auth
+stringData:
+    username: ENC[AES256_GCM,data:X9BOuPN4,iv:92Hih7mhG/EBfaBWRIjdSqy+GuxPEjtwtt7Teqf2ED8=,tag:MJIBZkeus/7YcTJmnVJosg==,type:str]
+    password: ENC[AES256_GCM,data:b8Om6iPGhUCdE+ndYkZsmfXpUdEwHRoXnq0O/QXcQaBDUOt4Zm9FblZDYww/QF3ixnJs91EndXpECPVAZZUx4A==,iv:cBmY88R8JWmdb+LqwEuvssQ/85s9J7LCm13xkXR1e6c=,tag:RQmC4fTA/u/ZS0zmGyQxrw==,type:str]
+sops:
+    age:
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBLcS9IN1JoNWZKaTc0NVZL
+            WlpkUHNIakxCTGZsTEIrRGNWZVVyS1NuL213CkhhNE9YaWNETDE1NDF5SFd5V1lt
+            UEtCV1IxZEQrT3EvMUtpcmtNdndlcmcKLS0tIGZCQmRaWHpTRWo2K3o2VGdjSGpL
+            U2JGZ29hTDBubWpza0IrZTM4NnF6Tk0K6IlgDBW5ROzGv+4RNXohwXdObp6YoOpB
+            H8F/ro4Z1qUmygaTYypmE4e2LAAhxzXb62ByyjZ8HabbvlEAM24COw==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age1fkr2l5egy2f6k7yn84vs7p3uyej3pfcjf4uk0xw95xra0t9pndpsrhary4
+    encrypted_regex: ^(data|stringData)$
+    lastmodified: "2026-12-08T02:53:03Z"
+    mac: ENC[AES256_GCM,data:XjH63v53k43PwNxd3fUgrVr+mFF+ew8g39XvPd7eaWx7MPuAxHpEzuKqpgcenr14R2+JJERRuFSke6eqtYaOKoGRJq3GuTirMk6SdEFTd/6VqWyQ/DCeMsbErJLy8mTKy8N0/mEB//nGfHhBobpPCBLg6wppXznYqKwhRRcBp+Y=,iv:UOMr2+D/JLwwrmGZLaeQ9POJGkunXTstBBqxadnwyRg=,tag:0u17r0g7RXmlr4Y/hUyHXA==,type:str]
+    version: 3.13.3

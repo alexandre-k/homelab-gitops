@@ -1,0 +1,70 @@
+name: Matrix PR notify
+
+# Posts PR lifecycle events to the #homelab-prs room of the Homelab Matrix Space via the
+# Client-Server API (curl + jq, no container, nothing running in the cluster).
+# Secrets MATRIX_HOMESERVER_URL, MATRIX_ROOM_ID, MATRIX_ACCESS_TOKEN: if any is missing
+# (or the PR comes from a fork, which gets no secrets) it logs a notice and succeeds.
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review, closed]
+
+permissions: {}
+
+jobs:
+  notify:
+    if: github.event.pull_request.draft == false || github.event.action == 'closed'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Send to Matrix
+        env:
+          HS: ${{ secrets.MATRIX_HOMESERVER_URL }}
+          ROOM: ${{ secrets.MATRIX_ROOM_ID }}
+          TOKEN: ${{ secrets.MATRIX_ACCESS_TOKEN }}
+          EVENT: ${{ toJSON(github.event.pull_request) }}
+          ACTION: ${{ github.event.action }}
+          TXN: ${{ github.run_id }}-${{ github.run_attempt }}-${{ github.event.action }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$HS" || -z "$ROOM" || -z "$TOKEN" ]]; then
+            echo "::notice title=Matrix notify skipped::MATRIX_HOMESERVER_URL / MATRIX_ROOM_ID / MATRIX_ACCESS_TOKEN not configured."
+            exit 0
+          fi
+          payload=$(jq -n --arg action "$ACTION" --argjson pr "$EVENT" '
+            def esc: tostring | @html;
+            ($pr.user.login == "renovate[bot]") as $renovate
+            | ((($pr.labels // []) | map(.name) | index("security")) != null
+               or ($pr.title | test("\\[SECURITY\\]|security"; "i"))) as $security
+            | (if $action == "closed" then
+                 (if $pr.merged then (if $renovate then "⚡ Renovate Auto-Merged" else "🟣 PR Merged" end)
+                  else "🔴 PR Closed" end)
+               elif $security then "🚨 Security Update"
+               elif $action == "reopened" then "🟢 PR Reopened"
+               elif $action == "ready_for_review" then "🟢 PR Ready for Review"
+               else "🟢 PR Opened" end) as $badge
+            | (if $action == "closed" and ($pr.merged | not) then "" elif $action == "closed" then
+                 "Deploying via Flux. Halt with \"!emergency-stop\"."
+               else "Reply \"!merge #\($pr.number)\" to accept or \"!emergency-stop\" to halt deployments." end) as $hint
+            | ($pr.number | tostring) as $n
+            | "\($pr.changed_files) file(s) · +\($pr.additions) −\($pr.deletions)" as $stats
+            | {
+                msgtype: "m.text",
+                body: ([$badge + " #" + $n + ": " + $pr.title, $pr.html_url,
+                        "by " + $pr.user.login + " → " + $pr.base.ref + " · " + $stats]
+                       + (if $pr.merged then ["merged by " + ($pr.merged_by.login // "?")] else [] end)
+                       + (if $hint != "" then [$hint] else [] end) | join("\n")),
+                format: "org.matrix.custom.html",
+                formatted_body: ("<b>" + ($badge | esc) + "</b> <a href=\"" + ($pr.html_url | esc) + "\">#" + $n + " " + ($pr.title | esc) + "</a><br/>"
+                  + "👤 " + ($pr.user.login | esc) + " → <code>" + ($pr.base.ref | esc) + "</code> · " + ($stats | esc)
+                  + (if $pr.merged then "<br/>merged by " + (($pr.merged_by.login // "?") | esc) else "" end)
+                  + (if $hint != "" then "<br/><i>" + ($hint | esc) + "</i>" else "" end))
+              }')
+          room=$(jq -rn --arg r "$ROOM" '$r | @uri')
+          code=$(curl -sS -o /tmp/matrix.out -w '%{http_code}' --max-time 20 -X PUT \
+            -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+            --data "$payload" "${HS%/}/_matrix/client/v3/rooms/${room}/send/m.room.message/${TXN}") || code=000
+          if [[ "$code" != 200 ]]; then
+            echo "::warning title=Matrix notify failed::HTTP $code $(jq -r '.error // empty' /tmp/matrix.out 2>/dev/null || true)"
+          else
+            echo "sent: $(jq -r .event_id /tmp/matrix.out)"
+          fi

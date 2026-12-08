@@ -4,4 +4,6 @@ resources:
 - cluster.yaml
 - databases.yaml
 - namespace.yaml
-- roles-secrets.sops.yaml
+- immich-db-role.sops.yaml
+- martin-db-role.sops.yaml
+- networkpolicy.yaml

@@ -1,0 +1,35 @@
+{
+  "listen": "0.0.0.0:8080",
+  "loki_url": "http://loki.monitoring.svc.cluster.local:3100",
+  "poll_seconds": 5,
+  "backfill_hours": 24,
+  "hermes": {
+    "webhook_url": "http://hermes-agent.hermes-agent.svc.cluster.local:8644/webhooks/sec-sentinel",
+    "min_severity": "high"
+  },
+  "cooldown_seconds": 600,
+  "protected_namespaces": [
+    "vaultwarden"
+  ],
+  "sandbox_label": "sandbox.homelab.dev/quick-app",
+  "vault_hosts": [
+    "vault.packetwraith.site"
+  ],
+  "expected_countries": [
+    "JP"
+  ],
+  "brute_force": {
+    "window_seconds": 300,
+    "threshold": 5
+  },
+  "spike_5xx": {
+    "window_seconds": 300,
+    "threshold": 20
+  },
+  "exec_allow": [],
+  "allowed_destinations": {},
+  "cloudflare_namespace": "cloudflare",
+  "namespace": "security",
+  "state_configmap": "sec-sentinel-state",
+  "github_repo": "alexandre-k/homelab-gitops"
+}

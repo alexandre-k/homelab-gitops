@@ -49,8 +49,28 @@ spec:
                 cp /config/config.yaml /data/config.yaml
               fi
               {{- end }}
+              {{- range .Values.configSecretEnv }}
+              v="${{ .name }}"
+              case "$v" in ""|*[!A-Za-z0-9_-]*) echo "configSecretEnv {{ .name }}: empty or unsafe characters" >&2; exit 1;; esac
+              sed -i "s|\${{ "{" }}{{ .name }}{{ "}" }}|$v|g" /data/config.yaml
+              {{- end }}
               chown 10000:10000 /data/config.yaml
               chmod 0600 /data/config.yaml
+              {{- range $name, $skill := .Values.skills }}
+              mkdir -p /data/skills/{{ $skill.path }}
+              cp /config/skill-{{ $name }}.md /data/skills/{{ $skill.path }}/SKILL.md
+              chown -R 10000:10000 /data/skills/{{ $skill.path }}
+              {{- end }}
+          {{- with .Values.configSecretEnv }}
+          env:
+            {{- range . }}
+            - name: {{ .name }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .secretName }}
+                  key: {{ .key }}
+            {{- end }}
+          {{- end }}
           volumeMounts:
             - name: config
               mountPath: /config
@@ -148,7 +168,7 @@ spec:
             {{- toYaml . | nindent 12 }}
             {{- end }}
           {{- end }}
-          {{- if or .Values.api.enabled .Values.dashboard.enabled }}
+          {{- if or .Values.api.enabled .Values.dashboard.enabled .Values.webhook.enabled }}
           ports:
             {{- if .Values.api.enabled }}
             - name: api
@@ -158,6 +178,11 @@ spec:
             {{- if .Values.dashboard.enabled }}
             - name: dashboard
               containerPort: {{ .Values.dashboard.port }}
+              protocol: TCP
+            {{- end }}
+            {{- if .Values.webhook.enabled }}
+            - name: webhook
+              containerPort: {{ .Values.webhook.port }}
               protocol: TCP
             {{- end }}
           {{- end }}

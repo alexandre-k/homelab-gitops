@@ -1,65 +1,173 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Flux homelab: digest-pinned images, grouped minor/patch, security fixes immediately. Auto-merge = GitHub native squash auto-merge, gated by required CI checks and the EMERGENCY_FREEZE variable (renovate-automerge.yml).",
   "extends": [
-    "config:recommended"
+    "config:recommended",
+    "docker:pinDigests",
+    "helpers:pinGitHubActionDigests",
+    ":dependencyDashboard",
+    ":semanticCommitTypeAll(chore)"
   ],
-  "prHourlyLimit": 20,
+  "timezone": "Asia/Tokyo",
+  "prHourlyLimit": 0,
   "prConcurrentLimit": 20,
-  "minimumReleaseAge": "0 days",
-  "rebaseWhen": "auto",
   "rebaseWhen": "conflicted",
-  "kubernetes": {
-    "managerFilePatterns": [
-      "/^apps/.+\\.ya?ml$/"
-    ]
+  "automerge": true,
+  "platformAutomerge": true,
+  "automergeType": "pr",
+  "automergeStrategy": "squash",
+  "ignoreTests": false,
+  "labels": [
+    "dependencies"
+  ],
+  "osvVulnerabilityAlerts": true,
+  "vulnerabilityAlerts": {
+    "description": "CVE fixes: raised at once, never batched or delayed, labelled for `just incident-patch`.",
+    "enabled": true,
+    "labels": [
+      "security"
+    ],
+    "schedule": [
+      "at any time"
+    ],
+    "minimumReleaseAge": null,
+    "prPriority": 100,
+    "groupName": null,
+    "automerge": true,
+    "platformAutomerge": true
   },
   "flux": {
     "managerFilePatterns": [
-      "/^apps/.+\\.ya?ml$/",
       "/^clusters/.+\\.ya?ml$/",
-      "/^charts/.+\\.ya?ml$/"
+      "/^infrastructure/.+\\.ya?ml$/",
+      "/^apps/.+\\.ya?ml$/"
+    ]
+  },
+  "kubernetes": {
+    "managerFilePatterns": [
+      "/^apps/.+\\.ya?ml$/",
+      "/^infrastructure/.+\\.ya?ml$/",
+      "/^charts/[^/]+/templates/.+\\.ya?ml$/",
+      "/^templates/.+\\.ya?ml$/"
+    ]
+  },
+  "helm-values": {
+    "managerFilePatterns": [
+      "/^charts/[^/]+/values\\.ya?ml$/",
+      "/^apps/.+/helmrelease\\.ya?ml$/"
     ]
   },
   "customManagers": [
     {
       "customType": "regex",
+      "description": "`# renovate: datasource=\u2026 depName=\u2026` above a bare `tag:` (charts whose values have no `repository`)",
       "managerFilePatterns": [
         "/^apps/.+\\.ya?ml$/",
+        "/^infrastructure/.+\\.ya?ml$/",
         "/^charts/.+\\.ya?ml$/"
       ],
       "matchStrings": [
-        "#\\s*renovate:\\s*datasource=(?<datasource>\\S+)\\s+depName=(?<depName>\\S+)(?:\\s+versioning=(?<versioning>\\S+))?\\s*\\n\\s*tag:\\s*[\"']?(?<currentValue>[^\"'\\s]+)[\"']?",
-        "(?m)^[ \\t]+repository:\\s*[\"']?(?<depName>[^\"'\\s#]+)[\"']?\\s*\\n[ \\t]+tag:\\s*[\"']?(?<currentValue>[^\"'\\s#]+)[\"']?"
+        "#\\s*renovate:\\s*datasource=(?<datasource>\\S+)\\s+depName=(?<depName>\\S+)(?:\\s+versioning=(?<versioning>\\S+))?\\s*\\n\\s*tag:\\s*[\"']?(?<currentValue>[^\"'\\s@]+)(?:@(?<currentDigest>sha256:[a-f0-9]+))?[\"']?"
+      ],
+      "autoReplaceStringTemplate": "# renovate: datasource={{{datasource}}} depName={{{depName}}}{{#if versioning}} versioning={{{versioning}}}{{/if}}\n{{{indentation}}}tag: \"{{{newValue}}}{{#if newDigest}}@{{{newDigest}}}{{/if}}\""
+    },
+    {
+      "customType": "regex",
+      "description": "`# renovate:` above `image:` / `imageName:` holding a full reference (e.g. CNPG Cluster.spec.imageName)",
+      "managerFilePatterns": [
+        "/^apps/.+\\.ya?ml$/",
+        "/^infrastructure/.+\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "#\\s*renovate:\\s*datasource=(?<datasource>\\S+)\\s+depName=(?<depName>\\S+)(?:\\s+versioning=(?<versioning>\\S+))?\\s*\\n(?<indentation>\\s*)image(?:Name)?:\\s*[\"']?[^\"'\\s:@]+(?::[^\"'\\s:@]+)*:(?<currentValue>[^\"'\\s@]+)(?:@(?<currentDigest>sha256:[a-f0-9]+))?[\"']?"
       ],
       "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "Tool versions pinned in workflows / composite actions: `# renovate: datasource=\u2026 depName=\u2026` above `NAME: vX.Y.Z`",
+      "managerFilePatterns": [
+        "/^\\.github/.+\\.ya?ml$/",
+        "/^scripts/.+\\.sh$/"
+      ],
+      "matchStrings": [
+        "#\\s*renovate:\\s*datasource=(?<datasource>\\S+)\\s+depName=(?<depName>\\S+)(?:\\s+extractVersion=(?<extractVersion>\\S+))?\\s*\\n\\s*[A-Z0-9_]+[:=]\\s*[\"']?(?<currentValue>[^\"'\\s]+)[\"']?"
+      ],
+      "extractVersionTemplate": "{{#if extractVersion}}{{{extractVersion}}}{{else}}^(?<version>.*)${{/if}}"
     }
   ],
   "packageRules": [
     {
-      "description": "Patched bitcoind image is bumped by .github/workflows/build-bitcoin.yaml",
-      "matchPackageNames": ["kmalexandre/bitcoin"],
-      "enabled": false
-    },
-    {
-      "description": "Auto-merge all dependency updates by default (including major and 0.x)",
-      "matchPackageNames": ["*"],
-      "matchUpdateTypes": ["major", "minor", "patch", "digest", "pin", "rollback"],
-      "dependencyDashboardApproval": false,
+      "description": "Group all non-major updates into one PR per week (+ digest refreshes); auto-merged once CI is green",
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "digest",
+        "pin",
+        "pinDigest"
+      ],
+      "groupName": "minor, patch and digest updates",
+      "groupSlug": "minor-patch",
+      "schedule": [
+        "before 6am on monday"
+      ],
       "automerge": true,
       "platformAutomerge": true,
       "automergeStrategy": "squash"
     },
     {
-      "description": "Block auto-merge for database images, charts, and manifests",
+      "description": "Majors: one PR each, auto-merged once CI is green (kept from the previous policy)",
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "automerge": true,
+      "platformAutomerge": true,
+      "automergeStrategy": "squash"
+    },
+    {
+      "description": "Databases and anything under apps/postgresql need a human",
       "matchPackageNames": [
         "/mariadb/",
         "/mysql/",
-        "/postgres/"
+        "/postgres/",
+        "/cloudnative-pg/",
+        "/vchord/",
+        "/pgvector/",
+        "/postgis/"
       ],
+      "groupName": null,
+      "automerge": false,
+      "labels": [
+        "dependencies",
+        "database"
+      ]
+    },
+    {
       "matchFileNames": [
-        "apps/postgresql/**",
-        "charts/*db*/**"
+        "apps/postgresql/**"
       ],
+      "automerge": false,
+      "labels": [
+        "dependencies",
+        "database"
+      ]
+    },
+    {
+      "description": "Self-built images are pinned by their build workflows (build-bitcoin.yaml, build-sec-sentinel.yaml)",
+      "matchPackageNames": [
+        "kmalexandre/bitcoin",
+        "docker.io/kmalexandre/bitcoin",
+        "ghcr.io/alexandre-k/sec-sentinel"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "Flux components: keep gotk-components.yaml and the CI flux CLI in lockstep",
+      "matchPackageNames": [
+        "fluxcd/flux2",
+        "ghcr.io/fluxcd/**"
+      ],
+      "groupName": "flux",
       "automerge": false
     }
   ]

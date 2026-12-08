@@ -1,0 +1,73 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: sec-sentinel
+  namespace: security
+---
+# Read-only cluster view + the write actions quarantine_app and emergency_stop need.
+# No Secrets, no exec, no create on workloads.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: sec-sentinel
+rules:
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [get, list, delete]          # delete = cut live sessions when quarantining
+  - apiGroups: [apps]
+    resources: [deployments, statefulsets]
+    verbs: [get, list, patch]           # patch = scale to 0 + pause Flux for the object
+  - apiGroups: [networking.k8s.io]
+    resources: [networkpolicies]
+    verbs: [get, list, create, delete]  # deny-all quarantine policy
+  - apiGroups: [kustomize.toolkit.fluxcd.io]
+    resources: [kustomizations]
+    verbs: [get, list, patch]           # emergency stop / resume (spec.suspend)
+  - apiGroups: [helm.toolkit.fluxcd.io]
+    resources: [helmreleases]
+    verbs: [get, list, patch]
+  - apiGroups: [externaldns.k8s.io]
+    resources: [dnsendpoints]
+    verbs: [get, list]                  # exposed Cloudflare routes in security_pulse
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: sec-sentinel
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: sec-sentinel
+subjects:
+  - kind: ServiceAccount
+    name: sec-sentinel
+    namespace: security
+---
+# State (seen login IPs / countries) survives restarts in one ConfigMap.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: sec-sentinel-state
+  namespace: security
+rules:
+  - apiGroups: [""]
+    resources: [configmaps]
+    verbs: [create]
+  - apiGroups: [""]
+    resources: [configmaps]
+    resourceNames: [sec-sentinel-state]
+    verbs: [get, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: sec-sentinel-state
+  namespace: security
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: sec-sentinel-state
+subjects:
+  - kind: ServiceAccount
+    name: sec-sentinel
+    namespace: security

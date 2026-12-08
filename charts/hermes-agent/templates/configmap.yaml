@@ -7,3 +7,7 @@ metadata:
 data:
   config.yaml: |
     {{- include "hermes-agent.config" . | nindent 4 }}
+  {{- range $name, $skill := .Values.skills }}
+  skill-{{ $name }}.md: |
+    {{- $skill.content | nindent 4 }}
+  {{- end }}

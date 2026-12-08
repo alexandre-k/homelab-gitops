@@ -1,0 +1,61 @@
+name: Quick-app guardrail
+
+# Fast (<30 s typical) pre-deploy check for sandboxed quick apps:
+#   - BLOCKS on leaked secrets or a CRITICAL CVE that has a fix available
+#   - WARNS (annotations + summary, no failure) on HIGH CVEs and misconfigurations
+# so rapid iteration is not blocked by noise. Full-repo gitleaks history scan: secret-scan.yml.
+on:
+  pull_request:
+    paths:
+      - "apps/qa-*/**"
+      - "templates/quick-app-sandbox/**"
+  push:
+    branches: [main]
+    paths:
+      - "apps/qa-*/**"
+      - "templates/quick-app-sandbox/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: guardrail-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
+        with:
+          # renovate: datasource=github-releases depName=aquasecurity/trivy
+          version: v0.77.0
+          cache: true
+      - name: Secrets in quick apps (blocking)
+        run: trivy fs --scanners secret --exit-code 1 --no-progress apps/ templates/quick-app-sandbox/
+      - name: Image CVEs (CRITICAL+fixable blocks, HIGH warns)
+        run: |
+          set -euo pipefail
+          mapfile -t images < <(for f in apps/qa-*/helmrelease.yaml; do
+            [[ -f "$f" ]] || continue
+            yq -r '.spec.values.image | select(.repository) | .repository + ":" + (.tag | tostring)' "$f"
+          done | sort -u)
+          if [[ ${#images[@]} -eq 0 ]]; then echo "no quick-app images"; exit 0; fi
+          rc=0
+          for img in "${images[@]}"; do
+            echo "::group::$img"
+            trivy image --no-progress --severity HIGH --ignore-unfixed --exit-code 0 --format table "$img" | tee -a "$RUNNER_TEMP/high.txt" || true
+            if ! trivy image --no-progress --severity CRITICAL --ignore-unfixed --exit-code 1 --format table "$img"; then
+              echo "::error title=Critical CVE::$img has CRITICAL vulnerabilities with a fix available"
+              rc=1
+            fi
+            echo "::endgroup::"
+          done
+          if grep -q 'HIGH' "$RUNNER_TEMP/high.txt" 2>/dev/null; then
+            echo "::warning title=High CVEs::quick-app images have fixable HIGH CVEs (not blocking); see job log"
+          fi
+          exit "$rc"
+      - name: Misconfiguration (warn only)
+        run: trivy config --severity HIGH,CRITICAL --exit-code 0 --no-progress templates/quick-app-sandbox/

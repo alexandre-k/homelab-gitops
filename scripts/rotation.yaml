@@ -1,0 +1,211 @@
+# Secret rotation registry: read by scripts/rotate.py (`just rotate-secrets`,
+# `just rotate-secret <group>`, .github/workflows/rotate-secrets.yaml).
+#
+# A *group* is one credential. Every target in a group receives the same new
+# value in the same commit, so the two ends of a shared password (app <-> DB
+# role, bitcoind <-> fulcrum) never drift apart.
+#
+#   generator.type:
+#     random              strong random string (length, charset: alnum|hex|urlsafe)
+#     cloudflare-tunnel   new TunnelSecret, pushed to the Cloudflare API, written as credentials.json
+#     cloudflare-token    roll an existing Cloudflare API token (PUT .../tokens/<id>/value)
+#     manual              value supplied by a human (interactive prompt / ROTATE_VALUE env)
+#     never               listed for documentation; rotation is refused (would destroy data)
+#   auto: true            included in `just rotate-secrets` (all) and `just incident-patch`
+#   targets[].pattern     regex whose group 1 is kept: only the remainder of the match is
+#                         replaced (for passwords embedded in a config file or URL)
+#   post_apply            run after the new value is live (stateful apps that keep their
+#                         own copy of the credential); receives the value on stdin
+#
+# Every *.sops.yaml under apps/ and infrastructure/ must appear here (CI enforces it);
+# keys that are not credentials go under `not_secret`.
+
+groups:
+  bitcoind-rpc:
+    description: bitcoind RPC password (shared with fulcrum and peer-observer)
+    auto: true
+    generator: {type: random, length: 48, charset: alnum}
+    targets:
+      - {file: apps/bitcoind/bitcoind-secrets.sops.yaml, key: RPC_PASSWORD}
+      - {file: apps/fulcrum/fulcrum-secrets.sops.yaml, key: fulcrum.conf, pattern: '(?m)^(rpcpassword\s*=\s*).*$'}
+      - {file: apps/peer-observer-exporter/peer-observer-secrets.sops.yaml, key: rpc-password}
+
+  cln-bitcoind-rpc:
+    description: Core Lightning's bitcoind RPC credential (differs from bitcoind-rpc today; cln is disabled)
+    auto: false
+    generator: {type: manual}
+    targets:
+      - {file: apps/cln/cln-secrets.sops.yaml, key: rpc-password}
+
+  immich-db:
+    description: Postgres password of the immich role (CNPG applies it to the role)
+    auto: true
+    generator: {type: random, length: 40, charset: alnum}
+    targets:
+      - {file: apps/postgresql/immich-db-role.sops.yaml, key: password}
+      - {file: apps/immich/immich-db-secret.sops.yaml, key: DB_PASSWORD}
+
+  martin-db:
+    description: Postgres password of the martin role
+    auto: true
+    generator: {type: random, length: 40, charset: alnum}
+    targets:
+      - {file: apps/postgresql/martin-db-role.sops.yaml, key: password}
+      - {file: apps/martin/martin-db-secret.sops.yaml, key: DATABASE_URL, pattern: '(postgres(?:ql)?://[^:/@]+:)[^@]*(?=@)'}
+
+  grafana-admin:
+    description: Grafana admin password (Grafana keeps its own copy in its DB, so it is reset after rollout)
+    auto: true
+    generator: {type: random, length: 32, charset: alnum}
+    targets:
+      - {file: apps/monitoring/monitoring-secrets.sops.yaml, key: admin-password}
+    post_apply:
+      namespace: monitoring
+      target: deploy/monitoring-grafana
+      container: grafana
+      command: [grafana, cli, admin, reset-admin-password, --password-from-stdin]
+
+  vaultwarden-admin:
+    description: Vaultwarden /admin token
+    auto: true
+    generator: {type: random, length: 64, charset: urlsafe}
+    targets:
+      - {file: apps/vaultwarden/vaultwarden-secrets.sops.yaml, key: token}
+
+  forgejo-admin:
+    description: Forgejo admin password (chart passwordMode=keepUpdated re-applies it)
+    auto: true
+    generator: {type: random, length: 32, charset: alnum}
+    targets:
+      - {file: apps/forgejo/secret.sops.yaml, key: password}
+
+  hermes-dashboard-password:
+    description: Hermes dashboard basic-auth password
+    auto: true
+    generator: {type: random, length: 32, charset: alnum}
+    targets:
+      - {file: apps/hermes-agent/secret.sops.yaml, key: HERMES_DASHBOARD_BASIC_AUTH_PASSWORD}
+
+  hermes-dashboard-secret:
+    description: Hermes dashboard session-signing secret (logs everyone out)
+    auto: true
+    generator: {type: random, length: 64, charset: hex}
+    targets:
+      - {file: apps/hermes-agent/secret.sops.yaml, key: HERMES_DASHBOARD_BASIC_AUTH_SECRET}
+
+  hermes-api-key:
+    description: Hermes API server key (clients must be updated, so not automatic)
+    auto: false
+    generator: {type: random, length: 48, charset: urlsafe}
+    targets:
+      - {file: apps/hermes-agent/secret.sops.yaml, key: API_SERVER_KEY}
+
+  hermes-email-password:
+    description: Mailbox password of the Hermes agent (regenerate at the mail provider)
+    auto: false
+    generator: {type: manual}
+    targets:
+      - {file: apps/hermes-agent/secret.sops.yaml, key: EMAIL_PASSWORD}
+
+  hermes-telegram-token:
+    description: Telegram bot token (@BotFather -> /revoke)
+    auto: false
+    generator: {type: manual}
+    targets:
+      - {file: apps/hermes-agent/telegram-secret.sops.yaml, key: TELEGRAM_BOT_TOKEN}
+
+  hermes-matrix-token:
+    description: Matrix access token of the Hermes bot user (log in again to mint one)
+    auto: false
+    generator: {type: manual}
+    targets:
+      - {file: apps/hermes-agent/matrix-secret.sops.yaml, key: MATRIX_ACCESS_TOKEN}
+
+  postmoogle-password:
+    description: Matrix password of the postmoogle bot (change it on the homeserver first)
+    auto: false
+    generator: {type: manual}
+    targets:
+      - {file: apps/matrix/postmoogle-secret.sops.yaml, key: password}
+
+  postmoogle-data-secret:
+    description: postmoogle at-rest encryption key; rotating it makes stored data unreadable
+    auto: false
+    generator: {type: never}
+    targets:
+      - {file: apps/matrix/postmoogle-secret.sops.yaml, key: data-secret}
+
+  firebase-sa:
+    description: attest-gate Google service-account JSON key (create a new key in GCP IAM, then delete the old one)
+    auto: false
+    generator: {type: manual}
+    targets:
+      - {file: apps/attest-gate/attest-gate-secrets.sops.yaml, key: firebase-sa.json}
+
+  bark-wallet-token:
+    description: barkd API token embedded in the bark-wallet values
+    auto: false
+    generator: {type: manual}
+    targets:
+      - {file: apps/bark-wallet/bark-wallet-secrets.sops.yaml, key: values.yaml, pattern: '(?m)^(BARKD_TOKEN:\s*).*$'}
+
+  cloudflare-tunnel:
+    description: cloudflared tunnel secret (rotated upstream through the Cloudflare API)
+    auto: true
+    generator: {type: cloudflare-tunnel}
+    targets:
+      - {file: apps/cloudflare/cloudflared-creds.sops.yaml, key: credentials.json}
+
+  cloudflare-dns-token:
+    description: external-dns Cloudflare API token (rolled through the Cloudflare API; needs CF_DNS_TOKEN_ID)
+    auto: true
+    generator: {type: cloudflare-token, token_id_env: CF_DNS_TOKEN_ID}
+    targets:
+      - {file: infrastructure/external-dns/cloudflare-api-token.sops.yaml, key: api-token}
+
+  sec-sentinel-webhook:
+    description: HMAC secret sec-sentinel uses to sign alerts to the Hermes webhook (both sides restart via Reloader)
+    auto: true
+    generator: {type: random, length: 64, charset: hex}
+    targets:
+      - {file: apps/security/sec-sentinel-secrets.sops.yaml, key: HERMES_WEBHOOK_SECRET}
+      - {file: apps/hermes-agent/sec-sentinel-secret.sops.yaml, key: SEC_SENTINEL_WEBHOOK_SECRET}
+
+  sec-sentinel-api-token:
+    description: Bearer token for the sec-sentinel MCP/API (Hermes is updated in the same commit)
+    auto: true
+    generator: {type: random, length: 48, charset: alnum}
+    targets:
+      - {file: apps/security/sec-sentinel-secrets.sops.yaml, key: SENTINEL_API_TOKEN}
+      - {file: apps/hermes-agent/sec-sentinel-secret.sops.yaml, key: SEC_SENTINEL_API_TOKEN}
+
+  gh-control-token:
+    description: >
+      Fine-grained GitHub PAT for homelab-gitops (Pull requests RW, Contents RW, Variables RW).
+      Used by sec-sentinel for !merge / !emergency-stop. Regenerate it on GitHub, then also
+      update the GH_CONTROL_TOKEN repository secret (gh secret set GH_CONTROL_TOKEN).
+    auto: false
+    generator: {type: manual}
+    targets:
+      - {file: apps/security/sec-sentinel-secrets.sops.yaml, key: GH_CONTROL_TOKEN}
+
+  sec-sentinel-matrix-token:
+    description: >
+      Access token of the sec-sentinel Matrix bot (log in again to mint one, then log out the old
+      device). Also update the MATRIX_ACCESS_TOKEN repository secret used by matrix-pr-notify.yml.
+    auto: false
+    generator: {type: manual}
+    targets:
+      - {file: apps/security/sec-sentinel-secrets.sops.yaml, key: MATRIX_ACCESS_TOKEN}
+
+# Keys stored in SOPS files that are configuration, not credentials.
+not_secret:
+  - {file: apps/forgejo/secret.sops.yaml, keys: [username, email]}
+  - {file: apps/hermes-agent/secret.sops.yaml, keys: [HERMES_DASHBOARD_BASIC_AUTH_USERNAME]}
+  - {file: apps/hermes-agent/matrix-secret.sops.yaml, keys: [MATRIX_HOMESERVER, MATRIX_USER_ID, MATRIX_ALLOWED_USERS]}
+  - {file: apps/security/sec-sentinel-secrets.sops.yaml, keys: [MATRIX_HOMESERVER_URL, MATRIX_ROOM_ID, MATRIX_ALLOWED_USERS]}
+  - {file: apps/hermes-agent/signal-secret.sops.yaml, keys: [SIGNAL_ACCOUNT, SIGNAL_ALLOWED_USERS]}
+  - {file: apps/immich/immich-db-secret.sops.yaml, keys: [DB_USERNAME]}
+  - {file: apps/monitoring/monitoring-secrets.sops.yaml, keys: [admin-user]}
+  - {file: apps/postgresql/immich-db-role.sops.yaml, keys: [username]}
+  - {file: apps/postgresql/martin-db-role.sops.yaml, keys: [username]}

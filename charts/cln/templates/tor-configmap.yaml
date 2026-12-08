@@ -4,7 +4,7 @@ kind: ConfigMap
 metadata:
   name: {{ include "core-lightning.fullname" . }}-tor-config
   labels:
-    {{- include "core-lightning.labels" . | nindent 4 }}
+    {{- include "core-lightning.standaloneLabels" . | nindent 4 }}
 data:
   torrc: |
     SOCKSPort 0.0.0.0:{{ .Values.tor.socksPort }}

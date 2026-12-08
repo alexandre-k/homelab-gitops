@@ -24,16 +24,47 @@ spec:
     remediation:
       retries: 3
   values:
-    mode: deployment
+    # DaemonSet (one pod on this single node) so the same collector that receives
+    # OTLP also tails pod logs: no second log shipper. Only security-relevant logs are
+    # collected (sec-sentinel's inputs), keeping Loki and collector memory small.
+    mode: daemonset
     fullnameOverride: otel-collector
     image:
       repository: otel/opentelemetry-collector-contrib
+    presets:
+      logsCollection:
+        enabled: true
+        includeCollectorLogs: false
+    service:
+      enabled: true
+    # Pod log files are root-owned (0640): read them as root, with no capabilities.
+    securityContext:
+      runAsUser: 0
+      runAsGroup: 0
+      allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
+      capabilities:
+        drop: ["ALL"]
+    resources:
+      requests:
+        cpu: 25m
+        memory: 64Mi
+      limits:
+        memory: 256Mi
     config:
       receivers:
         otlp:
           protocols:
             grpc: { endpoint: 0.0.0.0:4317 }
             http: { endpoint: 0.0.0.0:4318 }
+        filelog:
+          include:
+            - /var/log/pods/vaultwarden_*/*/*.log
+            - /var/log/pods/cloudflare_*/*/*.log
+            - /var/log/pods/security_*/*/*.log
+            - /var/log/pods/qa-*_*/*/*.log
+            - /var/log/pods/kube-system_traefik-*/traefik/*.log
+            - /var/log/pods/kube-system_tetragon-*/export-stdout/*.log
       processors:
         memory_limiter:
           check_interval: 1s
@@ -50,8 +81,6 @@ spec:
           endpoint: http://monitoring-kube-prometheus-prometheus.monitoring:9090/api/v1/write
           resource_to_telemetry_conversion: { enabled: true } # service_name etc. become labels
           add_metric_suffixes: true
-        debug:
-          verbosity: detailed
       service:
         pipelines:
           traces:
@@ -65,4 +94,4 @@ spec:
           logs:
             receivers: [otlp]
             processors: [memory_limiter, batch]
-            exporters: [otlphttp/loki, debug]
+            exporters: [otlphttp/loki]

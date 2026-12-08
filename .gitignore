@@ -5,3 +5,4 @@
 .env
 # Local bitcoin/bitcoin checkout used to author patches (see docker/bitcoin/patches)
 /bitcoin/
+.rotation-report.json

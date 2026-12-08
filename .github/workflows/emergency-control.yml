@@ -1,0 +1,82 @@
+name: Emergency control
+
+# One-click twin of `!emergency-stop` / `!resume` / `!merge` (Actions -> Emergency control
+# -> Run workflow). GitHub-side effects happen here with GH_CONTROL_TOKEN; the cluster
+# follows within ~30 s because sec-sentinel watches EMERGENCY_FREEZE / EMERGENCY_QUARANTINE
+# (no inbound access to the homelab needed). With a self-hosted runner in the cluster
+# (vars.CLUSTER_RUNNER_LABELS) the cluster job also acts directly.
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: What to do
+        type: choice
+        options: [emergency-stop, resume, merge]
+        required: true
+      app_name:
+        description: "emergency-stop: optional app to isolate + scale to 0 (namespace/deployment)"
+        type: string
+        default: ""
+      pr_number:
+        description: "merge: PR number"
+        type: string
+        default: ""
+      force:
+        description: "merge: admin-merge even if checks fail / freeze is active"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: emergency-control
+  cancel-in-progress: false
+
+jobs:
+  github:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Run
+        env:
+          # Fine-grained PAT: Pull requests RW, Contents RW, Variables RW (GITHUB_TOKEN cannot write variables).
+          GH_TOKEN: ${{ secrets.GH_CONTROL_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          ACTION: ${{ inputs.action }}
+          APP: ${{ inputs.app_name }}
+          PR: ${{ inputs.pr_number }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          set -euo pipefail
+          [[ -n "$GH_TOKEN" ]] || { echo "::error::GH_CONTROL_TOKEN secret is not configured"; exit 1; }
+          case "$ACTION" in
+            emergency-stop)
+              if [[ -n "$APP" ]]; then scripts/deploy-control.sh stop "$APP" --github-only
+              else scripts/deploy-control.sh stop --github-only; fi ;;
+            resume) scripts/deploy-control.sh resume --github-only ;;
+            merge)
+              if [[ "$FORCE" == true ]]; then scripts/deploy-control.sh merge "$PR" --force
+              else scripts/deploy-control.sh merge "$PR"; fi ;;
+          esac | tee -a "$GITHUB_STEP_SUMMARY"
+
+  cluster:
+    needs: github
+    if: inputs.action != 'merge' && vars.CLUSTER_RUNNER_LABELS != ''
+    runs-on: ${{ fromJSON(vars.CLUSTER_RUNNER_LABELS || '["ubuntu-latest"]') }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Act on the cluster directly
+        env:
+          ACTION: ${{ inputs.action }}
+          APP: ${{ inputs.app_name }}
+        run: |
+          set -euo pipefail
+          if [[ "$ACTION" == emergency-stop ]]; then
+            if [[ -n "$APP" ]]; then scripts/deploy-control.sh stop "$APP" --cluster-only
+            else scripts/deploy-control.sh stop --cluster-only; fi
+          else
+            scripts/deploy-control.sh resume --cluster-only
+          fi | tee -a "$GITHUB_STEP_SUMMARY"

@@ -1,4 +1,4 @@
-{{- if or .Values.api.enabled .Values.dashboard.enabled }}
+{{- if or .Values.api.enabled .Values.dashboard.enabled .Values.webhook.enabled }}
 apiVersion: v1
 kind: Service
 metadata:
@@ -20,6 +20,12 @@ spec:
     - name: dashboard
       port: {{ .Values.dashboard.port }}
       targetPort: dashboard
+      protocol: TCP
+    {{- end }}
+    {{- if .Values.webhook.enabled }}
+    - name: webhook
+      port: {{ .Values.webhook.port }}
+      targetPort: webhook
       protocol: TCP
     {{- end }}
 {{- end }}

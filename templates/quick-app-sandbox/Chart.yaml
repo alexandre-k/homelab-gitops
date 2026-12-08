@@ -1,0 +1,8 @@
+apiVersion: v2
+name: quick-app-sandbox
+description: >
+  Hardened, isolated base for rapidly shipped experimental apps: non-root, read-only,
+  no service-account token, ingress only from the Cloudflare tunnel / Traefik, no
+  cluster egress, Tetragon runtime policy. Scaffold with `just new-app`.
+type: application
+version: 0.1.0
