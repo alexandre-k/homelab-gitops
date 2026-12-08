@@ -19,7 +19,7 @@ spec:
         runAsUser: 1000
       containers:
         - name: continuwuity
-          image: forgejo.ellis.link/continuwuation/continuwuity:latest
+          image: forgejo.ellis.link/continuwuation/continuwuity:v26.11.1
           ports:
             - containerPort: 8008
               name: http
