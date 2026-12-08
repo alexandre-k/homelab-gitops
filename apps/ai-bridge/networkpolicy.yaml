@@ -1,0 +1,63 @@
+# llm-gateway: reachable only from Traefik (LAN ingress + edge route), the tunnel
+# connectors and Prometheus; talks only to DNS, the workstation range on :8080
+# (llama-swap; post-DNAT address of llama-swap-upstream) and the Kubernetes API.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: llm-gateway
+  namespace: ai-bridge
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: llm-gateway
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: cloudflare
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: cloudflare-tunnel
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+      ports:
+        - {protocol: TCP, port: 8080}
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    # llama-swap on the workstation (keep in sync with ALLOWED_UPSTREAM_CIDRS).
+    - to:
+        - ipBlock:
+            cidr: 192.168.8.0/24
+      ports:
+        - {protocol: TCP, port: 8080}
+    # Kubernetes API (k3s apiserver is on the host network: restrict by port).
+    - ports:
+        - {protocol: TCP, port: 6443}
+        - {protocol: TCP, port: 443}
+---
+# Nothing else may run in this namespace unnoticed: default deny for other pods.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  namespace: ai-bridge
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]

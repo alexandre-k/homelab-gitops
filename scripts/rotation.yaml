@@ -198,6 +198,145 @@ groups:
     targets:
       - {file: apps/security/sec-sentinel-secrets.sops.yaml, key: MATRIX_ACCESS_TOKEN}
 
+  product-research-ui-password:
+    description: product-research web UI / billing admin Basic-auth password (user `admin`)
+    auto: true
+    generator: {type: random, length: 32, charset: alnum}
+    targets:
+      - {file: apps/product-research/product-research-secrets.sops.yaml, key: UI_ADMIN_PASSWORD}
+
+  product-research-l402-root-key:
+    description: >
+      L402 macaroon root key. Rotating it invalidates every outstanding L402 token,
+      including paid-but-unused ones (valid 24 h), so it is not automatic: rotate when
+      no paid tokens are pending, or during an incident.
+    auto: false
+    generator: {type: random, length: 64, charset: hex}
+    targets:
+      - {file: apps/product-research/product-research-secrets.sops.yaml, key: L402_ROOT_KEY}
+
+  product-research-internal-token:
+    description: >
+      Unmetered MCP/API token for trusted in-cluster clients (Hermes). Clients must be
+      updated in the same commit: when Hermes is wired (docs/07), add its secret as a
+      second target here.
+    auto: false
+    generator: {type: random, length: 48, charset: urlsafe}
+    targets:
+      - {file: apps/product-research/product-research-secrets.sops.yaml, key: MCP_INTERNAL_TOKENS}
+
+  product-research-llm-api-key:
+    description: Bearer key product-research sends to llama-swap (only if llama-swap requires one)
+    auto: false
+    generator: {type: manual}
+    targets:
+      - {file: apps/product-research/product-research-secrets.sops.yaml, key: LLM_API_KEY}
+
+  product-research-search-keys:
+    description: Brave Search API key (regenerate in the Brave API dashboard)
+    auto: false
+    generator: {type: manual}
+    targets:
+      - {file: apps/product-research/product-research-secrets.sops.yaml, key: BRAVE_API_KEY}
+
+  product-research-mcp-search-token:
+    description: Bearer token for the external MCP search server (MCP_SEARCH_URL)
+    auto: false
+    generator: {type: manual}
+    targets:
+      - {file: apps/product-research/product-research-secrets.sops.yaml, key: MCP_SEARCH_TOKEN}
+
+  product-research-cln-rune:
+    description: >
+      Core Lightning rune for clnrest, restricted to invoice/listinvoices/newaddr/listfunds
+      (lightning-cli createrune ...; then lightning-cli blacklistrune the old one)
+    auto: false
+    generator: {type: manual}
+    targets:
+      - {file: apps/product-research/product-research-secrets.sops.yaml, key: CLN_RUNE}
+
+  product-research-cln-ca:
+    description: PEM CA certificate of clnrest (public, but kept with its rune)
+    auto: false
+    generator: {type: manual}
+    targets:
+      - {file: apps/product-research/product-research-secrets.sops.yaml, key: CLN_CA_CERT}
+
+  product-research-btcpay-key:
+    description: BTCPay Greenfield API key (cancreateinvoice + canviewinvoices; revoke the old key in BTCPay)
+    auto: false
+    generator: {type: manual}
+    targets:
+      - {file: apps/product-research/product-research-secrets.sops.yaml, key: BTCPAY_API_KEY}
+
+  product-research-btcpay-webhook:
+    description: BTCPay webhook signing secret (paste the same value into the store's webhook settings)
+    auto: false
+    generator: {type: random, length: 48, charset: alnum}
+    targets:
+      - {file: apps/product-research/product-research-secrets.sops.yaml, key: BTCPAY_WEBHOOK_SECRET}
+
+  product-research-lnbits-key:
+    description: LNbits wallet invoice/read key (never the admin key)
+    auto: false
+    generator: {type: manual}
+    targets:
+      - {file: apps/product-research/product-research-secrets.sops.yaml, key: LNBITS_INVOICE_KEY}
+
+  product-research-stripe:
+    description: Stripe restricted secret key (roll it in the Stripe dashboard)
+    auto: false
+    generator: {type: manual}
+    targets:
+      - {file: apps/product-research/product-research-secrets.sops.yaml, key: STRIPE_SECRET_KEY}
+
+  product-research-stripe-webhook:
+    description: Stripe webhook signing secret (whsec_..., roll the endpoint secret in Stripe)
+    auto: false
+    generator: {type: manual}
+    targets:
+      - {file: apps/product-research/product-research-secrets.sops.yaml, key: STRIPE_WEBHOOK_SECRET}
+
+  product-research-paypay:
+    description: PayPay OPA API key (regenerate key + secret together in the PayPay for Developers console, then rotate both groups)
+    auto: false
+    generator: {type: manual}
+    targets:
+      - {file: apps/product-research/product-research-secrets.sops.yaml, key: PAYPAY_API_KEY}
+
+  product-research-paypay-secret:
+    description: PayPay OPA API secret
+    auto: false
+    generator: {type: manual}
+    targets:
+      - {file: apps/product-research/product-research-secrets.sops.yaml, key: PAYPAY_API_SECRET}
+
+  llm-proxy-api-key:
+    description: >
+      Bearer key for the authenticated llama-swap proxy (llm-gateway, llm.<zone>). External
+      clients hold a copy, so rotation is manual-timed: `just rotate-secret llm-proxy-api-key`.
+    auto: false
+    generator: {type: random, length: 48, charset: urlsafe}
+    targets:
+      - {file: apps/ai-bridge/llm-gateway-secrets.sops.yaml, key: LLM_PROXY_API_KEY}
+
+  llm-upstream-sync-token:
+    description: >
+      HMAC key of the workstation heartbeat (scripts/sync-llm-endpoint.sh). After rotating,
+      copy it to the workstation: sops decrypt --extract '["stringData"]["UPSTREAM_SYNC_TOKEN"]'
+      apps/ai-bridge/llm-gateway-secrets.sops.yaml > ~/.config/llm-sync/token
+    auto: false
+    generator: {type: random, length: 64, charset: hex}
+    targets:
+      - {file: apps/ai-bridge/llm-gateway-secrets.sops.yaml, key: UPSTREAM_SYNC_TOKEN}
+
+  llm-upstream-api-key:
+    description: Bearer key llm-gateway sends to llama-swap, if llama-swap is configured to require one
+    auto: false
+    generator: {type: manual}
+    targets:
+      - {file: apps/ai-bridge/llm-gateway-secrets.sops.yaml, key: LLM_UPSTREAM_API_KEY}
+
 # Keys stored in SOPS files that are configuration, not credentials.
 not_secret:
   - {file: apps/forgejo/secret.sops.yaml, keys: [username, email]}

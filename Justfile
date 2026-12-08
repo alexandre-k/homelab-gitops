@@ -69,6 +69,20 @@ quarantine namespace deployment *flags:
 release namespace deployment:
     kubectl -n security exec deploy/sec-sentinel -- sec-sentinel release {{namespace}} {{deployment}}
 
+# ── product-research & LLM bridge (docs/07) ─────────────────────────────────
+
+# Where llama-swap-upstream points now (workstation IP:port)
+llm-upstream:
+    @kubectl -n ai-bridge get endpointslice llama-swap-upstream-workstation -o jsonpath='{.endpoints[0].addresses[0]}:{.ports[0].port}{"\n"}'
+
+# Repoint llama-swap-upstream by hand: just llm-upstream-set 192.168.8.176 [8080]
+llm-upstream-set ip port="8080":
+    kubectl -n ai-bridge patch endpointslice llama-swap-upstream-workstation --type merge -p '{"endpoints":[{"addresses":["{{ip}}"],"conditions":{"ready":true}}],"ports":[{"name":"http","port":{{port}},"protocol":"TCP"}]}'
+
+# Print a product-research secret (UI_ADMIN_PASSWORD, MCP_INTERNAL_TOKENS, ...) or an ai-bridge one
+pr-secret key:
+    @f=apps/product-research/product-research-secrets.sops.yaml; sops decrypt --extract '["stringData"]["{{key}}"]' $f 2>/dev/null || sops decrypt --extract '["stringData"]["{{key}}"]' apps/ai-bridge/llm-gateway-secrets.sops.yaml; echo
+
 # ── Deployment controls (same actions as Matrix !emergency-stop / !resume / !merge) ──
 
 # Halt all deployments: suspend Flux, EMERGENCY_FREEZE=true, optionally isolate APP (ns/name)

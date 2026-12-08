@@ -1,0 +1,48 @@
+# Runtime telemetry for sec-sentinel (same policy as templates/quick-app-sandbox):
+# every connect() attempt, TCP teardown, and service-account-token / shadow /
+# environ access.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicyNamespaced
+metadata:
+  name: product-research-runtime
+  namespace: product-research
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: product-research
+  kprobes:
+    - call: security_socket_connect
+      syscall: false
+      args:
+        - index: 1
+          type: sockaddr
+      selectors:
+        - matchArgs:
+            - index: 1
+              operator: NotDAddr
+              values: [127.0.0.0/8, 10.43.0.10/32]
+    - call: tcp_close
+      syscall: false
+      args:
+        - index: 0
+          type: sock
+      selectors:
+        - matchArgs:
+            - index: 0
+              operator: NotSPort
+              values: ["8080"]
+    - call: security_file_permission
+      syscall: false
+      args:
+        - index: 0
+          type: file
+        - index: 1
+          type: int
+      selectors:
+        - matchArgs:
+            - index: 0
+              operator: Prefix
+              values:
+                - /var/run/secrets/kubernetes.io/serviceaccount
+                - /etc/shadow
+                - /proc/self/environ

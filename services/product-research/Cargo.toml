@@ -1,0 +1,29 @@
+[package]
+name = "product-research"
+version = "0.1.0"
+edition = "2024"
+description = "Low-memory MCP product-research engine + billable API (L402 / Lightning / BTCPay / LNbits, Stripe & PayPay ready) and the llama-swap LAN bridge gateway"
+license = "MIT"
+
+[dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio", "query", "form"] }
+base64 = "0.22"
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+getrandom = "0.3"
+hex = "0.4"
+hmac = "0.12"
+md-5 = "0.10"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "stream"] }
+rusqlite = { version = "0.37", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+tokio = { version = "1", default-features = false, features = ["rt", "macros", "net", "time", "sync", "signal"] }
+tokio-stream = { version = "0.1", default-features = false, features = ["sync"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

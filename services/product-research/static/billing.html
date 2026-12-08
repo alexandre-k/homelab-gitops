@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Billing · Product Research</title>
+<link rel="stylesheet" href="/ui/static/style.css">
+<script src="/ui/static/billing.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <strong>Product Research</strong>
+  <nav><a href="/ui/">Research</a><a href="/ui/billing" aria-current="page">Billing</a></nav>
+  <button type="button" id="reload">Refresh</button>
+</header>
+
+<main class="stack">
+  <section class="panel">
+    <h1>Revenue &amp; configuration</h1>
+    <div id="tiles" class="tiles"></div>
+    <p id="config" class="muted"></p>
+  </section>
+
+  <section class="panel">
+    <h2>API keys</h2>
+    <form id="key-form" class="row">
+      <label>Label <input id="key-label" maxlength="80" placeholder="customer or app name"></label>
+      <label>Grant credits <input id="key-grant" type="number" min="0" step="1" value="0"></label>
+      <button type="submit" class="primary">Create key</button>
+    </form>
+    <p id="new-key" class="secret" hidden></p>
+    <div class="table-wrap"><table id="keys"></table></div>
+  </section>
+
+  <section class="panel">
+    <h2>Test L402</h2>
+    <p class="muted">Mints the exact challenge an anonymous caller of <code>/api/v1/research</code> receives (HTTP 402 + invoice + macaroon).</p>
+    <form id="l402-form" class="row">
+      <label>Endpoint
+        <select id="l402-endpoint"><option>research</option><option>compare</option></select>
+      </label>
+      <label>Depth
+        <select id="l402-depth"><option>quick</option><option selected>standard</option><option>deep</option></select>
+      </label>
+      <button type="submit">Create test invoice</button>
+    </form>
+    <div id="l402-out" hidden>
+      <p><strong>Amount:</strong> <span id="l402-amount"></span></p>
+      <label>Invoice <textarea id="l402-invoice" rows="3" readonly></textarea></label>
+      <label>Macaroon <textarea id="l402-mac" rows="3" readonly></textarea></label>
+      <label>Retry with <textarea id="l402-curl" rows="4" readonly></textarea></label>
+      <button type="button" id="l402-pay" hidden>Simulate payment (fake backend)</button>
+      <p id="l402-preimage" class="secret" hidden></p>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Endpoint pricing</h2>
+    <p class="muted">Charge = base + per-1k-tokens × tokens/1000, capped at max. L402 callers pay the capped estimate per call.</p>
+    <div class="table-wrap"><table id="pricing"></table></div>
+  </section>
+
+  <section class="panel">
+    <h2>Payments</h2>
+    <div class="table-wrap"><table id="payments"></table></div>
+  </section>
+
+  <section class="panel">
+    <h2>Usage log</h2>
+    <div class="table-wrap"><table id="usage"></table></div>
+  </section>
+</main>
+</body>
+</html>

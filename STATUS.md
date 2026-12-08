@@ -20,3 +20,30 @@ Known limitations:
   auto-merges run with the PAT.
 - `actionlint` hasn't been run on the workflows yet. They pass structural checks, SHA
   pinning and shellcheck of every `run:` block.
+
+## product-research & LLM bridge ([docs/07](docs/07-product-research-mcp-and-billing.md))
+
+| Component | State | Needs from you |
+|---|---|---|
+| `product-research` service (`services/product-research`, Rust; 23 unit tests) | ✅ implemented; smoke-tested locally against a mock llama-swap: ~4 MB RSS, 4.3 MB static binary | — |
+| Image (`build-product-research.yaml`) | ⏳ must be built once | merge to `main`; the workflow pins the digest into both Deployments |
+| Flux wiring (`clusters/prod/product-research.yaml`: `ai-bridge`, `product-research`) | ✅ own Kustomizations + health checks, `prune: true` | create `/external/app-data/product-research` (owner 65532) on the node |
+| Private web UI (`/ui`, `/ui/billing`), LAN ingress `product-research.home.arpa` | ✅ tunnel traffic gets 404; Basic auth | password: `just pr-secret UI_ADMIN_PASSWORD` |
+| MCP `/mcp` (`research_product`, `compare_products`, `list_available_models`) | ✅ Streamable HTTP + SSE progress | wire Hermes (docs/07 § 1) |
+| Search backends (SearXNG / Brave / MCP) | ✅ code; ⚪ none configured | `SEARXNG_URL` or a Brave key |
+| Billing: ledger, prepaid keys, L402, CLN / BTCPay / LNbits adapters | ✅ code; ⚪ `PAYMENT_BACKEND=none` | choose a backend + credentials (docs/07 § 3) |
+| Stripe / PayPay adapters + webhooks | ✅ code, off (`ENABLE_STRIPE` / `ENABLE_PAYPAY=false`) | accounts + keys when wanted |
+| `ai-bridge`: `llama-swap-upstream` + `llm-gateway` (proxy, heartbeat webhook, LAN probe) | ✅ | — |
+| Workstation heartbeat (`scripts/sync-llm-endpoint.sh`) | ✅ script | install on 192.168.8.176 + copy the token (docs/07 § 2) |
+| Public routes `research.<zone>`, `llm.<zone>` | ⚪ commented out in `apps/cloudflare/helmrelease.yaml` | uncomment when ready |
+
+Known limitations:
+- Not yet exercised against a real cluster, real llama-swap or a real Lightning node:
+  CLN/BTCPay/LNbits/Stripe/PayPay adapters are written to their documented APIs and
+  only unit-tested (signatures, parsing, macaroons, BOLT11).
+- `flux-local`, `kustomize`, `helm` and `kubeconform` weren't installed locally. The new
+  manifests were checked with kustomize v5.7.1 + kubeconform v0.7.0 containers;
+  flux-local runs in CI.
+- `llama.packetwraith.site` still exposes the in-cluster llama-swap without authentication.
+- The ledger is on a Retain PV, not an `emptyDir`: an `emptyDir` would wipe paid
+  customer balances on every reschedule.

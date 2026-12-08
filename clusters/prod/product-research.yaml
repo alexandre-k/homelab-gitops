@@ -1,0 +1,58 @@
+# Layer 3b: product-research (+ the ai-bridge it uses to reach llama-swap).
+# Separate Flux Kustomizations instead of entries in apps/kustomization.yaml: a
+# failing rollout here (e.g. the image not built yet) cannot hold the shared
+# `apps` layer hostage, and each has its own health gate.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: ai-bridge
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  path: ./apps/ai-bridge
+  prune: true
+  wait: false
+  healthChecks:
+    - apiVersion: apps/v1
+      kind: Deployment
+      name: llm-gateway
+      namespace: ai-bridge
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  decryption:
+    provider: sops
+    secretRef:
+      name: sops-age
+  dependsOn:
+    - name: infrastructure-config
+---
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: product-research
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  path: ./apps/product-research
+  prune: true
+  wait: false
+  healthChecks:
+    - apiVersion: apps/v1
+      kind: Deployment
+      name: product-research
+      namespace: product-research
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  decryption:
+    provider: sops
+    secretRef:
+      name: sops-age
+  # Not on ai-bridge: the UI, keys and billing work while the LLM bridge is down.
+  dependsOn:
+    - name: infrastructure-config

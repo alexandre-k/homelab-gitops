@@ -1,0 +1,41 @@
+# Stable in-cluster name for llama-swap on the LLM workstation (DHCP address):
+#   http://llama-swap-upstream.ai-bridge.svc.cluster.local:8080
+#
+# Selectorless Service + a hand-managed EndpointSlice. The address below is only
+# the *initial* value: llm-gateway rewrites it when scripts/sync-llm-endpoint.sh
+# reports a new IP (or its LAN probe finds the workstation elsewhere).
+# `ssa: IfNotPresent` makes Flux create the slice once and then leave the address
+# alone, so a reconcile never reverts a DHCP change.
+apiVersion: v1
+kind: Service
+metadata:
+  name: llama-swap-upstream
+  namespace: ai-bridge
+spec:
+  type: ClusterIP
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+      protocol: TCP
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: llama-swap-upstream-workstation
+  namespace: ai-bridge
+  labels:
+    kubernetes.io/service-name: llama-swap-upstream
+    # Anything but the EndpointSlice controller's value: it must not garbage-collect us.
+    endpointslice.kubernetes.io/managed-by: llm-gateway.ai-bridge.homelab.dev
+  annotations:
+    kustomize.toolkit.fluxcd.io/ssa: IfNotPresent
+addressType: IPv4
+ports:
+  - name: http
+    port: 8080
+    protocol: TCP
+endpoints:
+  - addresses: ["192.168.8.176"]
+    conditions:
+      ready: true

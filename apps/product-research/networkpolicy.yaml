@@ -1,0 +1,77 @@
+# Zero-trust: deny all, then allow
+#   ingress  Traefik (LAN ingress + edge route), tunnel connectors, Hermes (MCP),
+#            Prometheus; port 8080 only
+#   egress   DNS; llama-swap-upstream (its post-DNAT address is the workstation
+#            range on :8080); in-cluster CLN REST (:3010) if PAYMENT_BACKEND=cln;
+#            public internet on 443/80 only (search APIs, BTCPay/LNbits/Stripe/PayPay,
+#            page fetches) — never other private ranges, pods or the API server.
+# NetworkPolicy cannot filter by hostname; Tetragon (tracingpolicy.yaml) records
+# every connect() so sec-sentinel can flag unexpected destinations.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: product-research
+  namespace: product-research
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: cloudflare
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: cloudflare-tunnel
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: hermes-agent
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+      ports:
+        - {protocol: TCP, port: 8080}
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    # llama-swap-upstream.ai-bridge → workstation (keep in sync with ai-bridge ALLOWED_UPSTREAM_CIDRS)
+    - to:
+        - ipBlock:
+            cidr: 192.168.8.0/24
+      ports:
+        - {protocol: TCP, port: 8080}
+    # Core Lightning REST in-cluster (PAYMENT_BACKEND=cln)
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: cln
+      ports:
+        - {protocol: TCP, port: 3010}
+    # Self-hosted SearXNG in-cluster? Uncomment and set SEARXNG_URL:
+    # - to:
+    #     - namespaceSelector:
+    #         matchLabels:
+    #           kubernetes.io/metadata.name: searxng
+    #   ports:
+    #     - {protocol: TCP, port: 8080}
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, 127.0.0.0/8]
+      ports:
+        - {protocol: TCP, port: 443}
+        - {protocol: TCP, port: 80}

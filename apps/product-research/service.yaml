@@ -1,0 +1,16 @@
+# ClusterIP only. Public exposure is opt-in via apps/cloudflare/helmrelease.yaml.
+apiVersion: v1
+kind: Service
+metadata:
+  name: product-research
+  namespace: product-research
+  labels:
+    app.kubernetes.io/name: product-research
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: product-research
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

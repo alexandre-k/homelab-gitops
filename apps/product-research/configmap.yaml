@@ -1,0 +1,51 @@
+# Non-secret settings (credentials: product-research-secrets.sops.yaml).
+# Editing this file rolls the pod (Reloader).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: product-research-config
+  namespace: product-research
+data:
+  # ── LLM (llama-swap on the workstation, via the ai-bridge stable name) ──────
+  LLM_BASE_URL: http://llama-swap-upstream.ai-bridge.svc.cluster.local:8080
+  # Empty = first model llama-swap lists. Must match a key in llama-swap's config.yaml.
+  DEFAULT_LLM_MODEL: ""
+  LLM_TIMEOUT_SECS: "300"
+  MAX_CONCURRENT_RESEARCH: "2"
+
+  # ── Search backends, tried in order; unconfigured ones are skipped ──────────
+  SEARCH_BACKENDS: searxng,brave,mcp
+  SEARXNG_URL: ""            # e.g. http://searxng.searxng.svc.cluster.local:8080 (json format enabled)
+  MCP_SEARCH_URL: ""         # Streamable-HTTP MCP server exposing a search tool
+  MCP_SEARCH_TOOL: web_search
+  FETCH_PAGES: "true"
+
+  # ── Access ───────────────────────────────────────────────────────────────────
+  # The UI is never served to tunnel traffic unless this is "true" (and then only
+  # with UI_ADMIN_PASSWORD). API + MCP are unaffected.
+  ENABLE_PUBLIC_UI: "false"
+  PUBLIC_HOST_SUFFIXES: packetwraith.site
+  PUBLIC_BASE_URL: https://research.packetwraith.site
+
+  # ── Billing ──────────────────────────────────────────────────────────────────
+  BILLING_ENABLED: "true"
+  # none | cln | btcpay | lnbits  (fake = test invoices, never in production)
+  # none: L402 off; callers need a prepaid key created in /ui/billing.
+  PAYMENT_BACKEND: none
+  L402_ENABLED: "true"
+  MSAT_PER_CREDIT: "1000"     # 1 credit = 1 sat
+  INVOICE_EXPIRY_SECS: "900"
+  CLN_REST_URL: ""            # e.g. https://cln-lightningd.cln.svc.cluster.local:3010
+  BTCPAY_URL: ""
+  BTCPAY_STORE_ID: ""
+  LNBITS_URL: ""
+
+  # ── Fiat (phase 2): zero schema change to enable ────────────────────────────
+  ENABLE_STRIPE: "false"
+  STRIPE_CURRENCY: usd
+  STRIPE_PAYMENT_METHODS: card
+  STRIPE_CREDITS_PER_MINOR: "10"   # 1 US cent = 10 credits
+  ENABLE_PAYPAY: "false"
+  PAYPAY_BASE_URL: https://stg-api.sandbox.paypay.ne.jp
+  PAYPAY_MERCHANT_ID: ""
+  PAYPAY_CREDITS_PER_JPY: "2"

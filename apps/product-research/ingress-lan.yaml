@@ -1,0 +1,19 @@
+# LAN-only web UI + API: http://product-research.home.arpa/ui/
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: product-research-lan
+  namespace: product-research
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: product-research.home.arpa
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: product-research
+                port:
+                  number: 80

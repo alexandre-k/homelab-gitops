@@ -1,0 +1,132 @@
+# llm-gateway: authenticated LLM proxy (llm.<zone> when the tunnel route is on),
+# heartbeat webhook for scripts/sync-llm-endpoint.sh, and LAN probe fallback.
+# Same image as product-research, `gateway` subcommand (~4 MB RSS).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: llm-gateway
+  namespace: ai-bridge
+---
+# Exactly one object, two verbs: read and repoint the workstation EndpointSlice.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: llm-gateway
+  namespace: ai-bridge
+rules:
+  - apiGroups: [discovery.k8s.io]
+    resources: [endpointslices]
+    resourceNames: [llama-swap-upstream-workstation]
+    verbs: [get, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: llm-gateway
+  namespace: ai-bridge
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: llm-gateway
+subjects:
+  - kind: ServiceAccount
+    name: llm-gateway
+    namespace: ai-bridge
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: llm-gateway
+  namespace: ai-bridge
+  labels:
+    app.kubernetes.io/name: llm-gateway
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: llm-gateway
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: llm-gateway
+        sandbox.homelab.dev/quick-app: "true"   # exec telemetry to sec-sentinel
+    spec:
+      serviceAccountName: llm-gateway
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: gateway
+          # Tag bumped by .github/workflows/build-product-research.yaml after each build.
+          image: ghcr.io/alexandre-k/product-research:0.1.0
+          args: ["gateway"]
+          env:
+            - name: LLM_UPSTREAM_URL
+              value: http://llama-swap-upstream.ai-bridge.svc.cluster.local:8080
+            - name: LLM_UPSTREAM_PORT
+              value: "8080"
+            # The workstation may only ever be repointed inside this range.
+            - name: ALLOWED_UPSTREAM_CIDRS
+              value: 192.168.8.0/24
+            - name: ENDPOINTSLICE_NAME
+              value: llama-swap-upstream-workstation
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: PROBE_INTERVAL_SECS
+              value: "20"
+            # Router DNS names tried first when the endpoint stops answering
+            # (GL.iNet / dnsmasq publish DHCP hostnames as <host>.lan).
+            - name: PROBE_HOSTNAMES
+              value: ""
+            # Last resort: scan ALLOWED_UPSTREAM_CIDRS for a llama-swap on :8080.
+            - name: PROBE_SUBNET_SCAN
+              value: "false"
+            - name: PUBLIC_HOST_SUFFIXES
+              value: packetwraith.site
+          envFrom:
+            - secretRef:
+                name: llm-gateway
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            privileged: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 5m
+              memory: 8Mi
+            limits:
+              memory: 32Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: llm-gateway
+  namespace: ai-bridge
+  labels:
+    app.kubernetes.io/name: llm-gateway
+spec:
+  selector:
+    app.kubernetes.io/name: llm-gateway
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

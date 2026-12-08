@@ -31,7 +31,6 @@
       "at any time"
     ],
     "minimumReleaseAge": null,
-    "prPriority": 100,
     "groupName": null,
     "automerge": true,
     "platformAutomerge": true
@@ -98,6 +97,13 @@
   ],
   "packageRules": [
     {
+      "description": "CVE fixes jump the PR queue. prPriority is rejected inside vulnerabilityAlerts, and a bare isVulnerabilityAlert key is not a selector, so match the flag Renovate sets on vulnerability upgrades",
+      "matchJsonata": [
+        "isVulnerabilityAlert = true"
+      ],
+      "prPriority": 100
+    },
+    {
       "description": "Group all non-major updates into one PR per week (+ digest refreshes); auto-merged once CI is green",
       "matchUpdateTypes": [
         "minor",
@@ -153,11 +159,12 @@
       ]
     },
     {
-      "description": "Self-built images are pinned by their build workflows (build-bitcoin.yaml, build-sec-sentinel.yaml)",
+      "description": "Self-built images are pinned by their build workflows (build-bitcoin.yaml, build-sec-sentinel.yaml, build-product-research.yaml)",
       "matchPackageNames": [
         "kmalexandre/bitcoin",
         "docker.io/kmalexandre/bitcoin",
-        "ghcr.io/alexandre-k/sec-sentinel"
+        "ghcr.io/alexandre-k/sec-sentinel",
+        "ghcr.io/alexandre-k/product-research"
       ],
       "enabled": false
     },

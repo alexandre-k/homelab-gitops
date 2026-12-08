@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Product Research</title>
+<link rel="stylesheet" href="/ui/static/style.css">
+<script src="/ui/static/app.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <strong>Product Research</strong>
+  <nav><a href="/ui/" aria-current="page">Research</a><a href="/ui/billing">Billing</a></nav>
+  <span id="llm-status" class="muted"></span>
+</header>
+
+<main class="layout">
+  <section class="panel" aria-labelledby="new-h">
+    <h1 id="new-h">New research</h1>
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" id="tab-research" aria-selected="true">Research</button>
+      <button type="button" role="tab" id="tab-compare" aria-selected="false">Compare</button>
+    </div>
+    <form id="form" autocomplete="off">
+      <div id="research-fields">
+        <label>What do you want to buy?
+          <input id="query" required maxlength="500" placeholder="quiet mechanical keyboard for programming under $150">
+        </label>
+        <label>Category <span class="muted">(optional)</span>
+          <input id="category" maxlength="100" placeholder="keyboards">
+        </label>
+      </div>
+      <div id="compare-fields" hidden>
+        <label>Products to compare <span class="muted">(one per line, 2–6)</span>
+          <textarea id="items" rows="4" placeholder="Kindle Paperwhite (2024)&#10;Kobo Clara BW"></textarea>
+        </label>
+      </div>
+      <label>Criteria <span class="muted">(comma separated)</span>
+        <input id="criteria" maxlength="300" placeholder="battery life, weight, price">
+      </label>
+      <div class="row">
+        <label>Model
+          <select id="model"><option value="">default</option></select>
+        </label>
+        <label id="depth-wrap">Depth
+          <select id="depth">
+            <option value="quick">quick</option>
+            <option value="standard" selected>standard</option>
+            <option value="deep">deep</option>
+          </select>
+        </label>
+      </div>
+      <p id="estimate" class="muted" aria-live="polite"></p>
+      <button id="run" type="submit" class="primary">Run research</button>
+    </form>
+
+    <h2>Recent reports</h2>
+    <ul id="history" class="history"></ul>
+  </section>
+
+  <section class="panel wide" aria-labelledby="out-h">
+    <h2 id="out-h" class="sr-only">Result</h2>
+    <div id="progress" hidden>
+      <div class="bar"><div id="bar-fill"></div></div>
+      <ol id="log" class="log" aria-live="polite"></ol>
+    </div>
+    <div id="empty" class="empty muted">Run a research to see a structured buying guide here.</div>
+    <article id="report" hidden>
+      <div class="actions">
+        <button type="button" id="dl-md">Download .md</button>
+        <button type="button" id="dl-json">Download .json</button>
+        <button type="button" id="copy-md">Copy Markdown</button>
+        <button type="button" id="toggle-md">Show Markdown</button>
+      </div>
+      <h2 id="r-title"></h2>
+      <p id="r-meta" class="muted"></p>
+      <p id="r-warn" class="warn" hidden>Generated without live web sources. Verify prices and availability.</p>
+      <p id="r-summary"></p>
+      <div id="r-rec" class="rec"></div>
+      <div class="table-wrap"><table id="r-table"></table></div>
+      <div id="r-products" class="cards"></div>
+      <div id="r-tiers"></div>
+      <div id="r-caveats"></div>
+      <div id="r-sources"></div>
+      <pre id="r-md" hidden></pre>
+    </article>
+  </section>
+</main>
+</body>
+</html>

@@ -1,5 +1,7 @@
 # homelab-gitops
 
+> Architecture: [ARCHITECTURE.md](ARCHITECTURE.md) · Operations: [OPERATIONS.md](OPERATIONS.md) · Product research / MCP / billing: [docs/07](docs/07-product-research-mcp-and-billing.md)
+
 GitOps repository for a single-node k3s homelab. [Flux](https://fluxcd.io) watches this repo and reconciles the cluster to match it: change a manifest, push to `main`, and the cluster follows.
 
 The stack is mostly self-hosted Bitcoin and Lightning infrastructure, plus photos, passwords, chat and monitoring.
@@ -11,6 +13,7 @@ The stack is mostly self-hosted Bitcoin and Lightning infrastructure, plus photo
 | Bitcoin | `bitcoind`, `fulcrum` (Electrum server), `peer-observer` (+ `peer-observer-exporter`) |
 | Lightning & trading | `cln` (Core Lightning), `bark-wallet`, `bisq2`, `robosats` |
 | Personal services | `photoprism` (+ MariaDB), `vaultwarden`, `forgejo`, `matrix`, `attest-gate` |
+| AI | `product-research` (MCP research engine + billable API), `ai-bridge` (stable route to `llama-swap` on the LLM workstation), `hermes-agent`, `llama-swap` |
 | Observability | `kube-prometheus-stack` (Prometheus, Grafana, Alertmanager), `loki`, `tempo`, `otel-collector` |
 | Ingress | Traefik (bundled with k3s) for LAN access, `cloudflared` tunnel for selected public services |
 
@@ -22,7 +25,7 @@ clusters/prod/        Flux entry point
   apps.yaml           Kustomization that applies ./apps, with SOPS decryption and pruning
 apps/<name>/          One directory per app: namespace, HelmRelease, ingress, storage, encrypted secrets
 charts/<name>/        Local Helm charts for apps without a suitable upstream chart
-services/             Source for custom images (peer-observer-exporter: Rust + Python)
+services/             Source for custom images (peer-observer-exporter, sec-sentinel, product-research)
 .github/workflows/    CI: image build, secret scanning, Renovate auto-approve
 ```
 

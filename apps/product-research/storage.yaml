@@ -1,0 +1,38 @@
+# The SQLite file holds the credit ledger (customer balances, payments), so it
+# lives on a Retain PV, not an emptyDir: a reschedule must not erase paid credits.
+# /tmp stays an emptyDir (deployment.yaml). Create the directory once on the node:
+#   sudo install -d -o 65532 -g 65532 -m 0750 /external/app-data/product-research
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: product-research-pv
+spec:
+  capacity:
+    storage: 2Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: product-research-local
+  local:
+    path: /external/app-data/product-research
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values:
+                - nixos
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: product-research-data
+  namespace: product-research
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: product-research-local
+  resources:
+    requests:
+      storage: 1Gi
