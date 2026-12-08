@@ -1,0 +1,65 @@
+# ┌──────────────────────────────────────────────────────────────────────────┐
+# │ PUBLIC EXPOSURE — SINGLE SOURCE OF TRUTH                                 │
+# │                                                                          │
+# │ `routes` below is the only place a public hostname is declared.          │
+# │   add an entry    -> cloudflared ingress rule + proxied CNAME in DNS     │
+# │   remove an entry -> rule removed + CNAME/TXT deleted by external-dns    │
+# │ Nothing else (dashboard, `cloudflared tunnel route dns`) is needed.      │
+# └──────────────────────────────────────────────────────────────────────────┘
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: cloudflare-tunnel
+  namespace: cloudflare
+spec:
+  interval: 30m
+  chart:
+    spec:
+      chart: ./charts/cloudflare-tunnel
+      reconcileStrategy: Revision
+      sourceRef:
+        kind: GitRepository
+        name: flux-system
+        namespace: flux-system
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  values:
+    tunnel:
+      id: 61210860-a070-4640-b372-7c2676d99426
+      credentialsSecret: cloudflared-creds
+    image:
+      repository: cloudflare/cloudflared
+      tag: "2026.12.0"
+    dns:
+      zone: packetwraith.site
+      proxied: true
+    metrics:
+      serviceMonitor:
+        labels:
+          release: monitoring
+    # `edge: true` = cloudflared -> Traefik -> app, so requests are access-logged with
+    # CF-Connecting-IP / CF-IPCountry (login anomalies, scans, 5xx spikes in sec-sentinel).
+    routes:
+      - hostname: vault.packetwraith.site
+        edge: true   # via Traefik: access logs feed sec-sentinel
+        service: http://vaultwarden.vaultwarden.svc.cluster.local:80
+      - hostname: immich.packetwraith.site
+        service: http://immich-server.immich.svc.cluster.local:2283
+      - hostname: fulcrum.packetwraith.site
+        service: http://fulcrum-fulcrum.fulcrum.svc.cluster.local:8081
+      - hostname: electrum.packetwraith.site
+        service: tcp://fulcrum-fulcrum.fulcrum.svc.cluster.local:50001
+      - hostname: attest-gate.packetwraith.site
+        edge: true   # via Traefik: access logs feed sec-sentinel
+        service: http://attest-gate.firebase.svc.cluster.local:80
+      - hostname: matrix.packetwraith.site
+        service: http://continuwuity.matrix.svc.cluster.local:8008
+      - hostname: hermes.packetwraith.site
+        service: http://hermes-agent.hermes-agent.svc.cluster.local:8008
+      - hostname: llama.packetwraith.site
+        edge: true   # via Traefik: access logs feed sec-sentinel
+        service: http://llama-swap.ai.svc.cluster.local:9931

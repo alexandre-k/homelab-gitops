@@ -1,0 +1,70 @@
+# Vaultwarden lockdown. Enforced by k3s' embedded kube-router NetworkPolicy controller.
+#
+#   ingress: only from the Cloudflare tunnel connectors, Traefik (edge route + LAN)
+#            and ingress-nginx (LAN Ingress, if that controller exists), port 8080 only
+#   egress:  cluster DNS only. Vaultwarden needs nothing else: SMTP and push relay are
+#            disabled and iconService=bitwarden makes clients fetch icons themselves.
+#            Enable SMTP/push later? Add a narrow egress rule here.
+# A compromised Vaultwarden cannot reach the LAN, other pods, the Kubernetes API or
+# the internet; a compromised neighbour cannot reach Vaultwarden.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  namespace: vaultwarden
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-ingress-from-edge
+  namespace: vaultwarden
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: vaultwarden
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: cloudflare
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: cloudflare-tunnel
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress-nginx
+      ports:
+        - protocol: TCP
+          port: 8080
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns
+  namespace: vaultwarden
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53

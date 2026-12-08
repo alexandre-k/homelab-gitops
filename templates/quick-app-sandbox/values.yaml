@@ -1,0 +1,38 @@
+image:
+  repository: ""        # required
+  tag: ""               # required; Renovate pins the digest
+  pullPolicy: IfNotPresent
+
+# Port the app listens on inside the container (must be > 1024: no root, no caps).
+port: 8080
+replicas: 1
+command: []
+args: []
+env: {}                 # KEY: value
+envFromSecret: ""       # name of a SOPS Secret in the app namespace (optional)
+
+# Writable paths (emptyDir); the root filesystem is read-only.
+writablePaths:
+  - /tmp
+
+resources:
+  requests:
+    cpu: 10m
+    memory: 32Mi
+  limits:
+    memory: 128Mi
+
+probe:
+  type: http            # http | tcp | none
+  path: /
+  initialDelaySeconds: 5
+
+egress:
+  # false: DNS only. The app cannot reach the internet, the LAN, other pods or the API.
+  # true:  public internet on 80/443 as well (still never private ranges / cluster).
+  internet: false
+  # Extra public destinations, e.g. ["203.0.113.10/32"] (any port).
+  allowCIDRs: []
+
+# Run as this UID/GID (the image must work as non-root).
+runAsUser: 10001

@@ -1,0 +1,25 @@
+apiVersion: v1
+kind: Secret
+metadata:
+    name: cloudflare-api-token
+    namespace: external-dns
+type: Opaque
+stringData:
+    #ENC[AES256_GCM,data:Qb09j0xhSOdTMZ2qKwxNunPeuVW82Pa5Yk7z3qtIVh7hIoERucLUGce6ZZTPo1dIHwJycElEt3ioKI59ubG1OFo=,iv:Sr27Y8y0iHgIFuYH6LpxMDoH1kNA+Z10Hx94qFRGyso=,tag:dhNr5us/R/hFUrIKqznFIA==,type:comment]
+    #ENC[AES256_GCM,data:2Cxq6WHqrcGk+KBhudDOyxCdnz3ZXWWDC77LV3PF1d/kKujGbZksk3S1rlOmuYBUrzP42K9RpT1/lzC0Oyc=,iv:xrEu3Gxg+0ryb/L9rmZCO093tGk7qiOUETuP8NLHS6g=,tag:gyZEtpsqPHUWXyD6KalF/w==,type:comment]
+    api-token: ENC[AES256_GCM,data:KktzBMX1V6nBTQ==,iv:eP/XPu6h6+xAz+u4YayHyRUSJpgMqjS6bP90luatZR0=,tag:BirEzMwJkBl10NhTdVcaaQ==,type:str]
+sops:
+    age:
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBCTVNLYUJVcHBzTFc4YW1s
+            cVN6bmdPWlJpckpJUW9QTkh6VTc4WURuandJCjNiNWZUYnNPeWZ6YXdoZEFzMDFX
+            K3NDOURiRGl0N29LbkwvTkVNclFIRVkKLS0tIDRXemQ0Mjk5eXBOVFYzbzIrMjJ5
+            RmIrSUo3V1VtYThyKzFlcDhJS3Q4Z0UKT7PQf7u81OjuWv190Z9qKJMRXoABVUeL
+            be9uFzX2bXGIytQVNK1IWoRflK80HZ8skC9KWtB+eJkNjYBQlK9nUg==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age1fkr2l5egy2f6k7yn84vs7p3uyej3pfcjf4uk0xw95xra0t9pndpsrhary4
+    encrypted_regex: ^(data|stringData)$
+    lastmodified: "2026-12-08T02:55:26Z"
+    mac: ENC[AES256_GCM,data:4JPFsmtRGT1j1Df2T075Wnw7M5ek5RO+qFDuLj1rwS1Act4vpXgaf7Z1GNysBnNQpWAkPcGZK0WNkHz7OVLfqMeU5lbQOg2rAQ3DlixuzO9vFBDRwINy6khwtVGBpxkMTfXC52F0e23VcYs7LPuMo4wn9DfzvOszaohm2TDMpiE=,iv:wB1CcMD4xymvlGCGOS0jRnFx7JTYJvUn5O0AezFJxgM=,tag:dSAGkmDxMmvNOvzJf/smoQ==,type:str]
+    version: 3.13.3

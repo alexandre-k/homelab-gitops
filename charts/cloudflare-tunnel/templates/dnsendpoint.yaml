@@ -1,0 +1,31 @@
+{{- if .Values.dns.enabled }}
+{{- $endpoints := list }}
+{{- range .Values.routes }}
+{{- if ne (default true .dns | toString) "false" }}
+{{- $endpoints = append $endpoints . }}
+{{- end }}
+{{- end }}
+{{- if $endpoints }}
+# Consumed by external-dns (infrastructure/external-dns, --source=crd, --policy=sync).
+# A hostname removed from `routes` disappears from this object and external-dns
+# deletes its CNAME (and ownership TXT) from Cloudflare.
+apiVersion: externaldns.k8s.io/v1alpha1
+kind: DNSEndpoint
+metadata:
+  name: {{ include "cft.name" . }}
+  labels:
+    {{- include "cft.labels" . | nindent 4 }}
+spec:
+  endpoints:
+    {{- range $endpoints }}
+    - dnsName: {{ .hostname | quote }}
+      recordType: CNAME
+      recordTTL: {{ $.Values.dns.ttl }}
+      targets:
+        - {{ printf "%s.cfargotunnel.com" $.Values.tunnel.id | quote }}
+      providerSpecific:
+        - name: cloudflare/proxied
+          value: {{ $.Values.dns.proxied | toString | quote }}
+    {{- end }}
+{{- end }}
+{{- end }}

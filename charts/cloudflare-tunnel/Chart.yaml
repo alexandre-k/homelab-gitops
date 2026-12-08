@@ -1,0 +1,9 @@
+apiVersion: v2
+name: cloudflare-tunnel
+description: >
+  cloudflared connector whose ingress rules AND Cloudflare DNS records are both
+  generated from a single `routes` list. DNS is published as an external-dns
+  DNSEndpoint, so removing a route removes the CNAME too (external-dns policy=sync).
+type: application
+version: 0.1.0
+appVersion: "2026.12.0"

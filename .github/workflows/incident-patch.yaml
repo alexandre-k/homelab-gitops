@@ -1,0 +1,85 @@
+name: Incident — security patch & rotate
+
+# Emergency CVE response in one click. Same steps as `just incident-patch`:
+#   1. merge open Renovate PRs labelled "security" whose checks pass
+#   2. rotate every rotatable credential (reuses rotate-secrets.yaml)
+#   3. force Flux to re-fetch every source and upgrade every HelmRelease
+#   4. wait for Reloader rollouts, then gate on cluster health
+# Steps 3-4 need cluster access: they run on the self-hosted runner named by the
+# CLUSTER_RUNNER_LABELS variable. Without one, run `just reconcile && just health 900` locally.
+on:
+  workflow_dispatch:
+    inputs:
+      merge_security_prs:
+        description: Merge open, green Renovate PRs labelled "security"
+        type: boolean
+        default: true
+      rotate:
+        description: Rotate all auto credentials
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: incident-patch
+  cancel-in-progress: false
+
+jobs:
+  merge-security-prs:
+    if: inputs.merge_security_prs
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Merge green security PRs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh pr list --label security --state open --json number,title,statusCheckRollup \
+            --jq '.[] | select([.statusCheckRollup[]? | .conclusion // .state] | all(. == "SUCCESS" or . == "NEUTRAL" or . == "SKIPPED")) | "\(.number)\t\(.title)"' |
+          while IFS=$'\t' read -r n title; do
+            echo "merging #$n $title"
+            gh pr merge "$n" --squash --delete-branch || echo "::warning::#$n could not be merged"
+            echo "- merged #$n $title" >> "$GITHUB_STEP_SUMMARY"
+          done
+
+  rotate:
+    needs: merge-security-prs
+    if: always() && inputs.rotate && needs.merge-security-prs.result != 'failure'
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: ./.github/workflows/rotate-secrets.yaml
+    with:
+      groups: all
+      mode: push
+    secrets:
+      SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}
+      CLOUDFLARE_ROTATOR_TOKEN: ${{ secrets.CLOUDFLARE_ROTATOR_TOKEN }}
+
+  reconcile-and-verify:
+    needs: [merge-security-prs, rotate]
+    if: always() && vars.CLUSTER_RUNNER_LABELS != '' && !contains(needs.*.result, 'failure')
+    runs-on: ${{ fromJSON(vars.CLUSTER_RUNNER_LABELS || '["ubuntu-latest"]') }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+      - name: Force Flux reconciliation
+        run: scripts/flux-force-reconcile.sh
+      - name: Cluster health (zero degraded pods)
+        run: scripts/health-check.sh --wait 900
+
+  no-cluster-runner:
+    if: vars.CLUSTER_RUNNER_LABELS == ''
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "::warning::No CLUSTER_RUNNER_LABELS variable: Flux picks the commits up within 1 minute, but run \`just reconcile && just health 900\` locally to force and verify."

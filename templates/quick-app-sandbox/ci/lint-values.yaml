@@ -1,0 +1,7 @@
+# Used by scripts/validate.sh to lint/render the chart on its own.
+image:
+  repository: ghcr.io/example/app
+  tag: "1.0.0"
+egress:
+  internet: true
+  allowCIDRs: ["203.0.113.10/32"]

@@ -1,0 +1,38 @@
+# Shared Postgres: only its consumers, the CNPG operator and Prometheus may connect.
+# Egress stays open (CNPG instances talk to the API server, backups, replicas).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgres-ingress
+  namespace: postgresql
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+  ingress:
+    # Instances of the same cluster (replication, if instances > 1)
+    - from:
+        - podSelector: {}
+    # Application roles (cluster.yaml managed.roles)
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: immich
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: martin
+      ports:
+        - {protocol: TCP, port: 5432}
+    # CNPG operator: instance manager status (8000) + Postgres
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: cnpg-system
+      ports:
+        - {protocol: TCP, port: 8000}
+        - {protocol: TCP, port: 5432}
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+      ports:
+        - {protocol: TCP, port: 9187}

@@ -28,6 +28,33 @@ spec:
       existingSecret: vaultwarden-admin
       existingSecretKey: token
 
+    # Real client IP from Cloudflare (login logs -> sec-sentinel brute-force / new-IP alerts).
+    ipHeader: CF-Connecting-IP
+    # Clients fetch icons via redirect: Vaultwarden itself needs no internet egress,
+    # which is what lets NetworkPolicy deny all egress except DNS.
+    iconService: bitwarden
+    extendedLogging: "true"
+    logging:
+      logLevel: info
+
+    securityContext:
+      allowPrivilegeEscalation: false
+      seccompProfile:
+        type: RuntimeDefault
+      capabilities:
+        drop: ["ALL"]
+        # Still root: the data dir was migrated with unknown ownership. After
+        # `chown -R 1000:1000 /external/app-data/vaultwarden/data`, switch to
+        # runAsUser/runAsGroup 1000, runAsNonRoot: true and drop these three.
+        add: ["CHOWN", "DAC_OVERRIDE", "FOWNER"]
+
+    resources:
+      requests:
+        cpu: 10m
+        memory: 48Mi
+      limits:
+        memory: 256Mi
+
     image:
       # renovate: datasource=docker depName=vaultwarden/server
       tag: "1.37.5-alpine"

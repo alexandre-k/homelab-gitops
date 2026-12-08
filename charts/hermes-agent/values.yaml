@@ -157,6 +157,29 @@ api:
   port: 8642
   # Requires API_SERVER_KEY (>= 8 chars) in the Secret.
 
+# Inbound webhook adapter (platforms.webhook in config). Cluster-internal only:
+# sec-sentinel pushes security alerts here (see apps/hermes-agent/helmrelease.yaml).
+webhook:
+  enabled: false
+  port: 8644
+
+# Secrets substituted into config.yaml by the init container, so webhook secrets
+# and MCP bearer tokens never sit in the ConfigMap. Write `${NAME}` in `config`.
+# Values must match ^[A-Za-z0-9_-]+$ (generated tokens do).
+#   - name: SEC_SENTINEL_WEBHOOK_SECRET
+#     secretName: hermes-sec-sentinel
+#     key: SEC_SENTINEL_WEBHOOK_SECRET
+configSecretEnv: []
+
+# Skills installed into $HERMES_HOME/skills/<path>/SKILL.md on every start.
+#   sec-sentinel:
+#     path: security/sec-sentinel
+#     content: |
+#       ---
+#       name: sec-sentinel
+#       ...
+skills: {}
+
 service:
   type: ClusterIP
 

@@ -1,0 +1,26 @@
+# Customises the Traefik that k3s already runs (no extra pods, no extra RAM):
+# JSON access logs that keep only the Cloudflare client headers. Every other
+# request header (Authorization, cookies, ...) is dropped from the log.
+# Consumed by sec-sentinel through the OTel collector -> Loki.
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: traefik
+  namespace: kube-system
+spec:
+  valuesContent: |-
+    logs:
+      access:
+        enabled: true
+        format: json
+        fields:
+          general:
+            defaultmode: keep
+            names:
+              StartLocal: drop
+          headers:
+            defaultmode: drop
+            names:
+              CF-Connecting-IP: keep
+              CF-IPCountry: keep
+              User-Agent: keep

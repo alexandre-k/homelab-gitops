@@ -1,0 +1,49 @@
+# Runtime telemetry for sec-sentinel: every connect() attempt (TCP/UDP, even blocked
+# ones), TCP teardown, and service-account-token / /etc/shadow access. Execs are
+# exported for every pod with the sandbox label (see infrastructure/tetragon).
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicyNamespaced
+metadata:
+  name: {{ include "qa.name" . }}-runtime
+  labels:
+    {{- include "qa.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "qa.selector" . | nindent 6 }}
+  kprobes:
+    - call: security_socket_connect
+      syscall: false
+      args:
+        - index: 1
+          type: sockaddr
+      selectors:
+        - matchArgs:
+            - index: 1
+              operator: NotDAddr
+              values: [127.0.0.0/8, 10.43.0.10/32]
+    - call: tcp_close
+      syscall: false
+      args:
+        - index: 0
+          type: sock
+      selectors:
+        - matchArgs:
+            - index: 0
+              operator: NotSPort
+              values: [{{ .Values.port | quote }}]
+    - call: security_file_permission
+      syscall: false
+      args:
+        - index: 0
+          type: file
+        - index: 1
+          type: int
+      selectors:
+        - matchArgs:
+            - index: 0
+              operator: Prefix
+              values:
+                - /var/run/secrets/kubernetes.io/serviceaccount
+                - /etc/shadow
+                - /proc/self/environ

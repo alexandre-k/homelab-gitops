@@ -1,0 +1,3 @@
+# sed for indenting multi-line output is clearer than parameter expansion
+disable=SC2001
+external-sources=true

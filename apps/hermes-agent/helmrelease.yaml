@@ -45,6 +45,14 @@ spec:
         base_url: http://192.168.8.176:8080/v1
         api_key: sk-no-key-required
       mcp_servers:
+        # Homelab security triage (apps/security). Token substituted at start-up
+        # from the hermes-sec-sentinel Secret (configSecretEnv below).
+        sec-sentinel:
+          url: http://sec-sentinel.security.svc.cluster.local:8080/mcp
+          headers:
+            Authorization: "Bearer ${SEC_SENTINEL_API_TOKEN}"
+          timeout: 30
+          enabled: true
         alltrails:
           url: https://www.alltrails.com/mcp
           enabled: true
@@ -227,6 +235,24 @@ spec:
       platforms:
         line:
           enabled: false
+        # Inbound alerts from sec-sentinel. deliver_only: the alert text goes straight
+        # to Telegram with no LLM round-trip, so a critical alert is never lost to a
+        # slow or confused model. Signed with HMAC (generic V2 scheme).
+        webhook:
+          enabled: true
+          extra:
+            host: 0.0.0.0
+            port: 8644
+            rate_limit: 60
+            routes:
+              sec-sentinel:
+                secret: ${SEC_SENTINEL_WEBHOOK_SECRET}
+                signature: generic
+                prompt: "{text}"
+                deliver: telegram
+                deliver_only: true
+                deliver_extra:
+                  chat_id: "584798162"
 
     email:
       enabled: false
@@ -245,6 +271,65 @@ spec:
     secrets:
       # Secret holding EMAIL_PASSWORD (see secret.example.yaml)
       existingSecret: hermes-agent-secrets
+
+    webhook:
+      enabled: true
+      port: 8644
+
+    configSecretEnv:
+      - name: SEC_SENTINEL_WEBHOOK_SECRET
+        secretName: hermes-sec-sentinel
+        key: SEC_SENTINEL_WEBHOOK_SECRET
+      - name: SEC_SENTINEL_API_TOKEN
+        secretName: hermes-sec-sentinel
+        key: SEC_SENTINEL_API_TOKEN
+
+    skills:
+      sec-sentinel:
+        path: security/sec-sentinel
+        content: |
+          ---
+          name: sec-sentinel
+          description: Homelab security check, incident triage and deployment control (emergency stop / resume / merge PR). Use when asked "is security ok?", "check vaultwarden", "any intrusions?", "what is <app> connecting to?", or when a sec-sentinel alert arrives and the user wants to investigate or contain it.
+          ---
+          # Homelab security triage (sec-sentinel)
+
+          Tools come from the `sec-sentinel` MCP server. They are fast (one call, < 2 s).
+
+          ## Quick check — "is security ok?", "check vaultwarden", "security status"
+          1. Call `security_pulse` (hours=24 unless the user names a window).
+          2. Reply with the verdict line first, then at most 5 bullets: only findings that need
+             attention (failed-login bursts, new login origins, /admin hits, unexpected processes,
+             anomalous connections, scans, restarts). If the verdict is ✅, say so in one line and stop.
+          3. Never invent findings that the tool did not return.
+
+          ## Investigate — "what is X connecting to?", "inspect <pod>", after an alert
+          1. Call `inspect_connections` with the namespace and pod (or deployment name).
+          2. Point out 🚩 entries: external IPs, internal addresses (lateral movement), shells,
+             sensitive file reads. Explain each in plain English.
+
+          ## Contain — "quarantine <app>", or an active intrusion is evident
+          1. Call `quarantine_app` WITHOUT `confirm`. It returns a plan and a code.
+          2. Show the user the plan and ask for an explicit yes. Do not proceed on your own.
+          3. Only after the user says yes, call `quarantine_app` again with `confirm` = the code.
+             Use `scale_zero=true` only if the user asks to stop the app completely.
+          4. Report what was done and how to undo it (`release_quarantine`).
+
+          Vaultwarden is protected by NetworkPolicy and is not a quick app; quarantining it locks
+          the user out of their passwords. Warn the user explicitly before proposing that.
+
+          ## Deployment controls: "stop deployments", "freeze", "merge PR 42", "resume"
+          These mirror the Matrix commands `!emergency-stop`, `!resume` and `!merge` in #homelab-prs.
+          - `emergency_stop(app_name?)`: suspends all Flux reconciliation, sets EMERGENCY_FREEZE=true
+            (halts Renovate auto-merge) and, with app_name ("namespace/deployment"), isolates and
+            scales that app to 0. Call it right away when the user asks to stop or freeze deployments
+            or a bad rollout is in progress. Speed matters more than confirmation here, because it is
+            fully reversible.
+          - `resume_deployments()`: only when the user says the incident is over.
+          - `approve_pr(pr_number, force?)`: merging deploys to the cluster. Repeat the PR number
+            back to the user and ask for a yes first. Never pass force=true unless the user explicitly
+            says "force".
+          Report the tool's summary verbatim.
 
     extraEnvFrom:
       - secretRef:

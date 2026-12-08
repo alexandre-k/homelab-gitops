@@ -1,0 +1,78 @@
+name: Renovate auto-merge
+
+# Enables GitHub native auto-merge (squash) on Renovate PRs. GitHub merges the moment
+# every *required* status check is green (validate / kubeconform / kustomize / SOPS
+# recipients / security scan + `freeze-gate` below), so nothing unvalidated lands.
+#
+# Emergency freeze: repository variable EMERGENCY_FREEZE=true (set by `!emergency-stop`,
+# `just emergency-stop`, emergency-control.yml or Hermes) makes `freeze-gate` fail and this
+# workflow disable auto-merge instead. Make `freeze-gate` a required check so the freeze
+# also blocks PRs whose auto-merge was enabled before the freeze.
+#
+# Only PRs that Renovate itself marked "Automerge: Enabled" are touched, so packageRules
+# with automerge=false (databases, Flux) still wait for a human.
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: renovate-automerge-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  freeze-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Fail while EMERGENCY_FREEZE is active
+        env:
+          FREEZE: ${{ vars.EMERGENCY_FREEZE }}
+        run: |
+          if [[ "$FREEZE" == "true" ]]; then
+            echo "::error title=Emergency freeze::EMERGENCY_FREEZE=true: merges are halted until \`!resume\` / \`just resume-deployments\`."
+            exit 1
+          fi
+          echo "no freeze"
+
+  automerge:
+    # Both the triggering actor and the PR author must be the Renovate app.
+    if: >-
+      github.actor == 'renovate[bot]' &&
+      github.event.pull_request.user.login == 'renovate[bot]' &&
+      github.event.pull_request.user.type == 'Bot' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write        # merge
+      pull-requests: write   # approve, enable/disable auto-merge, comment
+    steps:
+      - name: Enable auto-merge (or hold for freeze)
+        env:
+          # A PAT makes the eventual merge trigger push workflows (GITHUB_TOKEN merges don't).
+          GH_TOKEN: ${{ secrets.GH_CONTROL_TOKEN || secrets.GITHUB_TOKEN }}
+          APPROVE_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          FREEZE: ${{ vars.EMERGENCY_FREEZE }}
+        run: |
+          set -euo pipefail
+          if [[ "$FREEZE" == "true" ]]; then
+            gh pr merge "$PR_NUMBER" --disable-auto 2>/dev/null || true
+            gh pr comment "$PR_NUMBER" --body "⏸️ **Emergency freeze active** (\`EMERGENCY_FREEZE=true\`): auto-merge skipped. It is re-enabled on the next Renovate push after \`!resume\`, or merge by hand with \`!merge $PR_NUMBER\`."
+            exit 0
+          fi
+          if ! grep -qiE 'automerge\*\*: *enabled' <<<"$PR_BODY"; then
+            echo "Renovate did not mark this PR for automerge (packageRules require a human): leaving it."
+            exit 0
+          fi
+          # Approval satisfies "required reviews" branch protection (needs Settings ->
+          # Actions -> "Allow GitHub Actions to create and approve pull requests").
+          GH_TOKEN=$APPROVE_TOKEN gh pr review "$PR_NUMBER" --approve --body "Renovate auto-merge: approved, merging when required checks pass." || echo "::notice::approval not possible (setting disabled or already approved)"
+          gh pr merge "$PR_NUMBER" --auto --squash
+          echo "Auto-merge (squash) enabled for #$PR_NUMBER"

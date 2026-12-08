@@ -1,0 +1,62 @@
+# Tetragon runtime policy for Vaultwarden (CRD installed by infrastructure/tetragon, layer 1).
+# Quick-app sandboxes get the same policy from templates/quick-app-sandbox.
+#
+# Process execution needs no policy: Tetragon emits PROCESS_EXEC for every exec and
+# the export allowlist keeps those of vaultwarden + sandbox pods. sec-sentinel flags
+# shells / network tools whose parent is not the container runtime.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicyNamespaced
+metadata:
+  name: vaultwarden-runtime
+  namespace: vaultwarden
+spec:
+  kprobes:
+    # Every outbound connect() attempt, TCP and UDP, even ones NetworkPolicy will drop
+    # (Vaultwarden makes none: SMTP/push are off, icons are client-side redirects).
+    - call: security_socket_connect
+      syscall: false
+      args:
+        - index: 1
+          type: sockaddr
+      selectors:
+        - matchArgs:
+            - index: 1
+              operator: NotDAddr
+              values:
+                - 127.0.0.0/8
+                - 10.43.0.10/32   # cluster DNS
+    # Connection teardown: lets inspect_connections compute "currently open".
+    # Server-side sockets (sport 8080, inbound HTTP) are excluded.
+    - call: tcp_close
+      syscall: false
+      args:
+        - index: 0
+          type: sock
+      selectors:
+        - matchArgs:
+            - index: 0
+              operator: NotSPort
+              values:
+                - "8080"
+    # Vault DB, RSA signing keys, config and service-account token touched by anything
+    # other than the vaultwarden binary itself.
+    - call: security_file_permission
+      syscall: false
+      args:
+        - index: 0
+          type: file
+        - index: 1
+          type: int
+      selectors:
+        - matchArgs:
+            - index: 0
+              operator: Prefix
+              values:
+                - /data/db.sqlite3
+                - /data/rsa_key
+                - /data/config.json
+                - /var/run/secrets/kubernetes.io/serviceaccount
+          matchBinaries:
+            - operator: NotIn
+              values:
+                - /vaultwarden

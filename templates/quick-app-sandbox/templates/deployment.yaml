@@ -1,0 +1,92 @@
+{{- $_ := required "image.repository is required" .Values.image.repository }}
+{{- $_ := required "image.tag is required" .Values.image.tag }}
+{{- if le (int .Values.port) 1024 }}{{ fail "port must be > 1024 (the container has no capabilities)" }}{{ end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "qa.name" . }}
+  labels:
+    {{- include "qa.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicas }}
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      {{- include "qa.selector" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "qa.labels" . | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: {{ .Values.runAsUser }}
+        runAsGroup: {{ .Values.runAsUser }}
+        fsGroup: {{ .Values.runAsUser }}
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: app
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          {{- with .Values.command }}
+          command: {{ toJson . }}
+          {{- end }}
+          {{- with .Values.args }}
+          args: {{ toJson . }}
+          {{- end }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.port }}
+          {{- if or .Values.env .Values.envFromSecret }}
+          {{- with .Values.env }}
+          env:
+            {{- range $k, $v := . }}
+            - name: {{ $k }}
+              value: {{ $v | toString | quote }}
+            {{- end }}
+          {{- end }}
+          {{- with .Values.envFromSecret }}
+          envFrom:
+            - secretRef:
+                name: {{ . }}
+          {{- end }}
+          {{- end }}
+          {{- if ne .Values.probe.type "none" }}
+          {{- $probe := dict }}
+          {{- if eq .Values.probe.type "http" }}
+          {{- $probe = dict "httpGet" (dict "path" .Values.probe.path "port" "http") }}
+          {{- else }}
+          {{- $probe = dict "tcpSocket" (dict "port" "http") }}
+          {{- end }}
+          readinessProbe:
+            {{- toYaml $probe | nindent 12 }}
+            initialDelaySeconds: {{ .Values.probe.initialDelaySeconds }}
+            periodSeconds: 10
+          livenessProbe:
+            {{- toYaml $probe | nindent 12 }}
+            initialDelaySeconds: {{ add .Values.probe.initialDelaySeconds 20 }}
+            periodSeconds: 20
+            failureThreshold: 3
+          {{- end }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            privileged: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            {{- range $i, $p := .Values.writablePaths }}
+            - name: writable-{{ $i }}
+              mountPath: {{ $p }}
+            {{- end }}
+      volumes:
+        {{- range $i, $p := .Values.writablePaths }}
+        - name: writable-{{ $i }}
+          emptyDir:
+            sizeLimit: 256Mi
+        {{- end }}

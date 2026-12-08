@@ -1,0 +1,31 @@
+{{- include "cft.validate" . }}
+{{- /* One Ingress per `edge: true` route, in the backend's namespace (Ingress backends cannot cross namespaces). */}}
+{{- range .Values.routes }}
+{{- if eq (toString .edge) "true" }}
+{{- $u := urlParse .service }}
+{{- $hostport := splitList ":" $u.host }}
+{{- $parts := splitList "." (first $hostport) }}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ printf "edge-%s" (.hostname | replace "." "-") | trunc 63 | trimSuffix "-" }}
+  namespace: {{ index $parts 1 }}
+  labels:
+    {{- include "cft.labels" $ | nindent 4 }}
+    cloudflare-tunnel.homelab.dev/edge: "true"
+spec:
+  ingressClassName: {{ $.Values.edge.ingressClassName }}
+  rules:
+    - host: {{ .hostname | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ index $parts 0 }}
+                port:
+                  number: {{ last $hostport | int }}
+{{- end }}
+{{- end }}

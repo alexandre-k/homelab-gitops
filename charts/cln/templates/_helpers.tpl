@@ -18,6 +18,13 @@ Common labels
 {{- define "core-lightning.labels" -}}
 helm.sh/chart: {{ .Chart.Name }}-{{ .Chart.Version }}
 app.kubernetes.io/managed-by: {{ .Release.Service }}
+{{- end -}}
+
+{{/*
+Common labels for objects that do not also carry selectorLabels
+*/}}
+{{- define "core-lightning.standaloneLabels" -}}
+{{ include "core-lightning.labels" . }}
 app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end -}}
 

@@ -1,0 +1,7 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# Custom resources whose CRDs come from ./infrastructure (cert-manager, ...).
+# Applied by the `infrastructure-config` Flux Kustomization, which dependsOn
+# `infrastructure`, so a fresh cluster never dry-runs them before the CRDs exist.
+resources:
+- cluster-issuers.yaml

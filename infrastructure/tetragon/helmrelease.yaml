@@ -1,0 +1,85 @@
+# Cilium Tetragon: eBPF runtime security sensor, tuned for a memory-constrained node.
+#
+# Budget (steady state RSS): agent ~60-90 MiB, export-stdout ~5 MiB.
+#   - operator disabled (CRDs come from the chart): -1 pod
+#   - processCacheSize 8192 (default 65536): the node runs far fewer processes
+#   - GOMEMLIMIT keeps the Go heap under the container limit (GC before OOM)
+#   - JSON export restricted by allowlist to watched workloads + our kprobe policies
+# Events -> export-stdout container -> OTel collector (filelog) -> Loki -> sec-sentinel.
+# Policies: infrastructure/config/tracingpolicies.yaml and per quick-app (templates/quick-app-sandbox).
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: cilium
+  namespace: kube-system
+spec:
+  interval: 12h
+  url: https://helm.cilium.io
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: tetragon
+  namespace: kube-system
+spec:
+  interval: 30m
+  chart:
+    spec:
+      chart: tetragon
+      version: 1.8.0
+      sourceRef:
+        kind: HelmRepository
+        name: cilium
+  install:
+    crds: CreateReplace
+    remediation:
+      retries: 3
+  upgrade:
+    crds: CreateReplace
+    remediation:
+      retries: 3
+  values:
+    crds:
+      installMethod: helm
+    tetragonOperator:
+      enabled: false
+    tetragon:
+      processCacheSize: 8192
+      deletedPodCacheSize: 256
+      enableK8sAPI: true
+      enablePolicyFilter: true
+      exportFileMaxSizeMB: 5
+      exportFileMaxBackups: 1
+      # Safety valve against event storms (events/minute).
+      exportRateLimit: 3000
+      # Only what sec-sentinel consumes: exec events of watched workloads + our kprobes.
+      exportAllowList: |-
+        {"event_set":["PROCESS_EXEC"],"namespace":["vaultwarden"]}
+        {"event_set":["PROCESS_EXEC"],"labels":["sandbox.homelab.dev/quick-app=true"]}
+        {"event_set":["PROCESS_KPROBE"]}
+      exportDenyList: |-
+        {"health_check":true}
+        {"namespace":["", "kube-system"]}
+      # Drop bulky fields sec-sentinel never reads.
+      fieldFilters: |-
+        {"fields":"process.cap,process.ns,process.process_credentials,process.user,parent.cap,parent.ns,parent.process_credentials,parent.user,parent.pod","action":"EXCLUDE"}
+      extraEnv:
+        - name: GOMEMLIMIT
+          value: "100MiB"
+      prometheus:
+        serviceMonitor:
+          enabled: false
+      resources:
+        requests:
+          cpu: 25m
+          memory: 64Mi
+        limits:
+          memory: 128Mi
+    export:
+      mode: stdout
+      resources:
+        requests:
+          cpu: 5m
+          memory: 8Mi
+        limits:
+          memory: 32Mi
