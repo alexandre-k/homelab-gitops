@@ -1,4 +1,4 @@
-# Map apps and game: market research and launch plan
+# Map apps: market research and launch plan
 
 As of 2026-12-09. Living version: the Claude Doc this file was exported from.
 
@@ -10,7 +10,7 @@ The main risk is legal and community rules, not the technology. Build both map a
 - **Most physical park maps are copyrighted.** OSM needs written permission from the map owner before you trace one, so the app has to collect that permission or stay off OSM.
 - **Bulk or AI uploads count as bot edits in OSM.** They need a documented plan, a dedicated account and community approval. One-at-a-time edits that a person checks avoid this.
 - **OSM mappers will use it but rarely pay.** Park operators, municipalities, GIS consultants and location-data apps are the likely payers. Keep a free tier and an open client for mappers, and bill the API.
-- **Game: sell it once, then sell expansions or cosmetics for sats.** Leave out tokens and play-to-earn, which Bitcoin users distrust.
+- **Gamify mapping with badges and challenges, and charge for cosmetics and sponsored challenges.** Leave out sats per edit and tokens: Bitcoin users distrust them, and OSM's organised-editing rules would cover them.
 - **Validate in 4 to 6 weeks for under about $100.** Use a landing page, Lightning pre-paid credits on your existing ledger, posts on Stacker News, Nostr and the OSM forum, and set kill thresholds in advance.
 
 ## Competitors and existing tools
@@ -57,20 +57,19 @@ Price the API per job, prepaid. The best public anchor is Google Place Details, 
 
 The marginal cost per job is low because the models run on your own LLM gateway, so per-job prices mostly need to cover review effort, storage and support.
 
-## Video game monetization
+## Gamifying the mapping apps
 
-A paid game with paid extras fits both audiences if extras are honest purchases, not tokens or rewards. Most Lightning games so far earn from ads or wagering: THNDR games fund sat prize draws with ads and moved toward skill-based betting, ZBD sells reward SDKs to studios, and Bitcoin Miner caps rewards at about 330 sats a day ([Spark comparison](https://www.spark.money/tools/bitcoin-gaming-platform-comparison)). That leaves room for a plain game people buy.
+Gamification fits OSM mappers when it rewards checked, accurate edits rather than edit counts. The patterns are already familiar: StreetComplete gives achievements and contribution statistics ([wiki](https://wiki.openstreetmap.org/wiki/StreetComplete)), and MapRoulette groups small fixes into community challenges ([wiki](https://wiki.openstreetmap.org/wiki/MapRoulette)).
 
-| Model | Fit with Bitcoin users | Fit with OSM mappers | Verdict |
+| Mechanic | Fit with Bitcoin users | Fit with OSM mappers | Verdict |
 | --- | --- | --- | --- |
-| Pay once, then paid expansions | Good; simple, no token | Good, especially if the game uses real OSM maps | Recommended core |
-| Cosmetic extras and supporter packs paid in sats | Good; zaps are already normal on Nostr | Fair | Recommended add-on |
-| Free demo with paid full game | Good | Good | Recommended for discovery |
-| Pay-to-win items | Poor | Poor | Avoid |
-| Play-to-earn or a token | Poor; seen as a scam pattern | Poor | Avoid |
-| Sat rewards funded by ads | Mixed; exists, but low margins | Poor | Avoid |
+| Badges, streaks and personal statistics | Good | Good; StreetComplete precedent | Free core |
+| Park mapping challenges with a shared goal | Good | Good; MapRoulette precedent | Free core; a park operator can pay to sponsor a challenge for its site |
+| Cosmetic extras and supporter packs paid in sats | Good; zaps are already normal on Nostr | Fair | Paid add-on |
+| Leaderboards ranked by edit count | Fair | Poor; invites rushed edits | Rank by reviewed edits only, or leave out |
+| Sats paid per edit, or a token | Poor; seen as a scam pattern | Poor; paid, coordinated editing has its own rules | Avoid |
 
-Sell on [itch.io](https://itch.io/docs/creators/payments) first: you choose its revenue share from 0% to 100%, with 10% as the default. Add Lightning checkout on your own site for extras. A game built on OSM data can credit OSM and link players to StreetComplete, which gives a story for both communities.
+A challenge with several people counts as organised editing in OSM. It needs a wiki activity page, a unique changeset hashtag and notice to the local community two weeks before it starts ([Organised Editing Guidelines](https://osmfoundation.org/wiki/Organised_Editing_Guidelines)). Build those steps into the challenge feature, so a sponsored challenge follows the rules by default.
 
 ## Payments with little admin
 
@@ -91,19 +90,18 @@ Test willingness to pay, not interest: a prepaid credit or a paid pilot counts, 
 | Channel | Audience | What to post | Cost |
 | --- | --- | --- | --- |
 | [Stacker News](https://nobsbitcoin.com/stacker-news-ships-territories) | Bitcoin builders | A launch post with a demo video and a link to buy Lightning credits | A small posting fee in sats, set per territory |
-| Nostr | Bitcoin users | Short devlog clips; take zaps as tips | Free |
+| Nostr | Bitcoin users | Short devlog clips and challenge results; take zaps as tips | Free |
 | OSM Community Forum and an OSM diary | Mappers | What the tool does, that every edit is human-reviewed, and how map permission is handled; ask for feedback | Free; post as yourself, since AI agents may not post there |
-| Local OSM chapters and weeklyOSM | Mappers and GIS people | A news item once the free tier works | Free |
+| Local OSM chapters and weeklyOSM | Mappers and GIS people | A news item once the free tier works, and an invitation to the first park challenge | Free |
 | Direct email to park operators, campsites and zoos | Paying organizations | Offer to digitize their own park map for free as a pilot, in exchange for permission and a quote | Your time |
-| [itch.io](https://itch.io/docs/creators/payments) | Players | A free demo and a paid supporter pack | 10% by default, adjustable |
 
 ```mermaid
 flowchart LR
     P1["Weeks 1-2: Show the map apps<br/>Landing page per app<br/>Demo video on a real park<br/>Posts: OSM forum, SN, Nostr"] --> P2["Weeks 3-4: Charge for credits<br/>Lightning credit packs<br/>Email 30 park operators<br/>Offer 3 paid pilots"]
-    P2 --> P3["Weeks 5-6: Test the game<br/>Free demo on itch.io<br/>Supporter pack in sats<br/>Devlog on Nostr and SN"]
+    P2 --> P3["Weeks 5-6: Run a map challenge<br/>One park, open to all<br/>Badges and stats<br/>Supporter pack in sats"]
     P1 --> G1{"Gate 1: 150 signups in total<br/>or 20 replies from orgs"}
     P2 --> G2{"Gate 2: 10 paying users<br/>or 1 paid park pilot"}
-    P3 --> G3{"Gate 3: 300 demo downloads<br/>and 20 packs sold"}
+    P3 --> G3{"Gate 3: 50 mappers take part<br/>and 20 packs sold"}
     G1 --> D["Two of three gates pass: register and build.<br/>One or none: stop or pivot."]
     G2 --> D
     G3 --> D
@@ -117,16 +115,16 @@ Each two-week test has one pass mark set in advance; run them in order and stop 
 - [OSM wiki: AI agents](https://wiki.openstreetmap.org/wiki/AI_agents)
 - [OSM wiki: Import guidelines](https://wiki.openstreetmap.org/Import/Guidelines)
 - [OSMF: Produced Work guideline](https://osmfoundation.org/wiki/Community_Guidelines/Produced_Work_-_Guideline)
+- [OSMF: Organised Editing Guidelines](https://osmfoundation.org/wiki/Organised_Editing_Guidelines)
 - [OSM help: tracing publicly displayed park maps](https://help.openstreetmap.org/questions/55733/use-of-mapwarper-for-tracing-publically-displayed-maps-for-parks-etc)
 - [OSM wiki: Map Warper](https://wiki.openstreetmap.org/wiki/MapWarper) and [Allmaps](https://allmaps.org/)
 - [OSM wiki: Fotoshi](https://wiki.openstreetmap.org/wiki/Fotoshi)
 - [OSM wiki: Panoramax](https://wiki.openstreetmap.org/wiki/Panoramax) and [Mapillary](https://wiki.openstreetmap.org/wiki/Mapillary)
 - [OSM wiki: Every Door](https://wiki.openstreetmap.org/wiki/Every_Door)
+- [OSM wiki: StreetComplete](https://wiki.openstreetmap.org/wiki/StreetComplete) and [MapRoulette](https://wiki.openstreetmap.org/wiki/MapRoulette)
 - [OSM diary: surveying businesses with a phone camera (May 2026)](https://www.openstreetmap.org/user/JD586/diary/408804)
 - [Mapillary blog: Giving AI a sense of place (May 2026)](https://blog.mapillary.com/update/2026/05/21/giving-ai-a-sense-of-place-with-mapillary)
 - [Overture Maps: Places guide](https://docs.overturemaps.org/guides/places)
 - [Woosmap: Google Places API pricing in 2026](https://www.woosmap.com/blog/google-places-api-pricing)
-- [Spark: Bitcoin gaming platforms compared](https://www.spark.money/tools/bitcoin-gaming-platform-comparison)
 - [No BS Bitcoin: Stacker News territories](https://nobsbitcoin.com/stacker-news-ships-territories)
-- [itch.io: payments and revenue share](https://itch.io/docs/creators/payments)
 - [Paddle pricing](https://paddle.com/pricing)
