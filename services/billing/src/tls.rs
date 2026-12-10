@@ -101,6 +101,6 @@ pub mod tests {
             client_ca: None,
         })
         .unwrap_err();
-        assert!(e.contains("/nonexistent/tls.crt"), "{e}");
+        assert!(e.contains("/nonexistent/tls.crt"));
     }
 }

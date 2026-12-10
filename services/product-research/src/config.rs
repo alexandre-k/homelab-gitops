@@ -245,6 +245,7 @@ impl GatewayConfig {
                             cert_file: s("BILLING_CLIENT_CERT", "/billing-tls/tls.crt"),
                             key_file: s("BILLING_CLIENT_KEY", "/billing-tls/tls.key"),
                         }),
+                        allow_plaintext: b("BILLING_ALLOW_PLAINTEXT", false),
                     })
                 }
                 _ => None,
