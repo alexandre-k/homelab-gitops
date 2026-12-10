@@ -24,25 +24,64 @@ pub struct BtcPay {
     http: reqwest::Client,
 }
 
+/// `https://btcpay.example.com` (a bare host name gets `https://`; plain `http://` is
+/// accepted only for hosts inside the cluster / LAN, never on the public internet).
+pub fn validate_url(raw: &str) -> Result<String, String> {
+    let raw = raw.trim();
+    let with_scheme = if raw.contains("://") {
+        raw.to_string()
+    } else {
+        format!("https://{raw}")
+    };
+    let with_scheme = with_scheme.trim_end_matches('/').to_string();
+    let u = reqwest::Url::parse(&with_scheme)
+        .map_err(|e| format!("BTCPAY_URL {raw:?} is not a valid URL ({e})"))?;
+    match u.scheme() {
+        "https" => {}
+        "http" => eprintln!("warning: BTCPAY_URL uses plain http"),
+        s => return Err(format!("BTCPAY_URL must start with https:// (got {s}://)")),
+    }
+    if u.host_str().is_none_or(str::is_empty) {
+        return Err(format!("BTCPAY_URL {raw:?} has no host name"));
+    }
+    if u.query().is_some() || u.path().contains("/api/") {
+        return Err("BTCPAY_URL must be the server root, e.g. https://btcpay.example.com".into());
+    }
+    Ok(with_scheme)
+}
+
 pub fn cents_to_decimal(c: i64) -> String {
     format!("{}.{:02}", c / 100, c % 100)
 }
 
 impl BtcPay {
     pub fn new(cfg: &crate::config::Config) -> Result<Self, String> {
-        Ok(BtcPay {
-            url: cfg
-                .btcpay_url
-                .clone()
+        let url = validate_url(
+            cfg.btcpay_url
+                .as_deref()
                 .ok_or("PAYMENT_BACKEND=btcpay needs BTCPAY_URL")?,
-            store: cfg
-                .btcpay_store_id
-                .clone()
-                .ok_or("PAYMENT_BACKEND=btcpay needs BTCPAY_STORE_ID")?,
-            key: cfg
-                .btcpay_api_key
-                .clone()
-                .ok_or("PAYMENT_BACKEND=btcpay needs BTCPAY_API_KEY")?,
+        )?;
+        let store = cfg
+            .btcpay_store_id
+            .clone()
+            .ok_or("PAYMENT_BACKEND=btcpay needs BTCPAY_STORE_ID")?;
+        if !store.bytes().all(|b| b.is_ascii_alphanumeric()) {
+            return Err("BTCPAY_STORE_ID must be the store id only (letters and digits, from the store settings URL)".into());
+        }
+        let key = cfg
+            .btcpay_api_key
+            .clone()
+            .ok_or("PAYMENT_BACKEND=btcpay needs BTCPAY_API_KEY")?;
+        if !key.bytes().all(|b| b.is_ascii_graphic()) {
+            return Err(
+                "BTCPAY_API_KEY contains spaces, line breaks or non-ASCII characters (re-paste it)"
+                    .into(),
+            );
+        }
+        Ok(BtcPay {
+            url,
+            store,
+            key,
             webhook_secret: cfg.btcpay_webhook_secret.clone(),
             http: reqwest::Client::builder()
                 .timeout(Duration::from_secs(20))
@@ -69,7 +108,15 @@ impl BtcPay {
         if let Some(b) = body {
             r = r.json(&b);
         }
-        let r = r.send().await.map_err(|e| format!("btcpay: {e}"))?;
+        let r = r.send().await.map_err(|e| {
+            let mut msg = format!("btcpay: {e}");
+            let mut src = std::error::Error::source(&e);
+            while let Some(c) = src {
+                msg.push_str(&format!(": {c}"));
+                src = c.source();
+            }
+            msg
+        })?;
         let st = r.status();
         let v: Value = r.json().await.unwrap_or(Value::Null);
         if !st.is_success() {
@@ -185,6 +232,21 @@ pub fn verify_webhook(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn urls() {
+        assert_eq!(
+            validate_url("testnet.demo.btcpayserver.org").unwrap(),
+            "https://testnet.demo.btcpayserver.org"
+        );
+        assert_eq!(
+            validate_url(" https://pay.example.com/ ").unwrap(),
+            "https://pay.example.com"
+        );
+        assert!(validate_url("ftp://x.example").is_err());
+        assert!(validate_url("https://").is_err());
+        assert!(validate_url("https://x.example/api/v1/stores").is_err());
+    }
 
     #[test]
     fn decimals() {
