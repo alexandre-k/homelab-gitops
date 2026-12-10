@@ -71,7 +71,7 @@ Run the node commands **before merging**. Root can still use the files after a
 | immich valkey | 999:1000 | emptyDir | None |
 | llama-swap | 10001, image `unified-vulkan-rootless` | Models and config are mounted read-only | Make sure models are world-readable, see below |
 | grafana | 472 (unchanged) | The chart's root `init-chown-data` container is disabled; it chowned to 472 on every start, so it already is | None (check below) |
-| hermes-agent | exception (seed-config init now runs as 10000) | s6 keeps chowning `/opt/data` to 10000 | None |
+| hermes-agent | exception (seed-config init now runs as 10000) | s6 only fixes ownership inside `/opt/data` once the main container runs, and the init container runs first. If the folder itself is not owned by 10000 (for example `admin:1000 0700` after a copy), seed-config fails with Init:Error | `sudo chown -R 10000:10000 /external/app-data/hermes-agent` |
 
 ### Required: Immich
 
