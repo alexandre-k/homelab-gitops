@@ -74,6 +74,13 @@ spec:
         edge: true   # via Traefik: access logs feed sec-sentinel
         service: http://llm-gateway.ai-bridge.svc.cluster.local:80
       # ── Opt-in, ready to toggle: uncomment a block, commit, merge. ────────────
+      # Karakeep bookmarks (apps/karakeep). Its own login protects it, but signups must
+      # be closed first: create your account on http://karakeep.home.arpa, set
+      # DISABLE_SIGNUPS: "true" in apps/karakeep/configmap.yaml, and uncomment this
+      # in the same commit. Never route it while signups are open.
+      # - hostname: karakeep.packetwraith.site
+      #   edge: true   # via Traefik: access logs feed sec-sentinel
+      #   service: http://karakeep.karakeep.svc.cluster.local:80
       # product-research billable API + MCP. The web UI stays blocked for tunnel
       # traffic (404) unless ENABLE_PUBLIC_UI=true in apps/product-research/configmap.yaml.
       # Set PAYMENT_BACKEND first, or anonymous callers only get "use an API key".

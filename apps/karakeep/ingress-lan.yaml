@@ -1,0 +1,19 @@
+# LAN access: http://karakeep.home.arpa
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: karakeep-lan
+  namespace: karakeep
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: karakeep.home.arpa
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: karakeep
+                port:
+                  number: 80

@@ -1,0 +1,48 @@
+# ClusterIP only. LAN: ingress-lan.yaml. Internet: apps/cloudflare/helmrelease.yaml.
+apiVersion: v1
+kind: Service
+metadata:
+  name: karakeep
+  namespace: karakeep
+  labels:
+    app.kubernetes.io/name: karakeep
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: karakeep
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: meilisearch
+  namespace: karakeep
+  labels:
+    app.kubernetes.io/name: karakeep-meilisearch
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: karakeep-meilisearch
+  ports:
+    - name: http
+      port: 7700
+      targetPort: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: chrome
+  namespace: karakeep
+  labels:
+    app.kubernetes.io/name: karakeep-chrome
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: karakeep-chrome
+  ports:
+    - name: devtools
+      port: 9222
+      targetPort: devtools

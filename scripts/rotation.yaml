@@ -72,6 +72,20 @@ groups:
     targets:
       - {file: apps/vaultwarden/vaultwarden-secrets.sops.yaml, key: token}
 
+  karakeep-nextauth:
+    description: Karakeep session/cookie signing secret (rotation signs everyone out)
+    auto: true
+    generator: {type: random, length: 48, charset: alnum}
+    targets:
+      - {file: apps/karakeep/karakeep-secrets.sops.yaml, key: NEXTAUTH_SECRET}
+
+  karakeep-meili:
+    description: Meilisearch master key shared by Karakeep and its Meilisearch (Reloader restarts both)
+    auto: true
+    generator: {type: random, length: 40, charset: alnum}
+    targets:
+      - {file: apps/karakeep/karakeep-secrets.sops.yaml, key: MEILI_MASTER_KEY}
+
   forgejo-admin:
     description: Forgejo admin password (chart passwordMode=keepUpdated re-applies it)
     auto: true
