@@ -19,6 +19,7 @@ game extras, a VPN or anything else later. It is modelled on Mullvad / IVPN acco
 | Source | `services/billing/` (portal in `static/`) |
 | Manifests | `apps/billing/`, Flux Kustomization `billing` in `clusters/prod/billing.yaml` |
 | Database + role | `apps/postgresql/` (`billing` role and Database on the shared CNPG cluster) |
+| Internal TLS | `internal-services-ca-issuer` in `infrastructure/config/cluster-issuers.yaml`, `apps/billing/certificate.yaml`, `apps/ai-bridge/billing-client-certificate.yaml` |
 | LLM metering | `services/product-research/src/metering.rs` (runs as `ai-bridge/llm-gateway`) |
 | Image build + digest pin | `.github/workflows/build-billing.yaml` |
 | Secrets | `apps/billing/billing-secrets.sops.yaml`, `apps/postgresql/billing-db-role.sops.yaml`, `apps/ai-bridge/llm-gateway-billing.sops.yaml` (all in `scripts/rotation.yaml`) |
@@ -114,7 +115,11 @@ do not change. Two options:
 
 ### How a service integrates
 
-Internal API on `billing.billing.svc.cluster.local:8081`, `Authorization: Bearer $SERVICE_TOKEN_<NAME>`.
+Internal API on `https://billing.billing.svc.cluster.local:8081`, `Authorization: Bearer $SERVICE_TOKEN_<NAME>`,
+over **mutual TLS**: billing's certificate and every caller's client certificate come from
+the private `internal-services-ca-issuer` ClusterIssuer (cert-manager, ECDSA P-256, 90 days,
+renewed automatically; Reloader restarts pods on renewal). TLS is rustls with the `ring`
+provider inside both binaries: no sidecar or mesh, so no extra memory per pod.
 The `credential` is whatever the customer gave the service: an API key or an account number.
 
 | Call | Body | Use |
@@ -133,7 +138,9 @@ To add a service `game`:
    and the same value to the game's secret; register both as one group in `scripts/rotation.yaml`.
 2. Allow the game's namespace to reach `billing:8081` in `apps/billing/networkpolicy.yaml`
    (and egress from the game's namespace).
-3. Call `authorize`/`capture` (metered) or `charge` (fixed price) from the game.
+3. Give the game a client certificate: copy `apps/ai-bridge/billing-client-certificate.yaml`
+   into its namespace, mount the Secret, and trust its `ca.crt` for billing.
+4. Call `authorize`/`capture` (metered) or `charge` (fixed price) from the game.
 
 Subscriptions such as "VPN for 30 days" fit the same API: the VPN calls `charge` once a
 day (or per period) and disconnects on 402. A first-class "pass" (prepaid time

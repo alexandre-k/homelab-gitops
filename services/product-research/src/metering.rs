@@ -76,6 +76,39 @@ pub struct MeterConfig {
     /// Flat fee per request in micro-USD, added to the token cost.
     pub request_fee_micros: i64,
     pub max_body_bytes: usize,
+    /// TLS to billing: CA that signed its certificate, and our client certificate
+    /// (mutual TLS), all PEM files from cert-manager. None = plain HTTP (dev only).
+    pub tls: Option<BillingTls>,
+}
+
+#[derive(Clone, Debug)]
+pub struct BillingTls {
+    pub ca_file: String,
+    pub cert_file: String,
+    pub key_file: String,
+}
+
+fn billing_http(tls: Option<&BillingTls>) -> Result<reqwest::Client, String> {
+    let mut b = reqwest::Client::builder()
+        .timeout(Duration::from_secs(10))
+        .connect_timeout(Duration::from_secs(3));
+    if let Some(t) = tls {
+        let read = |p: &str| std::fs::read(p).map_err(|e| format!("{p}: {e}"));
+        let ca = reqwest::Certificate::from_pem(&read(&t.ca_file)?)
+            .map_err(|e| format!("{}: {e}", t.ca_file))?;
+        let mut pem = read(&t.cert_file)?;
+        pem.push(b'\n');
+        pem.extend(read(&t.key_file)?);
+        let id =
+            reqwest::Identity::from_pem(&pem).map_err(|e| format!("client certificate: {e}"))?;
+        // Trust only our private CA for this client, never the public web PKI.
+        b = b
+            .tls_built_in_root_certs(false)
+            .add_root_certificate(ca)
+            .identity(id)
+            .https_only(true);
+    }
+    b.build().map_err(|e| e.to_string())
 }
 
 /// What we learned from (and changed in) the request body.
@@ -223,15 +256,14 @@ pub struct Denied {
 }
 
 impl Billing {
-    pub fn new(cfg: MeterConfig) -> Self {
-        Billing {
-            http: reqwest::Client::builder()
-                .timeout(Duration::from_secs(10))
-                .connect_timeout(Duration::from_secs(3))
-                .build()
-                .expect("client"),
-            cfg,
+    pub fn new(cfg: MeterConfig) -> Result<Self, String> {
+        if cfg.tls.is_none() {
+            eprintln!("warning: talking to billing over plain HTTP (set BILLING_CA_FILE)");
         }
+        Ok(Billing {
+            http: billing_http(cfg.tls.as_ref())?,
+            cfg,
+        })
     }
 
     fn denied(&self, status: u16, v: &Value) -> Denied {

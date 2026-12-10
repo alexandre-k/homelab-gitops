@@ -59,6 +59,7 @@ spec:
         runAsNonRoot: true
         runAsUser: 65532
         runAsGroup: 65532
+        fsGroup: 65532     # lets the non-root user read the mounted certificate key
         seccompProfile:
           type: RuntimeDefault
       containers:
@@ -95,7 +96,15 @@ spec:
             # llm-gateway-billing.sops.yaml). Any bearer that is not the owner key
             # LLM_PROXY_API_KEY is checked and charged there.
             - name: BILLING_URL
-              value: http://billing.billing.svc.cluster.local:8081
+              value: https://billing.billing.svc.cluster.local:8081
+            # Mutual TLS to billing with the cert-manager client certificate;
+            # ca.crt (internal-services-ca) is the only CA trusted for billing.
+            - name: BILLING_CA_FILE
+              value: /billing-tls/ca.crt
+            - name: BILLING_CLIENT_CERT
+              value: /billing-tls/tls.crt
+            - name: BILLING_CLIENT_KEY
+              value: /billing-tls/tls.key
             - name: BILLING_PUBLIC_URL
               value: https://pay.packetwraith.site
             # USD per million input/output tokens, by llama-swap model key.
@@ -127,12 +136,21 @@ spec:
             privileged: false
             capabilities:
               drop: ["ALL"]
+          volumeMounts:
+            - name: billing-tls
+              mountPath: /billing-tls
+              readOnly: true
           resources:
             requests:
               cpu: 5m
               memory: 8Mi
             limits:
               memory: 64Mi   # metered non-streaming replies are buffered (usage parsing)
+      volumes:
+        - name: billing-tls
+          secret:
+            secretName: llm-gateway-billing-client
+            defaultMode: 0440   # group-readable: fsGroup 65532
 ---
 apiVersion: v1
 kind: Service

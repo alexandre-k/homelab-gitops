@@ -120,10 +120,12 @@ impl Gw {
                 .build()
                 .expect("client"),
             k8s,
-            billing: cfg
-                .meter
-                .clone()
-                .map(|m| Arc::new(crate::metering::Billing::new(m))),
+            billing: cfg.meter.clone().map(|m| {
+                Arc::new(
+                    crate::metering::Billing::new(m)
+                        .unwrap_or_else(|e| panic!("billing client: {e}")),
+                )
+            }),
             cfg,
             seen_sigs: Mutex::new(VecDeque::new()),
             proxied: AtomicU64::new(0),

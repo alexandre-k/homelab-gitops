@@ -14,6 +14,7 @@ mod db;
 mod ids;
 mod pay;
 mod ratelimit;
+mod tls;
 
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -138,12 +139,26 @@ async fn serve(cfg: config::Config, db: db::Db) -> Result<(), String> {
             .collect::<Vec<_>>()
             .join(",")
     );
-    let app = Arc::new(app::App::new(cfg.clone(), db, provider));
+    let tls_cfg = cfg
+        .internal_tls
+        .as_ref()
+        .map(tls::server_config)
+        .transpose()?;
+    eprintln!(
+        "internal API: {}",
+        match &cfg.internal_tls {
+            Some(t) if t.client_ca.is_some() => "TLS + client certificates (mTLS)",
+            Some(_) => "TLS",
+            None => "PLAIN HTTP (set INTERNAL_TLS_CERT outside development)",
+        }
+    );
+    let (listen, internal_listen) = (cfg.listen.clone(), cfg.internal_listen.clone());
+    let app = Arc::new(app::App::new(cfg, db, provider));
     tokio::spawn(jobs(app.clone()));
-    let public = tokio::net::TcpListener::bind(&cfg.listen)
+    let public = tokio::net::TcpListener::bind(&listen)
         .await
         .map_err(|e| e.to_string())?;
-    let internal = tokio::net::TcpListener::bind(&cfg.internal_listen)
+    let internal = tokio::net::TcpListener::bind(&internal_listen)
         .await
         .map_err(|e| e.to_string())?;
     let p = axum::serve(
@@ -151,9 +166,18 @@ async fn serve(cfg: config::Config, db: db::Db) -> Result<(), String> {
         app::public_router(app.clone()).into_make_service_with_connect_info::<SocketAddr>(),
     )
     .with_graceful_shutdown(shutdown());
-    let i = axum::serve(internal, app::internal_router(app)).with_graceful_shutdown(shutdown());
+    let router = app::internal_router(app);
+    let i = async move {
+        match tls_cfg {
+            Some(c) => tls::serve(internal, c, router, shutdown()).await,
+            None => axum::serve(internal, router)
+                .with_graceful_shutdown(shutdown())
+                .await
+                .map_err(|e| e.to_string()),
+        }
+    };
     let (a, b) = tokio::join!(p, i);
-    a.and(b).map_err(|e| e.to_string())
+    a.map_err(|e| e.to_string()).and(b)
 }
 
 async fn shutdown() {

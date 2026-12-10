@@ -1,0 +1,23 @@
+# Server certificate of the internal service API (:8081). The Secret also carries
+# ca.crt, which billing uses to require client certificates from the same CA
+# (mutual TLS). cert-manager renews it; Reloader restarts the pod on renewal.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: billing-internal-tls
+  namespace: billing
+spec:
+  secretName: billing-internal-tls
+  duration: 2160h       # 90 days
+  renewBefore: 360h     # 15 days
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  usages: [server auth, digital signature]
+  dnsNames:
+    - billing.billing.svc
+    - billing.billing.svc.cluster.local
+  issuerRef:
+    name: internal-services-ca-issuer
+    kind: ClusterIssuer

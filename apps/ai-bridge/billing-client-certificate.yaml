@@ -1,0 +1,22 @@
+# Client certificate llm-gateway presents to billing's service API (mutual TLS).
+# Its ca.crt is also what the gateway trusts for billing's server certificate.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: llm-gateway-billing-client
+  namespace: ai-bridge
+spec:
+  secretName: llm-gateway-billing-client
+  duration: 2160h
+  renewBefore: 360h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  usages: [client auth, digital signature]
+  commonName: llm-gateway.ai-bridge
+  dnsNames:
+    - llm-gateway.ai-bridge.svc
+  issuerRef:
+    name: internal-services-ca-issuer
+    kind: ClusterIssuer

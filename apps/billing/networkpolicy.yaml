@@ -1,7 +1,8 @@
 # Zero-trust: deny all, then allow
 #   :8080 (portal)    Traefik (LAN ingress + edge route) and the tunnel connectors
 #   :8081 (internal)  billed services (llm-gateway today; add a namespace per new
-#                     service) and Prometheus
+#                     service) and Prometheus. The port also requires TLS client
+#                     certificates from internal-services-ca (mTLS) and a service token.
 #   egress            DNS, the shared Postgres, public internet :443 (BTCPay / later
 #                     Stripe), never other private ranges or the API server
 apiVersion: networking.k8s.io/v1

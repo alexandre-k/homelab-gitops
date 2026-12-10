@@ -6,6 +6,7 @@ resources:
 - llm-gateway-secrets.sops.yaml
 - llm-gateway-billing.sops.yaml
 - upstream.yaml
+- billing-client-certificate.yaml
 - gateway.yaml
 - networkpolicy.yaml
 - ingress-lan.yaml
