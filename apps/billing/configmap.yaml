@@ -10,9 +10,9 @@ data:
   PUBLIC_URL: https://pay.packetwraith.site
   # none | fake | btcpay. Switch to btcpay once BTCPAY_URL / STORE_ID / API key are set
   # (docs/08-billing.md § Payments). Never use `fake` with the public route on.
-  PAYMENT_BACKEND: none
-  BTCPAY_URL: ""
-  BTCPAY_STORE_ID: ""
+  PAYMENT_BACKEND: fake
+  BTCPAY_URL: "testnet.demo.btcpayserver.org"
+  BTCPAY_STORE_ID: "GwdZgDxLhX3guaUqwNZQSPpvVM1WAk65YYgGAHpC6MgY"
   # Top-up amounts in US cents: preset buttons, and the range of "other amount".
   TOPUP_PRESETS: "500,1000,2000"
   TOPUP_MIN_CENTS: "100"
