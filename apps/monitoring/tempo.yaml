@@ -21,7 +21,19 @@ spec:
     remediation:
       retries: 3
   values:
+    # Pod: chart defaults (10001) plus RuntimeDefault seccomp.
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 10001
+      runAsGroup: 10001
+      fsGroup: 10001
+      seccompProfile:
+        type: RuntimeDefault
     tempo:
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: ["ALL"]
       metricsGenerator:        # gives you RED metrics + service graph from spans
         enabled: true
         remoteWriteUrl: http://monitoring-kube-prometheus-prometheus.monitoring:9090/api/v1/write

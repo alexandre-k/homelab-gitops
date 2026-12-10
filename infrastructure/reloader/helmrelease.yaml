@@ -47,6 +47,11 @@ spec:
       reloadOnCreate: false
       ignoreNamespaces: "kube-system,flux-system"
       deployment:
+        # Pod side is already non-root + RuntimeDefault in the chart defaults.
+        containerSecurityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: ["ALL"]
         resources:
           requests:
             cpu: 10m
