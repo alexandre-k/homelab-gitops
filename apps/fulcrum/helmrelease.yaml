@@ -22,8 +22,8 @@ spec:
       retries: 3
   values:
     persistence:
-      hostPath: /external/app-data/fulcrum/data/fulcrum
-      nodeName: nixos
+      # /external/app-data/fulcrum/data/fulcrum on the node (StorageClass app-data)
+      path: fulcrum/data/fulcrum
     ingress:
       enabled: true
       className: traefik

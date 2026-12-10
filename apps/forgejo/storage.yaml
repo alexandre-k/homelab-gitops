@@ -1,29 +1,19 @@
-apiVersion: v1
-kind: PersistentVolume
-metadata:
-  name: forgejo-local-pv
-spec:
-  capacity:
-    storage: 20Gi
-  accessModes:
-    - ReadWriteOnce
-  persistentVolumeReclaimPolicy: Retain
-  storageClassName: forgejo-local
-  hostPath:
-    path: /external/app-data/forgejo
-    type: DirectoryOrCreate
----
+# Forgejo repositories, config and its SQLite/LFS data. StorageClass app-data
+# (infrastructure/app-data-storage) binds this to the folder that already holds
+# the data; it is created on first use if missing and never deleted.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: forgejo-data
+  name: forgejo-appdata
   namespace: forgejo
+  annotations:
+    app-data.home.arpa/path: forgejo
+    # Was a hostPath PV: keep hostPath so kubelet never re-chowns the data.
+    volumeType: hostPath
 spec:
   accessModes:
     - ReadWriteOnce
-  storageClassName: forgejo-local
+  storageClassName: app-data
   resources:
     requests:
       storage: 20Gi
-  volumeName: forgejo-local-pv
-

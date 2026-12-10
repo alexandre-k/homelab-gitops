@@ -1,0 +1,19 @@
+# GGUF model files. StorageClass app-data (infrastructure/app-data-storage)
+# binds this to the existing /external/app-data/llama/models (created empty on
+# first use if missing). Never deleted with the PVC.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: llama-models
+  namespace: ai
+  annotations:
+    app-data.home.arpa/path: llama/models
+    # Was a hostPath volume: keep hostPath so kubelet never re-chowns the models.
+    volumeType: hostPath
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: app-data
+  resources:
+    requests:
+      storage: 100Gi

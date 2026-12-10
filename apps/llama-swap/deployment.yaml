@@ -61,9 +61,8 @@ spec:
           configMap:
             name: llama-swap-config
         - name: models
-          hostPath:
-            path: /external/app-data/llama/models # Adjust to your host GGUF directory (or swap for a PVC)
-            type: Directory
+          persistentVolumeClaim:
+            claimName: llama-models   # storage.yaml: /external/app-data/llama/models
         # Uncomment for Vulkan GPU access:
         # - name: dri
         #   hostPath:

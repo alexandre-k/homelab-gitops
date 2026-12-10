@@ -1,28 +1,35 @@
+# Immich library (uploads, thumbnails) and the read-only PhotoPrism originals.
+# StorageClass app-data (infrastructure/app-data-storage) binds each PVC to the
+# folder that already holds the data; never deleted with the PVC.
 apiVersion: v1
-kind: PersistentVolume
+kind: PersistentVolumeClaim
 metadata:
-  name: immich-library-pv
+  name: immich-library-appdata
+  namespace: immich
+  annotations:
+    app-data.home.arpa/path: immich/library
+    # Was a hostPath PV: keep hostPath so kubelet never re-chowns the data.
+    volumeType: hostPath
 spec:
-  capacity:
-    storage: 500Gi
   accessModes:
     - ReadWriteOnce
-  persistentVolumeReclaimPolicy: Retain
-  storageClassName: immich-local
-  hostPath:
-    path: /external/app-data/immich/library
-    type: DirectoryOrCreate
+  storageClassName: app-data
+  resources:
+    requests:
+      storage: 500Gi
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: immich-library
+  name: immich-photoprism-photos
   namespace: immich
+  annotations:
+    app-data.home.arpa/path: photos
+    volumeType: hostPath
 spec:
   accessModes:
     - ReadWriteOnce
-  storageClassName: immich-local
+  storageClassName: app-data
   resources:
     requests:
-      storage: 500Gi
-  volumeName: immich-library-pv
+      storage: 1Gi

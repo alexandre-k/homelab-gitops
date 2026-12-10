@@ -36,6 +36,8 @@ persistence:
   pvc:
     existingClaim: ""
     storageClassName: ""
+    # Extra PVC annotations, e.g. app-data.home.arpa/path for StorageClass app-data.
+    annotations: {}
     accessModes:
       - ReadWriteOnce
     size: 5Gi

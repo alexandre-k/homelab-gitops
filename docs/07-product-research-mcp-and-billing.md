@@ -38,11 +38,10 @@ concurrent runs. The pod limit is 60 Mi.
 
 ## First deployment (one time)
 
-1. On the k3s node, create the ledger directory. The ledger holds paid customer
-   balances, so it uses a `Retain` PV rather than an `emptyDir` (`/tmp` is still an `emptyDir`):
-   ```bash
-   sudo install -d -o 65532 -g 65532 -m 0750 /external/app-data/product-research
-   ```
+1. Nothing to prepare on the node. The ledger holds paid customer balances, so it is
+   on a PVC (StorageClass `app-data`, `reclaimPolicy: Retain`) rather than an `emptyDir`
+   (`/tmp` is still an `emptyDir`). `/external/app-data/product-research` is created on
+   first start, owned by 65532 with mode 0750.
 2. Merge to `main`. `build-product-research.yaml` runs the tests, builds the image, pushes
    it to GHCR and commits the `tag@digest` into both Deployments. Until that first build
    lands, the `product-research` and `ai-bridge` Kustomizations report `ImagePullBackOff`.

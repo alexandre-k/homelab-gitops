@@ -4,7 +4,7 @@ Deploys [Fulcrum](https://github.com/cculianu/Fulcrum) (`cculianu/fulcrum:v2.1.0
 
 ## Storage path
 
-If migrating an existing Umbrel/Docker Compose Fulcrum installation, point `persistence.hostPath` at the **inner** `data/fulcrum` subdirectory (which contains `fulc2_db`), not the top-level app directory. Default `persistence.hostPath` is `/var/lib/fulcrum`.
+If migrating an existing Umbrel/Docker Compose Fulcrum installation, point `persistence.path` (relative to `/external/app-data`, StorageClass `app-data`) at the **inner** `data/fulcrum` subdirectory (which contains `fulc2_db`), not the top-level app directory. Default `persistence.path` is `fulcrum`; a missing folder is created on first start.
 
 ## What was intentionally left out
 
@@ -12,12 +12,11 @@ The original `docker-compose.yml` also included an `app_proxy` container and a `
 
 ## Before installing
 
-1. Optionally set `persistence.nodeName` to match `kubectl get nodes` if pinning the PV to a specific node.
-2. Confirm `bitcoind.host` matches your actual bitcoind Service name/namespace. Default assumes `helm install bitcoind ./bitcoind -n bitcoind`, giving `bitcoind-bitcoind.bitcoind.svc.cluster.local`. Check with:
+1. Confirm `bitcoind.host` matches your actual bitcoind Service name/namespace. Default assumes `helm install bitcoind ./bitcoind -n bitcoind`, giving `bitcoind-bitcoind.bitcoind.svc.cluster.local`. Check with:
    ```bash
    kubectl get svc -n bitcoind
    ```
-3. Pass your real RPC password at install time rather than leaving it in `values.yaml`:
+2. Pass your real RPC password at install time rather than leaving it in `values.yaml`:
    ```bash
    --set bitcoind.rpcPassword=helloworld
    ```
@@ -26,7 +25,6 @@ The original `docker-compose.yml` also included an `app_proxy` container and a `
 
 ```bash
 helm install fulcrum ./fulcrum -n fulcrum --create-namespace \
-  --set persistence.nodeName=<your-node-name> \
   --set bitcoind.rpcPassword=helloworld
 ```
 
@@ -35,7 +33,7 @@ helm install fulcrum ./fulcrum -n fulcrum --create-namespace \
 ```bash
 kubectl logs -f deploy/fulcrum-fulcrum -n fulcrum
 ```
-You want to see it catching up quickly from its last known block height, not a "SynchMempool"/full index rebuild starting from block 0. If it looks like it's rebuilding from scratch, stop it immediately and double check `persistence.hostPath`.
+You want to see it catching up quickly from its last known block height, not a "SynchMempool"/full index rebuild starting from block 0. If it looks like it's rebuilding from scratch, stop it immediately and double check `persistence.path`.
 
 ## Monitoring — status
 

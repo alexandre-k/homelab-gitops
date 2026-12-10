@@ -64,7 +64,7 @@ spec:
       volumes:
         - name: data
           persistentVolumeClaim:
-            claimName: {{ include "fulcrum.fullname" . }}-data
+            claimName: {{ include "fulcrum.fullname" . }}-appdata
         - name: conf
           secret:
             secretName: {{ include "fulcrum.fullname" . }}-conf

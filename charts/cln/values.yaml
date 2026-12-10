@@ -45,6 +45,12 @@ storage:
   # Only used when storage.type=pvc
   pvc:
     storageClassName: ""   # "" = cluster default
+    # With storageClassName app-data: folder under /external/app-data that holds
+    # data/lightningd, data/app and data/tor (same layout as hostDataDir), so
+    # existing data is reused in place. Empty = <namespace>/<pvc-name>.
+    appDataPath: ""
+    # "hostPath" keeps kubelet from changing ownership of existing data.
+    volumeType: ""
     lightningdSize: 20Gi
     appSize: 1Gi
     torSize: 256Mi

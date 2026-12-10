@@ -134,11 +134,12 @@ and is a no-op when already there, so you can re-run it at any time:
    exits only when `scripts/health-check.sh` passes.
 
 Layering (`clusters/prod/`): `infrastructure` (controllers + CRDs: cert-manager,
-CloudNativePG, external-dns, Reloader) → `infrastructure-config` (ClusterIssuers and
+CloudNativePG, external-dns, Reloader, the `app-data` storage provisioner) → `infrastructure-config` (ClusterIssuers and
 other CRs that need those CRDs) → `apps`. Every layer has `prune: true` and `wait: true`.
 
-Not in Git, by design: the age private key and the Flux deploy key. Host-path data
-(`/external/app-data/...`, node `nixos`) must exist on the node, see `charts/*/README.md`.
+Not in Git, by design: the age private key and the Flux deploy key. App data folders
+under `/external/app-data` are created on demand by the `app-data` StorageClass; only
+the disk itself must be mounted before k3s starts (`infrastructure/app-data-storage/README.md`).
 
 ---
 

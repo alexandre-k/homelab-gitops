@@ -1,0 +1,62 @@
+# Provisioner config. The provisioner re-reads it on change (CONFIG_MOUNT_PATH).
+kind: ConfigMap
+apiVersion: v1
+metadata:
+  name: app-data-config
+  namespace: app-data-storage
+data:
+  config.json: |-
+    {
+      "nodePathMap": [
+        {
+          "node": "DEFAULT_PATH_FOR_NON_LISTED_NODES",
+          "paths": ["/external/app-data"]
+        }
+      ]
+    }
+  # Runs in a helper pod on the node before the PV is created.
+  #   VOL_DIR   /external/app-data/<folder> (see pathPattern in storageclass.yaml)
+  #   VOL_USER  / VOL_GROUP / VOL_PERM from the PVC's app-data.home.arpa/{uid,gid,mode}
+  # An existing folder is never touched: that is how apps keep their data.
+  setup: |-
+    #!/bin/sh
+    set -eu
+    case "$VOL_DIR" in
+      /external/app-data/?*) ;;
+      *) echo "refusing $VOL_DIR: outside /external/app-data" >&2; exit 1 ;;
+    esac
+    if [ -e "$VOL_DIR" ]; then
+      echo "reusing existing $VOL_DIR, ownership and mode unchanged"
+      exit 0
+    fi
+    mkdir -p "$VOL_DIR"
+    if [ -n "${VOL_USER:-}" ]; then
+      chown "$VOL_USER:${VOL_GROUP:-$VOL_USER}" "$VOL_DIR"
+      chmod "${VOL_PERM:-0750}" "$VOL_DIR"
+    else
+      # No owner given: world-writable so any non-root app can use it (the
+      # upstream default). local volumes also get the pod's fsGroup applied.
+      chmod "${VOL_PERM:-0777}" "$VOL_DIR"
+    fi
+    echo "created $VOL_DIR"
+  # reclaimPolicy is Retain, so this only runs if someone deletes a PV by hand
+  # with the policy switched to Delete. App data is never deleted automatically.
+  teardown: |-
+    #!/bin/sh
+    set -eu
+    echo "keeping $VOL_DIR: app-data folders are only removed by hand"
+  helperPod.yaml: |-
+    apiVersion: v1
+    kind: Pod
+    metadata:
+      name: helper-pod
+    spec:
+      priorityClassName: system-node-critical
+      tolerations:
+        - key: node.kubernetes.io/disk-pressure
+          operator: Exists
+          effect: NoSchedule
+      containers:
+        - name: helper-pod
+          image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+          imagePullPolicy: IfNotPresent

@@ -27,11 +27,13 @@ extraConfig:
 extraArgs: []
 
 persistence:
-  hostPath: /var/lib/bitcoind
+  # Folder under /external/app-data on the node (StorageClass app-data). Point it
+  # at existing data to reuse it; a missing folder is created on first start.
+  path: bitcoind
   size: 1100Gi
-  storageClassName: bitcoind-local
-  # Optional: pin the local PV to a specific node (`kubectl get nodes`).
-  nodeName: ""
+  storageClassName: app-data
+  # "" = a `local` PV (fsGroup applies); "hostPath" = kubelet never changes ownership.
+  volumeType: ""
 
 service:
   type: ClusterIP

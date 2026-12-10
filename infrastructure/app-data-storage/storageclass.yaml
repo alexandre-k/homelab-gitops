@@ -1,0 +1,33 @@
+# The one StorageClass for app data. A PVC with storageClassName: app-data gets
+# a folder under /external/app-data on the node, created on first use:
+#
+#   /external/app-data/<namespace>/<pvc-name>         by default
+#   /external/app-data/<app-data.home.arpa/path>      when the PVC sets that annotation
+#
+# The annotation is how existing apps keep their existing folders (and how a
+# re-created PVC finds its data again). Optional PVC annotations, applied only
+# when the folder is new: app-data.home.arpa/uid, /gid, /mode (e.g. "0750").
+#
+# Volumes are `local` PVs, so the pod's fsGroup is applied (non-root apps just
+# set securityContext.fsGroup). A PVC can ask for `volumeType: hostPath` to keep
+# the old hostPath behaviour, where kubelet never changes ownership.
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: app-data
+  annotations:
+    defaultVolumeType: local
+provisioner: app-data.home.arpa/local-path
+parameters:
+  nodePath: /external/app-data
+  pathPattern: '{{ with index .PVC.Annotations "app-data.home.arpa/path" }}{{ . }}{{ else }}{{ .PVC.Namespace }}/{{ .PVC.Name }}{{ end }}'
+  # Needed for the path annotation above. The setup script still refuses any
+  # folder outside /external/app-data (configmap.yaml).
+  allowUnsafePathPattern: "true"
+  userPattern: '{{ index .PVC.Annotations "app-data.home.arpa/uid" }}'
+  groupPattern: '{{ index .PVC.Annotations "app-data.home.arpa/gid" }}'
+  permPattern: '{{ index .PVC.Annotations "app-data.home.arpa/mode" }}'
+# Deleting a PVC never deletes the folder; the PV is left Released.
+reclaimPolicy: Retain
+volumeBindingMode: WaitForFirstConsumer
+allowVolumeExpansion: false

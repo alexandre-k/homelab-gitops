@@ -38,10 +38,11 @@ spec:
 
     storage:
       enabled: true
-      # Directory on the Kubernetes node
-      hostPath: /external/app-data/bark-wallet
-      # Creates the directory if it does not already exist
-      type: DirectoryOrCreate
+      # Folder under /external/app-data on the node (StorageClass app-data);
+      # created on first use, reused if it already exists.
+      path: bark-wallet
+      # Was a hostPath PV: keep hostPath so kubelet never re-chowns the data.
+      volumeType: hostPath
 
     images:
       web:

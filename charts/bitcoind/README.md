@@ -14,15 +14,11 @@ Check current tags any time: https://hub.docker.com/r/blockstream/bitcoind/tags
 
 ## Before installing
 
-1. **Set the correct node name (optional).** This chart uses a `local` PersistentVolume. If you want to pin it to a specific node, run `kubectl get nodes` and set `persistence.nodeName` in `values.yaml`.
+1. **Storage.** The data lives on StorageClass `app-data` (`infrastructure/app-data-storage`), at
+   `/external/app-data/<persistence.path>` on the node. A missing folder is created on first start;
+   an existing one (e.g. a synced chain) is reused as is. Nothing to `mkdir` by hand.
 
-2. **Confirm the hostPath exists and is writable** on that node:
-   ```bash
-   ssh admin@<server-ip> 'sudo mkdir -p /var/lib/bitcoind && sudo chown -R 1000:1000 /var/lib/bitcoind'
-   ```
-   (adjust ownership if you run the container as a different UID)
-
-3. **Set a real RPC password** — either edit `values.yaml` or pass it at install time (recommended, keeps secrets out of git):
+2. **Set a real RPC password** — either edit `values.yaml` or pass it at install time (recommended, keeps secrets out of git):
    ```bash
    --set rpc.password="$(openssl rand -hex 24)"
    ```
@@ -43,7 +39,6 @@ Or with overrides:
 
 ```bash
 helm install bitcoind ./bitcoind -n bitcoind --create-namespace \
-  --set persistence.nodeName=<your-node-name> \
   --set rpc.password="$(openssl rand -hex 24)" \
   --set image.tag=30.2
 ```
@@ -56,8 +51,7 @@ helm upgrade --install bitcoind ./bitcoind -n bitcoind -f values.yaml
 
 ## What this chart creates
 
-- `PersistentVolume` — local storage pinned to `persistence.nodeName`, pointed at `persistence.hostPath`
-- `PersistentVolumeClaim` — binds to that PV
+- `PersistentVolumeClaim` — StorageClass `app-data`, bound to `/external/app-data/<persistence.path>`
 - `Secret` — generated `bitcoin.conf` (RPC credentials, network selection, extra config)
 - `Deployment` — single replica, `Recreate` strategy (only one pod can hold the RWO volume at a time)
 - `Service` — exposes P2P (`8333`) and RPC (`8332`)

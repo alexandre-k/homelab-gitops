@@ -27,8 +27,8 @@ spec:
       # Managed by .github/workflows/build-bitcoin.yaml — do not edit by hand.
       tag: "32.1-c6a6e812"
     persistence:
-      hostPath: /external/app-data/bitcoin/data/bitcoin/
-      nodeName: nixos
+      # /external/app-data/bitcoin/data/bitcoin on the node (StorageClass app-data)
+      path: bitcoin/data/bitcoin
   valuesFrom:
     - kind: Secret
       name: bitcoind-secrets

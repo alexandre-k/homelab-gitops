@@ -71,7 +71,7 @@ spec:
       volumes:
         - name: data
           persistentVolumeClaim:
-            claimName: karakeep-data
+            claimName: karakeep-appdata
 ---
 # Full-text search. Only Karakeep can reach it (networkpolicy.yaml), and it has
 # no egress at all.
@@ -154,7 +154,7 @@ spec:
       volumes:
         - name: data
           persistentVolumeClaim:
-            claimName: karakeep-meilisearch
+            claimName: karakeep-meilisearch-appdata
         - name: tmp
           emptyDir:
             sizeLimit: 512Mi

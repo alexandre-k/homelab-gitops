@@ -1,6 +1,6 @@
 Fulcrum ({{ .Values.image.tag }}) has been deployed as "{{ include "fulcrum.fullname" . }}".
 
-It's using your existing index at {{ .Values.persistence.hostPath }} — it should
+It's using your existing index at /external/app-data/{{ .Values.persistence.path }} — it should
 pick up right where it left off rather than resyncing from scratch. Watch the
 logs to confirm:
 

@@ -30,9 +30,9 @@ spec:
     timezone: UTC
 
     persistence:
-      type: hostPath
-      hostPath:
-        path: /external/app-data/hermes-agent
+      type: pvc
+      pvc:
+        existingClaim: hermes-agent-appdata   # apps/hermes-agent/storage.yaml
 
     # true: config.yaml is rewritten from these values on every pod start.
     managedConfig: true

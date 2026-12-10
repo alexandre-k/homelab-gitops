@@ -5,6 +5,14 @@ metadata:
   name: {{ include "core-lightning.fullname" . }}-lightningd-data
   labels:
     {{- include "core-lightning.standaloneLabels" . | nindent 4 }}
+  {{- with .Values.storage.pvc.appDataPath }}
+  annotations:
+    # StorageClass app-data: bind to /external/app-data/<appDataPath>/data/lightningd
+    app-data.home.arpa/path: {{ printf "%s/data/lightningd" . | quote }}
+    {{- with $.Values.storage.pvc.volumeType }}
+    volumeType: {{ . | quote }}
+    {{- end }}
+  {{- end }}
 spec:
   accessModes:
     {{- toYaml .Values.storage.pvc.accessModes | nindent 4 }}

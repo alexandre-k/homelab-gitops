@@ -20,11 +20,13 @@ service:
 persistence:
   enabled: true
 
-  # Directory on the Kubernetes node running Bisq.
-  hostPath: /var/lib/bisq2-node
-
-  # Creates the directory if it does not already exist.
-  type: DirectoryOrCreate
+  # Folder under /external/app-data on the node (StorageClass app-data).
+  # Created on first start if missing, reused untouched if present.
+  path: bisq2-node
+  size: 5Gi
+  storageClassName: app-data
+  # "" = a `local` PV (fsGroup applies); "hostPath" = kubelet never changes ownership.
+  volumeType: ""
 
 resources:
   server:

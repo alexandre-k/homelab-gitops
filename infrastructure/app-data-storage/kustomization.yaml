@@ -1,0 +1,12 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# A second local-path-provisioner, separate from the one k3s bundles, that
+# creates every app's folder under /external/app-data on the node. See README.md.
+namespace: app-data-storage
+resources:
+- namespace.yaml
+- rbac.yaml
+- configmap.yaml
+- deployment.yaml
+- networkpolicy.yaml
+- storageclass.yaml

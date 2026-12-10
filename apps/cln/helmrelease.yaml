@@ -21,8 +21,13 @@ spec:
     remediation:
       retries: 3
   values:
-    global:
-      hostDataDir: /external/app-data/core-lightning
+    storage:
+      type: pvc
+      pvc:
+        # /external/app-data/core-lightning/data/{lightningd,app,tor}, as before.
+        storageClassName: app-data
+        appDataPath: core-lightning
+        volumeType: hostPath
     bitcoind:
       host: bitcoind-bitcoind.bitcoind.svc.cluster.local
       rpcUser: bitcoin

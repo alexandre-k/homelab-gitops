@@ -13,8 +13,8 @@ A reproducible, GitOps setup for [Hermes Agent](https://hermes-agent.nousresearc
 | Chart | `charts/hermes-agent/` |
 | HelmRelease (values) | `apps/hermes-agent/helmrelease.yaml` |
 | Secrets (SOPS + age) | `apps/hermes-agent/*-secret.sops.yaml` |
-| Hermes data dir | hostPath `/external/app-data/hermes-agent`, mounted at `/opt/data` |
-| Signal state | same hostPath, subfolder `signal-cli/`, mounted into the `signal-cli` sidecar |
+| Hermes data dir | PVC `hermes-agent-appdata` (StorageClass `app-data`) = `/external/app-data/hermes-agent`, mounted at `/opt/data` |
+| Signal state | same volume, subfolder `signal-cli/`, mounted into the `signal-cli` sidecar |
 | Model server | llama.cpp on the LAN (`http://192.168.8.176:8080/v1`) |
 
 Rules that keep it reproducible:
@@ -29,7 +29,7 @@ Rules that keep it reproducible:
 
 The Hermes container runs as uid/gid **10000** (the first log lines say: `Fixing ownership of /opt/data (targeted) to hermes (10000)`).
 
-`hostPath` volumes ignore `fsGroup`, so Kubernetes never fixes ownership for you. And when a `subPath` directory doesn't exist yet, the kubelet creates it as `root:root`. Result: non-root containers fail with `Permission denied`, root ones work.
+The `app-data` StorageClass creates `/external/app-data/hermes-agent` owned by 10000 if it is missing. The volume keeps `volumeType: hostPath` (it predates the StorageClass), and hostPath volumes ignore `fsGroup`, so Kubernetes never fixes ownership of what is already inside. And when a `subPath` directory doesn't exist yet, the kubelet creates it as `root:root`. Result: non-root containers fail with `Permission denied`, root ones work.
 
 ```sh
 sudo mkdir -p /external/app-data/hermes-agent/signal-cli
@@ -50,7 +50,7 @@ Other disk gotchas:
 
 - `chown` only works on ext4, xfs, btrfs, and similar. On NTFS/exFAT use `uid=`/`gid=` mount options in `/etc/fstab`.
 - Make sure the external disk is mounted **before** k3s starts, or pods write into an empty directory on the root disk.
-- Longer term, a PVC on k3s's local-path provisioner (pointed at the external disk via the `local-path-config` ConfigMap in `kube-system`) removes the per-app chown work.
+- New apps should use a PVC on the `app-data` StorageClass with the default `local` volume type and `securityContext.fsGroup`, which removes the per-app chown work (`infrastructure/app-data-storage/README.md`).
 
 ---
 
@@ -322,8 +322,8 @@ spec:
               subPath: signal-cli
       volumes:
         - name: data
-          hostPath:
-            path: /external/app-data/hermes-agent
+          persistentVolumeClaim:
+            claimName: hermes-agent-appdata
 ```
 
 Keep it **commented out** in `kustomization.yaml` normally. To link:

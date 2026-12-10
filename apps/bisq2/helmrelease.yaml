@@ -22,7 +22,8 @@ spec:
       retries: 3
   values:
     persistence:
-      hostPath: /external/app-data/bisq2-node
+      path: bisq2-node   # /external/app-data/bisq2-node (StorageClass app-data)
+      volumeType: hostPath   # was a hostPath volume: keep ownership as is
     ingress:
       enabled: true
       className: traefik

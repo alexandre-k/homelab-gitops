@@ -29,9 +29,8 @@ spec:
     spec:
       volumes:
         - name: data
-          hostPath:
-            path: /external/app-data/matrix/matrix-whatsapp
-            type: DirectoryOrCreate
+          persistentVolumeClaim:
+            claimName: matrix-whatsapp-appdata   # storage.yaml
       securityContext:
         fsGroup: 1337
       initContainers:
