@@ -1,0 +1,119 @@
+//! Configuration from the environment. Secrets come from the `billing` Secret
+//! (SOPS-encrypted in Git); everything else from the ConfigMap.
+
+use std::collections::HashMap;
+
+#[derive(Clone)]
+pub struct Config {
+    /// Public portal + account API (exposed through Traefik / the tunnel).
+    pub listen: String,
+    /// Service-to-service API. Never routed publicly; NetworkPolicy limits callers.
+    pub internal_listen: String,
+    pub database_url: String,
+    pub db_pool_size: usize,
+    pub account_pepper: Vec<u8>,
+    pub session_key: Vec<u8>,
+    /// service name -> bearer token (SERVICE_TOKEN_<NAME>=...).
+    pub service_tokens: HashMap<String, String>,
+    /// Base URL of the portal, e.g. https://pay.example.com (BTCPay redirect target).
+    pub public_url: String,
+    pub payment_backend: String,
+    pub btcpay_url: Option<String>,
+    pub btcpay_store_id: Option<String>,
+    pub btcpay_api_key: Option<String>,
+    pub btcpay_webhook_secret: Option<String>,
+    pub topup_min_cents: i64,
+    pub topup_max_cents: i64,
+    pub topup_presets: Vec<i64>,
+    pub hold_ttl_secs: i64,
+    pub session_ttl_secs: i64,
+    /// Settled/expired payment records are deleted after this many days (the ledger
+    /// keeps the money; nothing links a payment to a person afterwards).
+    pub payment_retention_days: i64,
+    /// Ledger entries older than this are folded into one compacted entry, so per-call
+    /// usage history disappears and only balances survive.
+    pub ledger_detail_days: i64,
+    /// Accounts with no balance, no holds and no activity for this long are deleted.
+    pub inactive_purge_days: i64,
+    pub accounts_per_ip_per_hour: u32,
+    pub accounts_global_per_hour: u32,
+    /// Never mark the session cookie Secure (local testing only). Otherwise it is
+    /// Secure whenever the request arrived over HTTPS.
+    pub insecure_cookies: bool,
+}
+
+fn opt(k: &str) -> Option<String> {
+    std::env::var(k)
+        .ok()
+        .map(|v| v.trim().to_string())
+        .filter(|v| !v.is_empty() && v != "REPLACE_ME")
+}
+fn s(k: &str, d: &str) -> String {
+    opt(k).unwrap_or_else(|| d.to_string())
+}
+fn n<T: std::str::FromStr>(k: &str, d: T) -> T {
+    opt(k).and_then(|v| v.parse().ok()).unwrap_or(d)
+}
+fn b(k: &str, d: bool) -> bool {
+    opt(k)
+        .map(|v| matches!(v.as_str(), "1" | "true" | "yes"))
+        .unwrap_or(d)
+}
+
+impl Config {
+    pub fn from_env() -> Result<Self, String> {
+        let secret = |k: &str| -> Result<Vec<u8>, String> {
+            let v = opt(k).ok_or(format!("{k} is required"))?;
+            if v.len() < 32 {
+                return Err(format!("{k} must be at least 32 characters"));
+            }
+            Ok(v.into_bytes())
+        };
+        let mut service_tokens = HashMap::new();
+        for (k, v) in std::env::vars() {
+            if let Some(name) = k.strip_prefix("SERVICE_TOKEN_") {
+                let v = v.trim().to_string();
+                if v.len() >= 24 && v != "REPLACE_ME" {
+                    service_tokens.insert(name.to_ascii_lowercase().replace('_', "-"), v);
+                }
+            }
+        }
+        let cfg = Config {
+            listen: s("LISTEN_ADDR", "0.0.0.0:8080"),
+            internal_listen: s("INTERNAL_LISTEN_ADDR", "0.0.0.0:8081"),
+            database_url: opt("DATABASE_URL").ok_or("DATABASE_URL is required")?,
+            db_pool_size: n("DB_POOL_SIZE", 8),
+            account_pepper: secret("ACCOUNT_PEPPER")?,
+            session_key: secret("SESSION_KEY")?,
+            service_tokens,
+            public_url: s("PUBLIC_URL", "http://localhost:8080")
+                .trim_end_matches('/')
+                .to_string(),
+            payment_backend: s("PAYMENT_BACKEND", "none"),
+            btcpay_url: opt("BTCPAY_URL").map(|u| u.trim_end_matches('/').to_string()),
+            btcpay_store_id: opt("BTCPAY_STORE_ID"),
+            btcpay_api_key: opt("BTCPAY_API_KEY"),
+            btcpay_webhook_secret: opt("BTCPAY_WEBHOOK_SECRET"),
+            topup_min_cents: n("TOPUP_MIN_CENTS", 100),
+            topup_max_cents: n("TOPUP_MAX_CENTS", 50_000),
+            topup_presets: s("TOPUP_PRESETS", "500,1000,2000")
+                .split(',')
+                .filter_map(|p| p.trim().parse().ok())
+                .collect(),
+            hold_ttl_secs: n("HOLD_TTL_SECS", 900),
+            session_ttl_secs: n("SESSION_TTL_SECS", 7 * 86_400),
+            payment_retention_days: n("PAYMENT_RETENTION_DAYS", 30),
+            ledger_detail_days: n("LEDGER_DETAIL_DAYS", 90),
+            inactive_purge_days: n("INACTIVE_PURGE_DAYS", 365),
+            accounts_per_ip_per_hour: n("ACCOUNTS_PER_IP_PER_HOUR", 5),
+            accounts_global_per_hour: n("ACCOUNTS_GLOBAL_PER_HOUR", 120),
+            insecure_cookies: b("INSECURE_COOKIES", false),
+        };
+        if cfg.payment_backend == "fake" && cfg.public_url.starts_with("https://") {
+            eprintln!(
+                "warning: PAYMENT_BACKEND=fake hands out free credit; never expose it publicly"
+            );
+        }
+        Ok(cfg)
+    }
+}

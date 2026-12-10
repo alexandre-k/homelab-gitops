@@ -1,0 +1,217 @@
+# 08 · Billing: one prepaid wallet for every service
+
+`billing` is a small Rust service (Axum + PostgreSQL, 64 Mi memory limit) that gives every
+customer one prepaid balance usable across all homelab services: the LLM API today,
+game extras, a VPN or anything else later. It is modelled on Mullvad / IVPN accounts:
+**a random account number is the whole login**. No email, no password, no name.
+
+```
+ customer ──► pay.<zone> ──► billing :8080 (portal, account API) ──► BTCPay checkout
+                                     │                                  (Lightning / BTC / USDT)
+ OpenAI client ─► llm.<zone> ─► llm-gateway ──authorize/capture──► billing :8081 (service API)
+                                     │
+                                     └──► llama-swap (workstation, or ai/llama-swap)
+ game / VPN / … ──────────────────────────authorize/charge────────► billing :8081
+```
+
+| What | Where |
+|---|---|
+| Source | `services/billing/` (portal in `static/`) |
+| Manifests | `apps/billing/`, Flux Kustomization `billing` in `clusters/prod/billing.yaml` |
+| Database + role | `apps/postgresql/` (`billing` role and Database on the shared CNPG cluster) |
+| LLM metering | `services/product-research/src/metering.rs` (runs as `ai-bridge/llm-gateway`) |
+| Image build + digest pin | `.github/workflows/build-billing.yaml` |
+| Secrets | `apps/billing/billing-secrets.sops.yaml`, `apps/postgresql/billing-db-role.sops.yaml`, `apps/ai-bridge/llm-gateway-billing.sops.yaml` (all in `scripts/rotation.yaml`) |
+
+## Design
+
+### Accounts and credentials
+
+| Credential | Looks like | Stored as | Can do |
+|---|---|---|---|
+| Account number | `4821 0937 5512 7730` (16 random digits, ~53 bits) | HMAC-SHA256(`ACCOUNT_PEPPER`, digits) | sign in to the portal, top up, create keys, pay for any service |
+| API key | `bk_` + 64 hex | SHA-256 | pay for the services it is scoped to (none = all). Cannot manage the account |
+| Portal session | HttpOnly, SameSite=Strict cookie, HMAC-signed, 7 days | not stored | same as the account number, in the browser |
+| Service token | `SERVICE_TOKEN_<NAME>` env | Kubernetes secret | call the internal API as service `<name>` |
+
+- The number is shown once, at creation. Losing it means losing the balance: that is
+  the price of keeping nothing that could identify or recover anyone. The portal makes
+  the customer tick "I have saved my account number" before continuing.
+- A dump of the database alone cannot be used to sign in: the pepper lives in a
+  separate secret. With both, 53 bits per account is still a brute-force job per account,
+  and online guessing is rate-limited (20 sign-in attempts per 10 min per client, in memory).
+- Apps such as a VPN client or a game can take the account number directly (like the
+  Mullvad app). Programs (AI clients, scripts) should use a scoped API key instead.
+
+### Money: a USD ledger in micro-dollars
+
+- All balances are integers in **micro-USD** (1 USD = 1,000,000), so per-token LLM prices
+  need no rounding tricks. The portal shows dollars; payment providers convert from the
+  coin the customer pays with at checkout, so the ledger carries no exchange-rate risk
+  and holds no rate logic.
+- Double-entry: every entry's postings sum to zero, and `/readyz` fails if all balances
+  do not sum to zero. A CHECK constraint keeps each `wallet:<account>` at or above zero, so
+  overspending is impossible even when requests race (tested with 20 concurrent holds).
+
+| Event | Postings |
+|---|---|
+| top-up settled | `asset:<provider>` −x, `wallet` +x |
+| hold (request starts) | `wallet` −x, `holds` +x |
+| capture (request ends) | `holds` −x, `revenue:<service>` +used, `wallet` +(x − used) |
+| one-shot charge | `wallet` −x, `revenue:<service>` +x |
+| manual grant | `expense:grants` −x, `wallet` +x |
+| account deleted | `wallet` −w, `holds` −h, `revenue:forfeited` +(w + h) |
+
+Holds a service never settles (crash, timeout) are released after `HOLD_TTL_SECS` (15 min).
+
+### What is stored, and for how long
+
+| Data | Kept | Why |
+|---|---|---|
+| Account: id, HMAC of the number, creation **day**, last-active **day** | until deleted; empty + idle for `INACTIVE_PURGE_DAYS` (365) → deleted | log in, purge idle accounts |
+| API keys: SHA-256, label, scopes, creation day | until revoked | authenticate programs |
+| Balance | while the account exists | it is the customer's money |
+| Ledger entries (hour-rounded time, service, amounts) | `LEDGER_DETAIL_DAYS` (90), then folded into one "compacted" entry per run | refunds/debugging; afterwards only balances remain |
+| Payments (amount, provider invoice id, status) | `PAYMENT_RETENTION_DAYS` (30) after creation | show "payment received", reconcile with BTCPay |
+| Webhook delivery ids | 7 days | de-duplication |
+| IP addresses, user agents, emails, names | **never** | client IPs are used only as in-memory rate-limit keys for one window |
+
+- BTCPay receives only our random payment id (`orderId`) and the USD amount; buyer
+  email collection is switched off per invoice. BTCPay keeps its own invoice records:
+  archive old invoices there too if you want the same retention.
+- The customer can delete the account from the portal at any time (remaining credit is
+  forfeited, since there is nobody to pay it back to).
+- Logs: the service logs no request lines, no account ids and no IPs. Traefik's edge
+  access logs (for sec-sentinel) do contain client IPs; they never contain account
+  numbers because those travel in bodies and cookies, not URLs.
+
+What a breach would expose: hashes, balances, and roughly which service an anonymous
+account id used in the last 90 days. No identity, nothing to log in with on its own.
+
+### Payments
+
+1. Portal: the customer taps **$5 / $10 / $20** (or types an amount).
+2. billing creates a USD invoice at the provider and redirects to its hosted checkout.
+3. The customer scans the QR code with any wallet: Lightning, on-chain BTC, and
+   stablecoins (USDT/USDC) when the BTCPay plugin for them is enabled on the store.
+4. BTCPay's webhook (verified with `BTCPay-Sig`) wakes billing, which **re-reads the
+   invoice from the BTCPay API** before crediting; a 30 s poller covers missed webhooks.
+   Settlement is idempotent (`UNIQUE(provider, external_id)` + a status flip in the same
+   transaction as the ledger entry).
+5. BTCPay redirects back to the portal, which shows "Payment received".
+
+**Cards later, with minimal admin:** add a provider variant (`services/billing/src/pay/`,
+three calls: `create`, `status`, `verify_webhook`). The ledger, portal and service API
+do not change. Two options:
+
+- **Merchant of record** (Paddle, Lemon Squeezy, Polar…): they handle card data, VAT/sales
+  tax, invoices and chargebacks; you only receive payouts. Least work for you, and they
+  may require a customer email at checkout (stored on their side, never ours).
+- **Stripe Checkout** as a pure funding source (`product-research` already has an adapter
+  to port): cheaper, but tax handling and disputes are yours.
+
+### How a service integrates
+
+Internal API on `billing.billing.svc.cluster.local:8081`, `Authorization: Bearer $SERVICE_TOKEN_<NAME>`.
+The `credential` is whatever the customer gave the service: an API key or an account number.
+
+| Call | Body | Use |
+|---|---|---|
+| `POST /v1/verify` | `{credential}` | "is this a valid customer?" (VPN login, free endpoints); returns the balance |
+| `POST /v1/authorize` | `{credential, amount_micros}` | reserve the maximum a metered request can cost → `hold_id` |
+| `POST /v1/holds/{id}/capture` | `{amount_micros}` | charge the real cost (capped at the hold), refund the rest |
+| `POST /v1/holds/{id}/release` | — | charge nothing |
+| `POST /v1/charge` | `{credential, amount_micros}` | one-shot purchase (a game extra, a day of VPN) |
+
+Errors: 401 unknown credential, 403 key not scoped for this service, 402
+`{balance_micros, topup_url}` not enough credit.
+
+To add a service `game`:
+1. Add `SERVICE_TOKEN_GAME` to `apps/billing/billing-secrets.sops.yaml` (`sops apps/billing/billing-secrets.sops.yaml`)
+   and the same value to the game's secret; register both as one group in `scripts/rotation.yaml`.
+2. Allow the game's namespace to reach `billing:8081` in `apps/billing/networkpolicy.yaml`
+   (and egress from the game's namespace).
+3. Call `authorize`/`capture` (metered) or `charge` (fixed price) from the game.
+
+Subscriptions such as "VPN for 30 days" fit the same API: the VPN calls `charge` once a
+day (or per period) and disconnects on 402. A first-class "pass" (prepaid time
+entitlement) is a natural next addition if it is needed.
+
+### llama-swap behind billing
+
+- `llama.packetwraith.site` (llama-swap with no authentication) is **removed**.
+  `apps/llama-swap/networkpolicy.yaml` now admits only `llm-gateway`, so re-adding a
+  route cannot silently reopen it.
+- `llm.packetwraith.site` → `llm-gateway` is the public way in. Any OpenAI client works:
+  ```bash
+  curl https://llm.packetwraith.site/v1/chat/completions -H "Authorization: Bearer bk_…" \
+    -H 'Content-Type: application/json' -d '{"model":"qwen3-8b","messages":[{"role":"user","content":"hi"}]}'
+  ```
+- Per request the gateway: (1) clamps `max_tokens` to `LLM_MAX_OUTPUT_TOKENS` and forces
+  `n=1`, (2) holds `price(model, prompt estimate, max_tokens)`, (3) proxies to llama-swap
+  with `stream_options.include_usage`, (4) captures the cost from llama-server's `usage`
+  (streaming: from the last chunk; if the client hangs up mid-stream, the tokens produced
+  so far). Upstream errors release the hold.
+- Only `/v1/models` (free, needs a valid key), `/v1/chat/completions`, `/v1/completions`
+  and `/v1/embeddings` are served to customers. The owner key `LLM_PROXY_API_KEY` stays
+  unmetered and can reach every `/v1` path.
+- Prices: `LLM_PRICES` in `apps/ai-bridge/gateway.yaml`, USD per million input/output
+  tokens, per llama-swap model key: `default=0.20/0.60,qwen3-8b=0.10/0.30`.
+  `LLM_REQUEST_FEE_MICROS` adds a flat fee per call.
+- Upstream: the workstation llama-swap (`llama-swap-upstream`). To serve the in-cluster
+  one instead set `LLM_UPSTREAM_URL: http://llama-swap.ai.svc.cluster.local:9931` in
+  `apps/ai-bridge/gateway.yaml` (the NetworkPolicies already allow it).
+
+## Runbook
+
+### First deployment
+
+1. Merge. `build-billing.yaml` tests, builds and pins `ghcr.io/<owner>/billing`; until
+   then the `billing` Kustomization reports `ImagePullBackOff` (nothing else is affected).
+   `build-product-research.yaml` rebuilds the gateway with metering.
+2. CNPG creates the `billing` role and database; the pod applies the schema itself.
+3. `http://billing.home.arpa` (LAN) or `https://pay.packetwraith.site`: create an account.
+   Give yourself credit to test:
+   ```bash
+   kubectl -n billing exec deploy/billing -- billing grant "4821 0937 5512 7730" 5
+   kubectl -n billing exec deploy/billing -- billing balance "4821 0937 5512 7730"
+   kubectl -n billing exec deploy/billing -- billing new-account     # for a friend, offline
+   ```
+   `PAYMENT_BACKEND` starts as `none`: the portal says payments are not switched on yet.
+
+### Switch on BTCPay (Lightning, on-chain, stablecoins)
+
+1. BTCPay (self-hosted or a host you trust): create a store with Lightning and on-chain
+   BTC. For stablecoins, install the plugin (e.g. USDT on Liquid / Tron) and enable it on the store.
+   In store settings, keep "Request customer email" off.
+2. API key (Account → API keys) with `btcpay.store.cancreateinvoice` and
+   `btcpay.store.canviewinvoices` for that store: `just rotate-secret billing-btcpay-key --manual`.
+3. Webhook: Store → Webhooks → `https://pay.packetwraith.site/api/v1/webhooks/btcpay`,
+   events *Invoice settled*, *Invoice expired*, *Invoice invalid*, secret from
+   `sops decrypt --extract '["stringData"]["BTCPAY_WEBHOOK_SECRET"]' apps/billing/billing-secrets.sops.yaml`.
+4. `apps/billing/configmap.yaml`: `PAYMENT_BACKEND: btcpay`, `BTCPAY_URL`, `BTCPAY_STORE_ID`. Merge.
+
+### Secrets
+
+| Group | Rotation |
+|---|---|
+| `billing-db` | auto (role + DATABASE_URL together) |
+| `billing-session-key` | auto (signs everyone out of the portal) |
+| `billing-llm-service-token` | auto (billing + llm-gateway together) |
+| `billing-btcpay-key`, `billing-btcpay-webhook` | manual (update BTCPay too) |
+| `billing-account-pepper` | **never**: every account number would stop working |
+
+### Moving to Google Cloud later
+
+The service is a stateless container plus plain PostgreSQL (no extensions), so it runs
+on Cloud Run or GKE with Cloud SQL unchanged: point `DATABASE_URL` at Cloud SQL (via the
+Cloud SQL Auth Proxy sidecar, which also provides TLS), keep the secrets in Secret
+Manager, and `pg_dump | pg_restore` the `billing` database. The account numbers keep
+working as long as `ACCOUNT_PEPPER` moves with it.
+
+## Not in this first slice
+
+- `product-research` still has its own SQLite ledger (sats, L402). Next step: make its
+  `/api/v1` and MCP tools call `billing` like the gateway does, then retire that ledger.
+- Card payments (see above), local-currency display in the portal, and time-based passes.
+- Optional TLS to Postgres (in-cluster traffic stays inside the node and NetworkPolicy).

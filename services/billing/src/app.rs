@@ -1,0 +1,776 @@
+//! HTTP surfaces.
+//!
+//! Public port (portal + account API, behind Traefik / the tunnel):
+//!   GET  /                          portal (static, strict CSP, no third-party assets)
+//!   GET  /api/v1/config             top-up presets, whether payments are enabled
+//!   POST /api/v1/accounts           new account number (rate-limited), signs you in
+//!   POST /api/v1/login              {account_number} -> session cookie
+//!   POST /api/v1/logout
+//!   GET  /api/v1/me                 balance, API keys, recent top-ups
+//!   DELETE /api/v1/me               delete the account (remaining credit is forfeited)
+//!   POST /api/v1/keys               {label, services[]} -> API key (shown once)
+//!   DELETE /api/v1/keys/{id}
+//!   POST /api/v1/topups             {amount_cents} -> hosted checkout URL
+//!   GET  /api/v1/topups/{id}        status (refreshes from the provider while pending)
+//!   POST /api/v1/topups/{id}/simulate   PAYMENT_BACKEND=fake only
+//!   POST /api/v1/webhooks/btcpay
+//!
+//! Account API auth: the session cookie, or `Authorization: Bearer <account number>`
+//! (for apps such as a VPN client). API keys cannot manage the account.
+//!
+//! Internal port (service-to-service, `Authorization: Bearer <SERVICE_TOKEN_x>`):
+//!   POST /v1/verify                 {credential} -> balance (no charge)
+//!   POST /v1/authorize              {credential, amount_micros} -> hold
+//!   POST /v1/holds/{id}/capture     {amount_micros} (capped at the hold)
+//!   POST /v1/holds/{id}/release
+//!   POST /v1/charge                 {credential, amount_micros} one-shot purchase
+
+use crate::config::Config;
+use crate::db::{Db, Error, MICROS_PER_CENT};
+use crate::ids::{self, Credential};
+use crate::pay::{PayStatus, Provider};
+use crate::ratelimit::Limiter;
+use axum::body::Bytes;
+use axum::extract::{ConnectInfo, Path, State};
+use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
+use axum::response::{IntoResponse, Response};
+use axum::routing::{delete, get, post};
+use axum::{Json, Router};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use std::net::SocketAddr;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
+
+pub struct App {
+    pub cfg: Config,
+    pub db: Db,
+    pub provider: Option<Provider>,
+    signup: Limiter,
+    login: Limiter,
+    topups: Limiter,
+    pub metrics: Metrics,
+}
+
+#[derive(Default)]
+pub struct Metrics {
+    pub accounts_created: AtomicU64,
+    pub logins_failed: AtomicU64,
+    pub authorize_ok: AtomicU64,
+    pub authorize_denied: AtomicU64,
+    pub captured_micros: AtomicU64,
+    pub topups_settled: AtomicU64,
+}
+
+impl App {
+    pub fn new(cfg: Config, db: Db, provider: Option<Provider>) -> Self {
+        App {
+            signup: Limiter::new(
+                Duration::from_secs(3600),
+                cfg.accounts_per_ip_per_hour,
+                cfg.accounts_global_per_hour,
+            ),
+            login: Limiter::new(Duration::from_secs(600), 20, 600),
+            topups: Limiter::new(Duration::from_secs(3600), 30, 2000),
+            cfg,
+            db,
+            provider,
+            metrics: Metrics::default(),
+        }
+    }
+}
+
+type St = State<Arc<App>>;
+
+// ── errors ──────────────────────────────────────────────────────────────────────
+
+pub struct ApiError(StatusCode, Value);
+
+impl IntoResponse for ApiError {
+    fn into_response(self) -> Response {
+        (self.0, Json(self.1)).into_response()
+    }
+}
+
+fn err(status: StatusCode, msg: &str) -> ApiError {
+    ApiError(status, json!({"error": msg}))
+}
+
+impl ApiError {
+    fn from_db(e: Error, topup_url: &str) -> Self {
+        match e {
+            Error::Unauthorized => err(StatusCode::UNAUTHORIZED, "unknown account number or key"),
+            Error::Forbidden => err(
+                StatusCode::FORBIDDEN,
+                "this key is not allowed for this service",
+            ),
+            Error::NotFound => err(StatusCode::NOT_FOUND, "not found"),
+            Error::InsufficientFunds { balance } => ApiError(
+                StatusCode::PAYMENT_REQUIRED,
+                json!({"error": "not enough credit", "balance_micros": balance, "topup_url": topup_url}),
+            ),
+            Error::BadRequest(m) => err(StatusCode::BAD_REQUEST, &m),
+            Error::Db(m) => {
+                eprintln!("db error: {m}");
+                err(StatusCode::SERVICE_UNAVAILABLE, "temporarily unavailable")
+            }
+        }
+    }
+}
+
+type R<T> = Result<T, ApiError>;
+
+fn dbe(app: &App) -> impl Fn(Error) -> ApiError + '_ {
+    move |e| ApiError::from_db(e, &app.cfg.public_url)
+}
+
+// ── helpers ─────────────────────────────────────────────────────────────────────
+
+fn bearer(h: &HeaderMap) -> Option<&str> {
+    h.get(header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| {
+            v.strip_prefix("Bearer ")
+                .or_else(|| v.strip_prefix("bearer "))
+        })
+        .map(str::trim)
+}
+
+/// Client address for rate limiting only (memory, one window). Behind cloudflared
+/// and Traefik the socket peer is a proxy, so prefer the forwarded headers.
+fn client_key(h: &HeaderMap, peer: SocketAddr) -> String {
+    let hv = |k: &str| h.get(k).and_then(|v| v.to_str().ok()).map(str::trim);
+    hv("cf-connecting-ip")
+        .or_else(|| hv("x-real-ip"))
+        .or_else(|| {
+            hv("x-forwarded-for")
+                .and_then(|v| v.split(',').next())
+                .map(str::trim)
+        })
+        .map(str::to_string)
+        .unwrap_or_else(|| peer.ip().to_string())
+}
+
+pub fn now() -> i64 {
+    crate::now()
+}
+
+const COOKIE: &str = "bs";
+
+fn sign_session(key: &[u8], account_id: &str, exp: i64) -> String {
+    let payload = format!("{account_id}.{exp}");
+    let sig = ids::hmac_hex(key, &[b"session:", payload.as_bytes()]);
+    format!("{payload}.{sig}")
+}
+
+pub fn verify_session(key: &[u8], token: &str, now: i64) -> Option<String> {
+    let (payload, sig) = token.rsplit_once('.')?;
+    let (account, exp) = payload.split_once('.')?;
+    let exp: i64 = exp.parse().ok()?;
+    let want = ids::hmac_hex(key, &[b"session:", payload.as_bytes()]);
+    (exp > now && ids::ct_eq(want.as_bytes(), sig.as_bytes())).then(|| account.to_string())
+}
+
+fn cookie_value(h: &HeaderMap, name: &str) -> Option<String> {
+    h.get_all(header::COOKIE)
+        .iter()
+        .filter_map(|v| v.to_str().ok())
+        .flat_map(|v| v.split(';'))
+        .filter_map(|c| c.trim().split_once('='))
+        .find(|(k, _)| *k == name)
+        .map(|(_, v)| v.to_string())
+}
+
+/// Mark the cookie Secure when the browser reached us over HTTPS (Cloudflare sets
+/// CF-Visitor, other proxies X-Forwarded-Proto). Plain-HTTP LAN access still works.
+fn via_https(h: &HeaderMap) -> bool {
+    let hv = |k: &str| h.get(k).and_then(|v| v.to_str().ok()).unwrap_or("");
+    hv("cf-visitor").contains("https") || hv("x-forwarded-proto").eq_ignore_ascii_case("https")
+}
+
+fn session_cookie(app: &App, h: &HeaderMap, account_id: &str) -> HeaderValue {
+    let ttl = app.cfg.session_ttl_secs;
+    let secure = if app.cfg.insecure_cookies || !via_https(h) {
+        ""
+    } else {
+        "; Secure"
+    };
+    HeaderValue::from_str(&format!(
+        "{COOKIE}={}; Path=/; Max-Age={ttl}; HttpOnly; SameSite=Strict{secure}",
+        sign_session(&app.cfg.session_key, account_id, now() + ttl)
+    ))
+    .expect("cookie header")
+}
+
+fn clear_cookie() -> HeaderValue {
+    HeaderValue::from_static("bs=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict")
+}
+
+/// Browser calls must carry this header: a cross-site form cannot set it (CSRF).
+fn require_xrw(h: &HeaderMap) -> R<()> {
+    match h.get("x-requested-with").and_then(|v| v.to_str().ok()) {
+        Some("billing") => Ok(()),
+        _ => Err(err(
+            StatusCode::FORBIDDEN,
+            "missing X-Requested-With: billing",
+        )),
+    }
+}
+
+/// The signed-in account: session cookie (browser) or `Bearer <account number>` (apps).
+async fn account(app: &App, h: &HeaderMap, mutating: bool) -> R<String> {
+    if let Some(b) = bearer(h) {
+        return match ids::parse_credential(b) {
+            Some(Credential::Account(d)) => app.db.account_by_number(&d).await.map_err(dbe(app)),
+            Some(Credential::ApiKey(_)) => Err(err(
+                StatusCode::FORBIDDEN,
+                "API keys cannot manage the account; use the account number",
+            )),
+            None => Err(err(
+                StatusCode::UNAUTHORIZED,
+                "unknown account number or key",
+            )),
+        };
+    }
+    let token = cookie_value(h, COOKIE).ok_or(err(StatusCode::UNAUTHORIZED, "not signed in"))?;
+    let id = verify_session(&app.cfg.session_key, &token, now())
+        .ok_or(err(StatusCode::UNAUTHORIZED, "session expired"))?;
+    if mutating {
+        require_xrw(h)?;
+    }
+    if !app.db.account_exists(&id).await.map_err(dbe(app))? {
+        return Err(err(StatusCode::UNAUTHORIZED, "account no longer exists"));
+    }
+    Ok(id)
+}
+
+// ── routers ─────────────────────────────────────────────────────────────────────
+
+pub fn public_router(app: Arc<App>) -> Router {
+    Router::new()
+        .route("/", get(index))
+        .route(
+            "/app.js",
+            get(|| static_file("text/javascript; charset=utf-8", APP_JS)),
+        )
+        .route(
+            "/app.css",
+            get(|| static_file("text/css; charset=utf-8", APP_CSS)),
+        )
+        .route("/healthz", get(|| async { "ok" }))
+        .route("/api/v1/config", get(public_config))
+        .route("/api/v1/accounts", post(create_account))
+        .route("/api/v1/login", post(login))
+        .route("/api/v1/logout", post(logout))
+        .route("/api/v1/me", get(me).delete(delete_me))
+        .route("/api/v1/keys", post(create_key))
+        .route("/api/v1/keys/{id}", delete(delete_key))
+        .route("/api/v1/topups", post(create_topup))
+        .route("/api/v1/topups/{id}", get(get_topup))
+        .route("/api/v1/topups/{id}/simulate", post(simulate_topup))
+        .route("/api/v1/webhooks/btcpay", post(btcpay_webhook))
+        .fallback(|| async { err(StatusCode::NOT_FOUND, "not found") })
+        .layer(axum::middleware::map_response(security_headers))
+        .with_state(app)
+}
+
+pub fn internal_router(app: Arc<App>) -> Router {
+    Router::new()
+        .route("/healthz", get(|| async { "ok" }))
+        .route("/readyz", get(readyz))
+        .route("/metrics", get(metrics))
+        .route("/v1/verify", post(verify))
+        .route("/v1/authorize", post(authorize))
+        .route("/v1/holds/{id}/capture", post(capture))
+        .route("/v1/holds/{id}/release", post(release))
+        .route("/v1/charge", post(charge))
+        .fallback(|| async { err(StatusCode::NOT_FOUND, "not found") })
+        .with_state(app)
+}
+
+async fn security_headers(mut r: Response) -> Response {
+    let h = r.headers_mut();
+    h.insert(
+        header::CONTENT_SECURITY_POLICY,
+        HeaderValue::from_static(
+            "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; \
+             form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+        ),
+    );
+    h.insert(
+        "x-content-type-options",
+        HeaderValue::from_static("nosniff"),
+    );
+    h.insert("referrer-policy", HeaderValue::from_static("no-referrer"));
+    h.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    r
+}
+
+const INDEX_HTML: &str = include_str!("../static/index.html");
+const APP_JS: &str = include_str!("../static/app.js");
+const APP_CSS: &str = include_str!("../static/app.css");
+
+async fn index() -> Response {
+    static_file("text/html; charset=utf-8", INDEX_HTML).await
+}
+async fn static_file(ct: &'static str, body: &'static str) -> Response {
+    ([(header::CONTENT_TYPE, ct)], body).into_response()
+}
+
+// ── public handlers ─────────────────────────────────────────────────────────────
+
+async fn public_config(State(app): St) -> Json<Value> {
+    Json(json!({
+        "payments": app.provider.as_ref().map(|p| p.name()),
+        "presets_cents": app.cfg.topup_presets,
+        "min_cents": app.cfg.topup_min_cents,
+        "max_cents": app.cfg.topup_max_cents,
+        "currency": "USD",
+    }))
+}
+
+async fn create_account(
+    State(app): St,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    h: HeaderMap,
+) -> R<Response> {
+    require_xrw(&h)?;
+    if !app.signup.allow(&client_key(&h, peer)) {
+        return Err(err(
+            StatusCode::TOO_MANY_REQUESTS,
+            "too many new accounts, try again later",
+        ));
+    }
+    let (id, number) = app.db.create_account().await.map_err(dbe(&app))?;
+    app.metrics.accounts_created.fetch_add(1, Ordering::Relaxed);
+    Ok((
+        StatusCode::CREATED,
+        [(header::SET_COOKIE, session_cookie(&app, &h, &id))],
+        Json(json!({"account_number": ids::format_account_number(&number)})),
+    )
+        .into_response())
+}
+
+#[derive(Deserialize)]
+struct Login {
+    account_number: String,
+}
+
+async fn login(
+    State(app): St,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    h: HeaderMap,
+    Json(b): Json<Login>,
+) -> R<Response> {
+    require_xrw(&h)?;
+    if !app.login.allow(&client_key(&h, peer)) {
+        return Err(err(
+            StatusCode::TOO_MANY_REQUESTS,
+            "too many attempts, wait a few minutes",
+        ));
+    }
+    let digits = ids::normalize_account_number(&b.account_number).ok_or(err(
+        StatusCode::BAD_REQUEST,
+        "an account number has 16 digits",
+    ))?;
+    match app.db.account_by_number(&digits).await {
+        Ok(id) => Ok((
+            [(header::SET_COOKIE, session_cookie(&app, &h, &id))],
+            Json(json!({"ok": true})),
+        )
+            .into_response()),
+        Err(e) => {
+            app.metrics.logins_failed.fetch_add(1, Ordering::Relaxed);
+            Err(ApiError::from_db(e, &app.cfg.public_url))
+        }
+    }
+}
+
+async fn logout() -> Response {
+    (
+        [(header::SET_COOKIE, clear_cookie())],
+        Json(json!({"ok": true})),
+    )
+        .into_response()
+}
+
+async fn me(State(app): St, h: HeaderMap) -> R<Json<Value>> {
+    let id = account(&app, &h, false).await?;
+    let e = dbe(&app);
+    let balance = app.db.balance(&id).await.map_err(&e)?;
+    Ok(Json(json!({
+        "balance_micros": balance,
+        "keys": app.db.list_api_keys(&id).await.map_err(&e)?,
+        "topups": app.db.list_payments(&id).await.map_err(&e)?,
+        "services": app.cfg.service_tokens.keys().collect::<Vec<_>>(),
+    })))
+}
+
+async fn delete_me(State(app): St, h: HeaderMap) -> R<Response> {
+    let id = account(&app, &h, true).await?;
+    let forfeited = app.db.delete_account(&id).await.map_err(dbe(&app))?;
+    Ok((
+        [(header::SET_COOKIE, clear_cookie())],
+        Json(json!({"deleted": true, "forfeited_micros": forfeited})),
+    )
+        .into_response())
+}
+
+#[derive(Deserialize)]
+struct NewKey {
+    #[serde(default)]
+    label: String,
+    #[serde(default)]
+    services: Vec<String>,
+}
+
+async fn create_key(State(app): St, h: HeaderMap, Json(b): Json<NewKey>) -> R<Json<Value>> {
+    let id = account(&app, &h, true).await?;
+    let label: String = b
+        .label
+        .chars()
+        .filter(|c| !c.is_control())
+        .take(40)
+        .collect();
+    for s in &b.services {
+        if !app.cfg.service_tokens.contains_key(s) {
+            return Err(err(
+                StatusCode::BAD_REQUEST,
+                &format!("unknown service {s}"),
+            ));
+        }
+    }
+    let (kid, key) = app
+        .db
+        .create_api_key(&id, &label, &b.services)
+        .await
+        .map_err(dbe(&app))?;
+    Ok(Json(
+        json!({"id": kid, "api_key": key, "label": label, "services": b.services}),
+    ))
+}
+
+async fn delete_key(State(app): St, h: HeaderMap, Path(kid): Path<String>) -> R<Json<Value>> {
+    let id = account(&app, &h, true).await?;
+    app.db.delete_api_key(&id, &kid).await.map_err(dbe(&app))?;
+    Ok(Json(json!({"deleted": true})))
+}
+
+#[derive(Deserialize)]
+struct NewTopup {
+    amount_cents: i64,
+}
+
+async fn create_topup(
+    State(app): St,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    h: HeaderMap,
+    Json(b): Json<NewTopup>,
+) -> R<Json<Value>> {
+    let id = account(&app, &h, true).await?;
+    let p = app.provider.as_ref().ok_or(err(
+        StatusCode::SERVICE_UNAVAILABLE,
+        "payments are not set up yet",
+    ))?;
+    if b.amount_cents < app.cfg.topup_min_cents || b.amount_cents > app.cfg.topup_max_cents {
+        return Err(err(
+            StatusCode::BAD_REQUEST,
+            &format!(
+                "amount must be between {} and {} cents",
+                app.cfg.topup_min_cents, app.cfg.topup_max_cents
+            ),
+        ));
+    }
+    if !app.topups.allow(&client_key(&h, peer)) {
+        return Err(err(
+            StatusCode::TOO_MANY_REQUESTS,
+            "too many top-ups, try again later",
+        ));
+    }
+    let pid = ids::random_id("pay_");
+    let redirect = format!("{}/#paid={pid}", app.cfg.public_url);
+    let co = p
+        .create(&pid, b.amount_cents, &redirect)
+        .await
+        .map_err(|e| {
+            eprintln!("payment backend: {e}");
+            err(
+                StatusCode::BAD_GATEWAY,
+                "the payment provider is unavailable, try again shortly",
+            )
+        })?;
+    app.db
+        .insert_payment(
+            &pid,
+            &id,
+            p.name(),
+            &co.external_id,
+            b.amount_cents * MICROS_PER_CENT,
+            Some(&co.checkout_url),
+            co.expires_at,
+        )
+        .await
+        .map_err(dbe(&app))?;
+    Ok(Json(
+        json!({"id": pid, "checkout_url": co.checkout_url, "status": "pending"}),
+    ))
+}
+
+/// Ask the provider about one payment and settle / expire it. Shared by the poller.
+pub async fn refresh_payment(
+    app: &App,
+    provider: &str,
+    external_id: &str,
+) -> Result<PayStatus, String> {
+    let p = app
+        .provider
+        .as_ref()
+        .filter(|p| p.name() == provider)
+        .ok_or("provider not configured")?;
+    let st = p.status(external_id).await?;
+    match st {
+        PayStatus::Paid => {
+            if app
+                .db
+                .settle_payment(provider, external_id)
+                .await
+                .map_err(|e| format!("{e:?}"))?
+            {
+                app.metrics.topups_settled.fetch_add(1, Ordering::Relaxed);
+            }
+        }
+        PayStatus::Expired => app
+            .db
+            .expire_payment(provider, external_id)
+            .await
+            .map_err(|e| format!("{e:?}"))?,
+        PayStatus::Pending => {}
+    }
+    Ok(st)
+}
+
+async fn get_topup(State(app): St, h: HeaderMap, Path(pid): Path<String>) -> R<Json<Value>> {
+    let id = account(&app, &h, false).await?;
+    let mut p = app.db.payment(&id, &pid).await.map_err(dbe(&app))?;
+    if p.status == "pending" {
+        let (prov, ext) = app.db.payment_external(&pid).await.map_err(dbe(&app))?;
+        if let Err(e) = refresh_payment(&app, &prov, &ext).await {
+            eprintln!("refresh {pid}: {e}");
+        }
+        p = app.db.payment(&id, &pid).await.map_err(dbe(&app))?;
+    }
+    Ok(Json(json!(p)))
+}
+
+async fn simulate_topup(State(app): St, h: HeaderMap, Path(pid): Path<String>) -> R<Json<Value>> {
+    let id = account(&app, &h, true).await?;
+    let Some(Provider::Fake(f)) = app.provider.as_ref() else {
+        return Err(err(StatusCode::NOT_FOUND, "not found"));
+    };
+    app.db.payment(&id, &pid).await.map_err(dbe(&app))?;
+    let (prov, ext) = app.db.payment_external(&pid).await.map_err(dbe(&app))?;
+    f.simulate(&ext);
+    refresh_payment(&app, &prov, &ext)
+        .await
+        .map_err(|e| err(StatusCode::BAD_GATEWAY, &e))?;
+    Ok(Json(json!(
+        app.db.payment(&id, &pid).await.map_err(dbe(&app))?
+    )))
+}
+
+async fn btcpay_webhook(State(app): St, h: HeaderMap, body: Bytes) -> R<Json<Value>> {
+    let p = app
+        .provider
+        .as_ref()
+        .filter(|p| p.name() == "btcpay")
+        .ok_or(err(StatusCode::NOT_FOUND, "not found"))?;
+    let hook = p
+        .verify_webhook(&h, &body)
+        .map_err(|e| err(StatusCode::UNAUTHORIZED, &e))?;
+    let Some(hook) = hook else {
+        return Ok(Json(json!({"ignored": true})));
+    };
+    if !hook.event_id.is_empty()
+        && !app
+            .db
+            .first_delivery("btcpay", &hook.event_id)
+            .await
+            .map_err(dbe(&app))?
+    {
+        return Ok(Json(json!({"duplicate": true})));
+    }
+    // Never trust the webhook body for money: re-read the invoice from BTCPay.
+    let st = refresh_payment(&app, "btcpay", &hook.external_id)
+        .await
+        .map_err(|e| err(StatusCode::BAD_GATEWAY, &e))?;
+    Ok(Json(json!({"status": format!("{st:?}")})))
+}
+
+// ── internal (service) handlers ─────────────────────────────────────────────────
+
+fn service(app: &App, h: &HeaderMap) -> R<String> {
+    let got = bearer(h).unwrap_or("");
+    app.cfg
+        .service_tokens
+        .iter()
+        .find(|(_, t)| ids::ct_eq(t.as_bytes(), got.as_bytes()))
+        .map(|(s, _)| s.clone())
+        .ok_or(err(StatusCode::UNAUTHORIZED, "unknown service token"))
+}
+
+#[derive(Deserialize)]
+struct CredReq {
+    credential: String,
+    #[serde(default)]
+    amount_micros: i64,
+}
+
+async fn resolve(app: &App, svc: &str, cred: &str) -> R<String> {
+    let c = ids::parse_credential(cred).ok_or(err(
+        StatusCode::UNAUTHORIZED,
+        "unknown account number or key",
+    ))?;
+    app.db.resolve(&c, svc).await.map_err(dbe(app))
+}
+
+async fn verify(State(app): St, h: HeaderMap, Json(b): Json<CredReq>) -> R<Json<Value>> {
+    let svc = service(&app, &h)?;
+    let id = resolve(&app, &svc, &b.credential).await?;
+    let bal = app.db.balance(&id).await.map_err(dbe(&app))?;
+    Ok(Json(
+        json!({"balance_micros": bal, "topup_url": app.cfg.public_url}),
+    ))
+}
+
+async fn authorize(State(app): St, h: HeaderMap, Json(b): Json<CredReq>) -> R<Json<Value>> {
+    let svc = service(&app, &h)?;
+    let r = async {
+        let id = resolve(&app, &svc, &b.credential).await?;
+        app.db
+            .hold(&id, &svc, b.amount_micros, app.cfg.hold_ttl_secs)
+            .await
+            .map_err(dbe(&app))
+    }
+    .await;
+    match r {
+        Ok(hold) => {
+            app.metrics.authorize_ok.fetch_add(1, Ordering::Relaxed);
+            Ok(Json(
+                json!({"hold_id": hold.id, "held_micros": hold.amount, "balance_micros": hold.balance}),
+            ))
+        }
+        Err(e) => {
+            app.metrics.authorize_denied.fetch_add(1, Ordering::Relaxed);
+            Err(e)
+        }
+    }
+}
+
+#[derive(Deserialize)]
+struct CaptureReq {
+    amount_micros: i64,
+}
+
+async fn capture(
+    State(app): St,
+    h: HeaderMap,
+    Path(hid): Path<String>,
+    Json(b): Json<CaptureReq>,
+) -> R<Json<Value>> {
+    let svc = service(&app, &h)?;
+    let (charged, bal) = app
+        .db
+        .capture(&hid, &svc, b.amount_micros)
+        .await
+        .map_err(dbe(&app))?;
+    app.metrics
+        .captured_micros
+        .fetch_add(charged as u64, Ordering::Relaxed);
+    Ok(Json(
+        json!({"charged_micros": charged, "balance_micros": bal}),
+    ))
+}
+
+async fn release(State(app): St, h: HeaderMap, Path(hid): Path<String>) -> R<Json<Value>> {
+    let svc = service(&app, &h)?;
+    let (_, bal) = app.db.capture(&hid, &svc, 0).await.map_err(dbe(&app))?;
+    Ok(Json(json!({"charged_micros": 0, "balance_micros": bal})))
+}
+
+async fn charge(State(app): St, h: HeaderMap, Json(b): Json<CredReq>) -> R<Json<Value>> {
+    let svc = service(&app, &h)?;
+    let id = resolve(&app, &svc, &b.credential).await?;
+    let bal = app
+        .db
+        .charge(&id, &svc, b.amount_micros)
+        .await
+        .map_err(dbe(&app))?;
+    app.metrics
+        .captured_micros
+        .fetch_add(b.amount_micros as u64, Ordering::Relaxed);
+    Ok(Json(
+        json!({"charged_micros": b.amount_micros, "balance_micros": bal}),
+    ))
+}
+
+async fn readyz(State(app): St) -> Response {
+    match app.db.trial_balance().await {
+        Ok(0) => "ok".into_response(),
+        Ok(n) => (
+            StatusCode::SERVICE_UNAVAILABLE,
+            format!("ledger out of balance by {n}"),
+        )
+            .into_response(),
+        Err(e) => (
+            StatusCode::SERVICE_UNAVAILABLE,
+            format!("database unavailable: {e:?}"),
+        )
+            .into_response(),
+    }
+}
+
+async fn metrics(State(app): St) -> String {
+    let m = &app.metrics;
+    let g = |a: &AtomicU64| a.load(Ordering::Relaxed);
+    format!(
+        "# TYPE billing_accounts_created_total counter\nbilling_accounts_created_total {}\n\
+         # TYPE billing_logins_failed_total counter\nbilling_logins_failed_total {}\n\
+         # TYPE billing_authorize_total counter\nbilling_authorize_total{{result=\"ok\"}} {}\nbilling_authorize_total{{result=\"denied\"}} {}\n\
+         # TYPE billing_captured_micros_total counter\nbilling_captured_micros_total {}\n\
+         # TYPE billing_topups_settled_total counter\nbilling_topups_settled_total {}\n",
+        g(&m.accounts_created),
+        g(&m.logins_failed),
+        g(&m.authorize_ok),
+        g(&m.authorize_denied),
+        g(&m.captured_micros),
+        g(&m.topups_settled),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sessions() {
+        let t = sign_session(b"k", "acc_1", 100);
+        assert_eq!(verify_session(b"k", &t, 50).as_deref(), Some("acc_1"));
+        assert!(verify_session(b"k", &t, 101).is_none());
+        assert!(verify_session(b"other", &t, 50).is_none());
+        assert!(verify_session(b"k", &t.replace("acc_1", "acc_2"), 50).is_none());
+    }
+
+    #[test]
+    fn cookies_and_bearer() {
+        let mut h = HeaderMap::new();
+        h.insert(header::COOKIE, "a=1; bs=tok; c=3".parse().unwrap());
+        h.insert(header::AUTHORIZATION, "Bearer  bk_x ".parse().unwrap());
+        assert_eq!(cookie_value(&h, "bs").as_deref(), Some("tok"));
+        assert_eq!(bearer(&h), Some("bk_x"));
+        let peer: SocketAddr = "10.0.0.1:1".parse().unwrap();
+        assert_eq!(client_key(&h, peer), "10.0.0.1");
+        h.insert("x-forwarded-for", "1.2.3.4, 10.0.0.2".parse().unwrap());
+        assert_eq!(client_key(&h, peer), "1.2.3.4");
+    }
+}

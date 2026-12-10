@@ -1,0 +1,226 @@
+//! BTCPay Server (Greenfield API), adapted from services/product-research.
+//!
+//! Invoices are priced in USD; BTCPay quotes BTC / sats / USDT at checkout time.
+//! API key permissions: `btcpay.store.cancreateinvoice` + `btcpay.store.canviewinvoices`.
+//! Webhook: POST {PUBLIC_URL}/api/v1/webhooks/btcpay, events InvoiceSettled,
+//! InvoiceExpired, InvoiceInvalid, secret = BTCPAY_WEBHOOK_SECRET.
+//!
+//! Privacy: BTCPay only ever sees our random payment id (`orderId`). No account id,
+//! no email (buyer email collection is switched off per invoice).
+
+use super::{Checkout, PayStatus, Webhook};
+use crate::ids::ct_eq;
+use axum::http::HeaderMap;
+use hmac::{Hmac, Mac};
+use serde_json::{Value, json};
+use sha2::Sha256;
+use std::time::Duration;
+
+pub struct BtcPay {
+    url: String,
+    store: String,
+    key: String,
+    webhook_secret: Option<String>,
+    http: reqwest::Client,
+}
+
+pub fn cents_to_decimal(c: i64) -> String {
+    format!("{}.{:02}", c / 100, c % 100)
+}
+
+impl BtcPay {
+    pub fn new(cfg: &crate::config::Config) -> Result<Self, String> {
+        Ok(BtcPay {
+            url: cfg
+                .btcpay_url
+                .clone()
+                .ok_or("PAYMENT_BACKEND=btcpay needs BTCPAY_URL")?,
+            store: cfg
+                .btcpay_store_id
+                .clone()
+                .ok_or("PAYMENT_BACKEND=btcpay needs BTCPAY_STORE_ID")?,
+            key: cfg
+                .btcpay_api_key
+                .clone()
+                .ok_or("PAYMENT_BACKEND=btcpay needs BTCPAY_API_KEY")?,
+            webhook_secret: cfg.btcpay_webhook_secret.clone(),
+            http: reqwest::Client::builder()
+                .timeout(Duration::from_secs(20))
+                .connect_timeout(Duration::from_secs(5))
+                .user_agent("billing")
+                .build()
+                .map_err(|e| e.to_string())?,
+        })
+    }
+
+    async fn req(
+        &self,
+        method: reqwest::Method,
+        path: &str,
+        body: Option<Value>,
+    ) -> Result<Value, String> {
+        let mut r = self
+            .http
+            .request(
+                method,
+                format!("{}/api/v1/stores/{}{path}", self.url, self.store),
+            )
+            .header("Authorization", format!("token {}", self.key));
+        if let Some(b) = body {
+            r = r.json(&b);
+        }
+        let r = r.send().await.map_err(|e| format!("btcpay: {e}"))?;
+        let st = r.status();
+        let v: Value = r.json().await.unwrap_or(Value::Null);
+        if !st.is_success() {
+            return Err(format!("btcpay {path}: {st} {v}"));
+        }
+        Ok(v)
+    }
+
+    pub async fn create(
+        &self,
+        reference: &str,
+        usd_cents: i64,
+        redirect: &str,
+    ) -> Result<Checkout, String> {
+        let inv = self
+            .req(
+                reqwest::Method::POST,
+                "/invoices",
+                Some(json!({
+                    "amount": cents_to_decimal(usd_cents),
+                    "currency": "USD",
+                    "metadata": {"orderId": reference, "itemDesc": "Account credit"},
+                    "checkout": {
+                        "expirationMinutes": 60,
+                        "redirectURL": redirect,
+                        "redirectAutomatically": true,
+                        "requiresRefundEmail": false
+                    }
+                })),
+            )
+            .await?;
+        Ok(Checkout {
+            external_id: inv["id"]
+                .as_str()
+                .ok_or("btcpay returned no invoice id")?
+                .into(),
+            checkout_url: inv["checkoutLink"]
+                .as_str()
+                .ok_or("btcpay returned no checkoutLink")?
+                .into(),
+            expires_at: inv["expirationTime"]
+                .as_i64()
+                .unwrap_or(crate::now() + 3600),
+        })
+    }
+
+    pub async fn status(&self, external_id: &str) -> Result<PayStatus, String> {
+        if !external_id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+        {
+            return Err("bad invoice id".into());
+        }
+        let v = self
+            .req(
+                reqwest::Method::GET,
+                &format!("/invoices/{external_id}"),
+                None,
+            )
+            .await?;
+        Ok(parse_status(&v))
+    }
+
+    pub fn verify_webhook(
+        &self,
+        headers: &HeaderMap,
+        body: &[u8],
+    ) -> Result<Option<Webhook>, String> {
+        let secret = self
+            .webhook_secret
+            .as_deref()
+            .ok_or("BTCPAY_WEBHOOK_SECRET not set")?;
+        verify_webhook(secret, headers, body)
+    }
+}
+
+pub fn parse_status(v: &Value) -> PayStatus {
+    match v["status"].as_str() {
+        Some("Settled") => PayStatus::Paid,
+        Some("Expired" | "Invalid") => PayStatus::Expired,
+        _ => PayStatus::Pending,
+    }
+}
+
+pub fn verify_webhook(
+    secret: &str,
+    headers: &HeaderMap,
+    body: &[u8],
+) -> Result<Option<Webhook>, String> {
+    let sig = headers
+        .get("btcpay-sig")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
+    let got = hex::decode(sig.trim_start_matches("sha256=")).map_err(|_| "bad BTCPay-Sig")?;
+    let mut m = Hmac::<Sha256>::new_from_slice(secret.as_bytes()).map_err(|e| e.to_string())?;
+    m.update(body);
+    if !ct_eq(&m.finalize().into_bytes(), &got) {
+        return Err("BTCPay-Sig mismatch".into());
+    }
+    let v: Value = serde_json::from_slice(body).map_err(|e| e.to_string())?;
+    if !matches!(
+        v["type"].as_str(),
+        Some("InvoiceSettled" | "InvoiceExpired" | "InvoiceInvalid" | "InvoicePaymentSettled")
+    ) {
+        return Ok(None);
+    }
+    Ok(Some(Webhook {
+        event_id: v["deliveryId"].as_str().unwrap_or_default().into(),
+        external_id: v["invoiceId"].as_str().unwrap_or_default().into(),
+    }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn decimals() {
+        assert_eq!(cents_to_decimal(500), "5.00");
+        assert_eq!(cents_to_decimal(1234), "12.34");
+        assert_eq!(cents_to_decimal(7), "0.07");
+    }
+
+    #[test]
+    fn webhook_signature() {
+        let body = br#"{"type":"InvoiceSettled","deliveryId":"d1","invoiceId":"inv1"}"#;
+        let mut m = Hmac::<Sha256>::new_from_slice(b"s3cret").unwrap();
+        m.update(body);
+        let mut h = HeaderMap::new();
+        h.insert(
+            "btcpay-sig",
+            format!("sha256={}", hex::encode(m.finalize().into_bytes()))
+                .parse()
+                .unwrap(),
+        );
+        let w = verify_webhook("s3cret", &h, body).unwrap().unwrap();
+        assert_eq!(w.external_id, "inv1");
+        assert!(verify_webhook("other", &h, body).is_err());
+        assert!(verify_webhook("s3cret", &h, b"{}").is_err());
+    }
+
+    #[test]
+    fn statuses() {
+        assert_eq!(parse_status(&json!({"status": "Settled"})), PayStatus::Paid);
+        assert_eq!(
+            parse_status(&json!({"status": "Processing"})),
+            PayStatus::Pending
+        );
+        assert_eq!(
+            parse_status(&json!({"status": "Expired"})),
+            PayStatus::Expired
+        );
+    }
+}

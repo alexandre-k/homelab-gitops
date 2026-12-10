@@ -1,0 +1,23 @@
+# Two ports on purpose:
+#   http (80)     portal + account API; the only port the LAN ingress and the
+#                 pay.<zone> tunnel route point at.
+#   internal (8081) service-to-service API (authorize / capture / charge) and
+#                 metrics; never routed, reachable only by namespaces that
+#                 networkpolicy.yaml lists.
+apiVersion: v1
+kind: Service
+metadata:
+  name: billing
+  namespace: billing
+  labels:
+    app.kubernetes.io/name: billing
+spec:
+  selector:
+    app.kubernetes.io/name: billing
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+    - name: internal
+      port: 8081
+      targetPort: internal

@@ -1,0 +1,20 @@
+# LAN entry point to the portal: http://billing.home.arpa (port 80 only; the
+# internal API is not routable). Public access: pay.<zone> in apps/cloudflare.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: billing-lan
+  namespace: billing
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: billing.home.arpa
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: billing
+                port:
+                  number: 80

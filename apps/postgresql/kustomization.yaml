@@ -6,4 +6,5 @@ resources:
 - namespace.yaml
 - immich-db-role.sops.yaml
 - martin-db-role.sops.yaml
+- billing-db-role.sops.yaml
 - networkpolicy.yaml

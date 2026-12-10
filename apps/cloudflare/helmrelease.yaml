@@ -60,9 +60,19 @@ spec:
         service: http://continuwuity.matrix.svc.cluster.local:8008
       - hostname: hermes.packetwraith.site
         service: http://hermes-agent.hermes-agent.svc.cluster.local:8008
-      - hostname: llama.packetwraith.site
+      # llama.packetwraith.site (unauthenticated llama-swap) was removed: llama-swap is
+      # reachable only through the billing-gated llm.<zone> below, and
+      # apps/llama-swap/networkpolicy.yaml refuses every other client.
+      # Prepaid billing portal: anonymous account numbers, top-ups, API keys
+      # (apps/billing, docs/08-billing.md). Only the portal port is routed.
+      - hostname: pay.packetwraith.site
         edge: true   # via Traefik: access logs feed sec-sentinel
-        service: http://llama-swap.ai.svc.cluster.local:9931
+        service: http://billing.billing.svc.cluster.local:80
+      # Pay-as-you-go OpenAI-compatible API on llama-swap (llm-gateway → billing);
+      # /internal/* is never served here.
+      - hostname: llm.packetwraith.site
+        edge: true   # via Traefik: access logs feed sec-sentinel
+        service: http://llm-gateway.ai-bridge.svc.cluster.local:80
       # ── Opt-in, ready to toggle: uncomment a block, commit, merge. ────────────
       # product-research billable API + MCP. The web UI stays blocked for tunnel
       # traffic (404) unless ENABLE_PUBLIC_UI=true in apps/product-research/configmap.yaml.
@@ -70,8 +80,3 @@ spec:
       # - hostname: research.packetwraith.site
       #   edge: true   # via Traefik: access logs feed sec-sentinel
       #   service: http://product-research.product-research.svc.cluster.local:80
-      # Authenticated llama-swap on the workstation (Bearer LLM_PROXY_API_KEY from
-      # apps/ai-bridge/llm-gateway-secrets.sops.yaml); /internal/* is never served here.
-      # - hostname: llm.packetwraith.site
-      #   edge: true   # via Traefik: access logs feed sec-sentinel
-      #   service: http://llm-gateway.ai-bridge.svc.cluster.local:80

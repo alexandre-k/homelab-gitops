@@ -203,6 +203,8 @@ pub struct GatewayConfig {
     pub probe_hostnames: Vec<String>,
     pub probe_subnet_scan: bool,
     pub public_host_suffixes: Vec<String>,
+    /// Pay-as-you-go through the shared billing service (None = owner key only).
+    pub meter: Option<crate::metering::MeterConfig>,
 }
 
 impl GatewayConfig {
@@ -226,6 +228,22 @@ impl GatewayConfig {
             probe_hostnames: list("PROBE_HOSTNAMES", ""),
             probe_subnet_scan: b("PROBE_SUBNET_SCAN", false),
             public_host_suffixes: list("PUBLIC_HOST_SUFFIXES", ""),
+            meter: match (opt("BILLING_URL"), opt("BILLING_SERVICE_TOKEN")) {
+                (Some(url), Some(token)) if token.len() >= 24 => {
+                    let prices = crate::metering::Prices::parse(&s("LLM_PRICES", ""))
+                        .unwrap_or_else(|e| panic!("{e}"));
+                    Some(crate::metering::MeterConfig {
+                        billing_url: url.trim_end_matches('/').to_string(),
+                        service_token: token,
+                        topup_url: s("BILLING_PUBLIC_URL", "the billing portal"),
+                        prices,
+                        max_output_tokens: n("LLM_MAX_OUTPUT_TOKENS", 4096u64).max(1),
+                        request_fee_micros: n("LLM_REQUEST_FEE_MICROS", 0i64).max(0),
+                        max_body_bytes: n("LLM_MAX_BODY_BYTES", 8usize << 20),
+                    })
+                }
+                _ => None,
+            },
         }
     }
 }

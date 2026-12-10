@@ -248,24 +248,13 @@ an unchanged address every 5 minutes to repair drift. `--force` pushes now, and
 - Use the in-cluster `llama-swap` (`apps/llama-swap`) instead: set
   `LLM_BASE_URL: http://llama-swap.ai.svc.cluster.local:9931` and add an egress rule to the `ai` namespace.
 
-### `llm.<zone>`: authenticated public access to llama-swap
+### `llm.<zone>`: pay-as-you-go access to llama-swap
 
-1. In `apps/cloudflare/helmrelease.yaml`, uncomment the `llm.packetwraith.site` route
-   (cloudflared → Traefik → `llm-gateway` → `llama-swap-upstream`).
-2. Hand out the key: `just pr-secret LLM_PROXY_API_KEY`.
-3. Any OpenAI client works:
-   ```bash
-   curl https://llm.packetwraith.site/v1/chat/completions -H "Authorization: Bearer $KEY" \
-     -H 'Content-Type: application/json' -d '{"model":"qwen3-8b","messages":[{"role":"user","content":"hi"}]}'
-   ```
-   Only `/v1/*` is proxied. Requests without the key get 401. The client's
-   `Authorization`, cookies and `CF-*` headers are stripped before llama-swap, and
-   token streams pass straight through.
+`llm.packetwraith.site` is on and metered by the shared billing service: customers use
+an API key or account number from `pay.packetwraith.site`. The old unauthenticated
+`llama.packetwraith.site` route is gone. See [08 · Billing](08-billing.md#llama-swap-behind-billing).
 
-> ⚠️ The existing `llama.packetwraith.site` route exposes the in-cluster `llama-swap`
-> (`ai` namespace) **without authentication**. Consider removing it once
-> `llm.<zone>` is in use.
-
+The owner key still works unmetered: `just pr-secret LLM_PROXY_API_KEY`.
 Rotate the key with `just rotate-secret llm-proxy-api-key`; clients must be updated.
 
 ---

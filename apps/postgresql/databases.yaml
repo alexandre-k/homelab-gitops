@@ -33,3 +33,16 @@ spec:
   extensions:
     - name: postgis
       ensure: present
+---
+# Shared prepaid billing ledger (apps/billing). No extensions: plain SQL so it
+# moves to Cloud SQL / AlloyDB / any managed Postgres unchanged.
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: billing
+  namespace: postgresql
+spec:
+  cluster:
+    name: postgres
+  name: billing
+  owner: billing

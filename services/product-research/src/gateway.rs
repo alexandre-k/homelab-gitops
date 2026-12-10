@@ -1,8 +1,13 @@
 //! `product-research gateway` — runs in the `ai-bridge` namespace as `llm-gateway`.
 //!
-//!  1. Authenticated LLM proxy: `/v1/*` → llama-swap-upstream (selectorless Service
-//!     whose EndpointSlice points at the workstation). Requires
-//!     `Authorization: Bearer $LLM_PROXY_API_KEY`; fails closed when unset.
+//!  1. LLM proxy: `/v1/*` → llama-swap-upstream (selectorless Service whose
+//!     EndpointSlice points at the workstation, or LLM_UPSTREAM_URL). Two ways in:
+//!     - `Bearer $LLM_PROXY_API_KEY`: the owner key, unmetered, every /v1 path;
+//!     - any other bearer (billing API key or account number) when BILLING_URL is
+//!       set: pay-as-you-go, see metering.rs. Only /v1/models, /v1/chat/completions,
+//!       /v1/completions and /v1/embeddings are served that way.
+//!
+//!     Fails closed when neither is configured.
 //!  2. `POST /internal/update-upstream` (LAN only, never via the tunnel): HMAC-signed
 //!     heartbeat from scripts/sync-llm-endpoint.sh; validates the new IP against
 //!     ALLOWED_UPSTREAM_CIDRS, probes it, then patches the EndpointSlice.
@@ -41,7 +46,9 @@ pub struct Gw {
     pub proxied: AtomicU64,
     pub denied: AtomicU64,
     pub updates: AtomicU64,
+    pub metered: AtomicU64,
     state: Mutex<Value>,
+    billing: Option<Arc<crate::metering::Billing>>,
 }
 
 pub fn parse_cidr(c: &str) -> Option<(Ipv4Addr, u8)> {
@@ -113,11 +120,16 @@ impl Gw {
                 .build()
                 .expect("client"),
             k8s,
+            billing: cfg
+                .meter
+                .clone()
+                .map(|m| Arc::new(crate::metering::Billing::new(m))),
             cfg,
             seen_sigs: Mutex::new(VecDeque::new()),
             proxied: AtomicU64::new(0),
             denied: AtomicU64::new(0),
             updates: AtomicU64::new(0),
+            metered: AtomicU64::new(0),
             state: Mutex::new(json!({})),
         }
     }
@@ -293,8 +305,9 @@ pub fn router(gw: Arc<Gw>) -> Router {
 
 async fn metrics(State(gw): State<Arc<Gw>>) -> String {
     format!(
-        "# TYPE llm_gateway_requests_total counter\nllm_gateway_requests_total{{result=\"proxied\"}} {}\nllm_gateway_requests_total{{result=\"denied\"}} {}\n# TYPE llm_gateway_upstream_updates_total counter\nllm_gateway_upstream_updates_total {}\n",
+        "# TYPE llm_gateway_requests_total counter\nllm_gateway_requests_total{{result=\"proxied\"}} {}\nllm_gateway_requests_total{{result=\"metered\"}} {}\nllm_gateway_requests_total{{result=\"denied\"}} {}\n# TYPE llm_gateway_upstream_updates_total counter\nllm_gateway_upstream_updates_total {}\n",
         gw.proxied.load(Ordering::Relaxed),
+        gw.metered.load(Ordering::Relaxed),
         gw.denied.load(Ordering::Relaxed),
         gw.updates.load(Ordering::Relaxed)
     )
@@ -405,68 +418,234 @@ const HOP: [&str; 9] = [
     "host",
 ];
 
+fn oai_error(status: StatusCode, msg: &str, kind: &str) -> Response {
+    (
+        status,
+        Json(json!({"error": {"message": msg, "type": kind, "code": kind}})),
+    )
+        .into_response()
+}
+
 async fn proxy(State(gw): State<Arc<Gw>>, req: Request) -> Response {
-    let Some(want) = gw.cfg.proxy_api_key.as_deref() else {
+    let got = crate::app::bearer(req.headers()).unwrap_or("").to_string();
+    if let Some(want) = gw.cfg.proxy_api_key.as_deref()
+        && ct_eq(&got, want)
+    {
+        let (parts, body) = req.into_parts();
+        let stream = body.into_data_stream().map_err(std::io::Error::other);
+        return match gw
+            .forward(&parts, reqwest::Body::wrap_stream(stream), true)
+            .await
+        {
+            Ok(r) => passthrough(r),
+            Err(e) => e,
+        };
+    }
+    if let Some(billing) = gw.billing.clone() {
+        return metered(gw, billing, req, got).await;
+    }
+    gw.denied.fetch_add(1, Ordering::Relaxed);
+    if gw.cfg.proxy_api_key.is_none() {
         return (
             StatusCode::SERVICE_UNAVAILABLE,
-            "LLM proxy disabled: LLM_PROXY_API_KEY not set",
-        )
-            .into_response();
-    };
-    let got = crate::app::bearer(req.headers()).unwrap_or("");
-    if !ct_eq(got, want) {
-        gw.denied.fetch_add(1, Ordering::Relaxed);
-        return (
-            StatusCode::UNAUTHORIZED,
-            [("www-authenticate", "Bearer")],
-            Json(json!({"error": {"message": "invalid API key", "type": "invalid_request_error"}})),
+            "LLM proxy disabled: neither LLM_PROXY_API_KEY nor BILLING_URL is set",
         )
             .into_response();
     }
-    let (parts, body) = req.into_parts();
-    let path_q = parts
-        .uri
-        .path_and_query()
-        .map(|p| p.as_str())
-        .unwrap_or("/");
-    let url = format!("{}{path_q}", gw.cfg.upstream_url);
-    let mut out = gw.http.request(parts.method.clone(), url);
-    for (k, v) in parts.headers.iter() {
-        let name = k.as_str();
-        if HOP.contains(&name)
-            || name == "authorization"
-            || name == "cookie"
-            || name.starts_with("cf-")
-        {
-            continue;
+    let mut r = oai_error(
+        StatusCode::UNAUTHORIZED,
+        "invalid API key",
+        "invalid_request_error",
+    );
+    r.headers_mut().insert(
+        "www-authenticate",
+        axum::http::HeaderValue::from_static("Bearer"),
+    );
+    r
+}
+
+impl Gw {
+    /// Send a request to llama-swap with the client's headers minus credentials,
+    /// cookies and Cloudflare metadata.
+    async fn forward(
+        &self,
+        parts: &axum::http::request::Parts,
+        body: reqwest::Body,
+        keep_length: bool,
+    ) -> Result<reqwest::Response, Response> {
+        let path_q = parts
+            .uri
+            .path_and_query()
+            .map(|p| p.as_str())
+            .unwrap_or("/");
+        let url = format!("{}{path_q}", self.cfg.upstream_url);
+        let mut out = self.http.request(parts.method.clone(), url);
+        for (k, v) in parts.headers.iter() {
+            let name = k.as_str();
+            if HOP.contains(&name)
+                || name == "authorization"
+                || name == "cookie"
+                || (name == "content-length" && !keep_length)
+                || name == "x-api-key"
+                || name.starts_with("cf-")
+            {
+                continue;
+            }
+            out = out.header(k, v);
         }
-        out = out.header(k, v);
-    }
-    if let Some(k) = &gw.cfg.upstream_api_key {
-        out = out.bearer_auth(k);
-    }
-    let stream = body.into_data_stream().map_err(std::io::Error::other);
-    let resp = match out.body(reqwest::Body::wrap_stream(stream)).send().await {
-        Ok(r) => r,
-        Err(e) => {
-            return (
+        if let Some(k) = &self.cfg.upstream_api_key {
+            out = out.bearer_auth(k);
+        }
+        let r = out.body(body).send().await.map_err(|e| {
+            oai_error(
                 StatusCode::BAD_GATEWAY,
-                Json(json!({"error": {"message": format!("llama-swap unreachable: {e}")}})),
+                &format!("llama-swap unreachable: {e}"),
+                "upstream_error",
             )
-                .into_response();
-        }
-    };
-    gw.proxied.fetch_add(1, Ordering::Relaxed);
+        })?;
+        self.proxied.fetch_add(1, Ordering::Relaxed);
+        Ok(r)
+    }
+}
+
+fn response_head(resp: &reqwest::Response) -> axum::http::response::Builder {
     let mut b = Response::builder().status(resp.status().as_u16());
     for (k, v) in resp.headers().iter() {
         if !HOP.contains(&k.as_str())
+            && k.as_str() != "content-length"
             && let Ok(n) = HeaderName::from_bytes(k.as_str().as_bytes())
         {
             b = b.header(n, v.as_bytes());
         }
     }
-    // Streamed through: SSE token streams from llama-server stay incremental.
-    b.body(Body::from_stream(resp.bytes_stream()))
+    b
+}
+
+/// Streamed through: SSE token streams from llama-server stay incremental.
+fn passthrough(resp: reqwest::Response) -> Response {
+    response_head(&resp)
+        .body(Body::from_stream(resp.bytes_stream()))
+        .unwrap_or_else(|_| StatusCode::BAD_GATEWAY.into_response())
+}
+
+fn denied_response(d: crate::metering::Denied) -> Response {
+    let status = StatusCode::from_u16(d.status).unwrap_or(StatusCode::SERVICE_UNAVAILABLE);
+    (status, Json(d.body)).into_response()
+}
+
+const METERED: [&str; 3] = ["/v1/chat/completions", "/v1/completions", "/v1/embeddings"];
+
+async fn metered(
+    gw: Arc<Gw>,
+    billing: Arc<crate::metering::Billing>,
+    req: Request,
+    credential: String,
+) -> Response {
+    use crate::metering::{Settlement, StreamMeter, parse_usage, prepare};
+    use axum::http::Method;
+    if credential.is_empty() {
+        gw.denied.fetch_add(1, Ordering::Relaxed);
+        return oai_error(
+            StatusCode::UNAUTHORIZED,
+            &format!("Missing API key. Get one at {}", billing.cfg.topup_url),
+            "invalid_api_key",
+        );
+    }
+    let (parts, body) = req.into_parts();
+    let path = parts.uri.path().to_string();
+    // Listing models is free but still needs a valid credential.
+    if parts.method == Method::GET && path == "/v1/models" {
+        if let Err(d) = billing.verify(&credential).await {
+            gw.denied.fetch_add(1, Ordering::Relaxed);
+            return denied_response(d);
+        }
+        return match gw
+            .forward(&parts, reqwest::Body::from(Vec::new()), false)
+            .await
+        {
+            Ok(r) => passthrough(r),
+            Err(e) => e,
+        };
+    }
+    if parts.method != Method::POST || !METERED.contains(&path.as_str()) {
+        return oai_error(StatusCode::NOT_FOUND, "not available", "not_found");
+    }
+    let bytes = match axum::body::to_bytes(body, billing.cfg.max_body_bytes).await {
+        Ok(b) => b,
+        Err(_) => {
+            return oai_error(
+                StatusCode::PAYLOAD_TOO_LARGE,
+                "request body too large",
+                "invalid_request_error",
+            );
+        }
+    };
+    let p = match prepare(&path, &bytes, billing.cfg.max_output_tokens) {
+        Ok(p) => p,
+        Err(e) => return oai_error(StatusCode::BAD_REQUEST, &e, "invalid_request_error"),
+    };
+    let hold_amount = billing
+        .cfg
+        .prices
+        .cost(&p.model, p.prompt_estimate, p.max_output)
+        + billing.cfg.request_fee_micros;
+    let hold = match billing.authorize(&credential, hold_amount.max(1)).await {
+        Ok(h) => h,
+        Err(d) => {
+            gw.denied.fetch_add(1, Ordering::Relaxed);
+            return denied_response(d);
+        }
+    };
+    gw.metered.fetch_add(1, Ordering::Relaxed);
+    let mut settle = Settlement {
+        billing: billing.clone(),
+        hold,
+        model: p.model.clone(),
+        prompt_estimate: p.prompt_estimate,
+        meter: StreamMeter::default(),
+        fixed_cost: None,
+    };
+    let resp = match gw.forward(&parts, reqwest::Body::from(p.body), false).await {
+        Ok(r) => r,
+        Err(e) => {
+            settle.fixed_cost = Some(0); // released on drop
+            return e;
+        }
+    };
+    if !resp.status().is_success() {
+        settle.fixed_cost = Some(0);
+        return passthrough(resp);
+    }
+    if p.stream {
+        let head = response_head(&resp);
+        let s = resp.bytes_stream().map_ok(move |chunk| {
+            settle.meter.observe(&chunk);
+            chunk
+        });
+        // `settle` lives inside the stream: dropping the stream (end of response or
+        // client disconnect) captures what was used.
+        return head
+            .body(Body::from_stream(s))
+            .unwrap_or_else(|_| StatusCode::BAD_GATEWAY.into_response());
+    }
+    let head = response_head(&resp);
+    let body = match resp.bytes().await {
+        Ok(b) => b,
+        Err(e) => {
+            return oai_error(
+                StatusCode::BAD_GATEWAY,
+                &format!("llama-swap: {e}"),
+                "upstream_error",
+            );
+        }
+    };
+    let usage = serde_json::from_slice::<Value>(&body)
+        .ok()
+        .as_ref()
+        .and_then(parse_usage);
+    settle.meter.usage = Some(usage.unwrap_or((p.prompt_estimate, p.max_output)));
+    drop(settle);
+    head.body(Body::from(body))
         .unwrap_or_else(|_| StatusCode::BAD_GATEWAY.into_response())
 }
 
