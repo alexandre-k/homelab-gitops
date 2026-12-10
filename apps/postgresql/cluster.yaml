@@ -22,8 +22,13 @@ metadata:
   namespace: postgresql
 spec:
   instances: 1
+  # Major versions are NOT bumped by Renovate (renovate.json): the extension images
+  # below are built for PostgreSQL 18, and vchord is preloaded, so an image of
+  # another major cannot start. Upgrade major by hand: new extension images for
+  # the target major + imageName together, after a backup (CNPG offline in-place
+  # major upgrade).
   # renovate: datasource=docker depName=ghcr.io/cloudnative-pg/postgresql
-  imageName: ghcr.io/cloudnative-pg/postgresql:19-minimal-trixie
+  imageName: ghcr.io/cloudnative-pg/postgresql:18-minimal-trixie
 
   storage:
     storageClass: postgresql-local
