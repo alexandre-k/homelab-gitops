@@ -1,5 +1,5 @@
 # llm-gateway: reachable only from Traefik (LAN ingress + edge route), the tunnel
-# connectors and Prometheus; talks only to DNS, the workstation range on :8080
+# connectors, Prometheus and TrailGraph's VLM proxy (which forwards each visitor's own key); talks only to DNS, the workstation range on :8080
 # (llama-swap; post-DNAT address of llama-swap-upstream), the in-cluster llama-swap
 # (ai:9931, if LLM_UPSTREAM_URL points there), the billing service API (:8081) and
 # the Kubernetes API.
@@ -30,6 +30,13 @@ spec:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: monitoring
+        # TrailGraph public site (apps/trailgraph): VLM scans, billed to the visitor's key.
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: trailgraph
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: trailgraph
       ports:
         - {protocol: TCP, port: 8080}
   egress:

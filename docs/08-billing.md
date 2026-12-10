@@ -167,6 +167,9 @@ entitlement) is a natural next addition if it is needed.
   with `stream_options.include_usage`, (4) captures the cost from llama-server's `usage`
   (streaming: from the last chunk; if the client hangs up mid-stream, the tokens produced
   so far). Upstream errors release the hold.
+- `trailgraph.packetwraith.site` (apps/trailgraph, public web version) reaches the gateway
+  in-cluster: its VLM proxy forwards the visitor's own API key or account number (typed in
+  TrailGraph's Transpose → VLM API key), so map scans are charged like any other call.
 - Only `/v1/models` (free, needs a valid key), `/v1/chat/completions`, `/v1/completions`
   and `/v1/embeddings` are served to customers. The owner key `LLM_PROXY_API_KEY` stays
   unmetered and can reach every `/v1` path.

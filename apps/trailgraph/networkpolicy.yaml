@@ -1,9 +1,7 @@
 # Zero-trust: deny all, then allow
 #   ingress  Traefik (LAN ingress + edge route), tunnel connectors; :8080
-#   egress   DNS; llama-swap on the LLM workstation (VLM map scans); public internet
-#            :443 (Overpass for OSM imports, the OpenStreetMap API for uploads)
-# Public internet excludes every private range, so no request the app makes on a
-# user's behalf can reach the LAN, other pods or the Kubernetes API (SSRF).
+#   egress   DNS; the metered llm-gateway (VLM proxy). Nothing else: in browser mode
+#            the server makes no other outbound request (no Overpass, no OSM API).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -50,15 +48,13 @@ spec:
       ports:
         - {protocol: UDP, port: 53}
         - {protocol: TCP, port: 53}
-    # llama-swap-upstream.ai-bridge → workstation (keep in sync with ai-bridge ALLOWED_UPSTREAM_CIDRS)
+    # VLM proxy → llm-gateway (bills the visitor's key). Keep apps/ai-bridge/networkpolicy.yaml in sync.
     - to:
-        - ipBlock:
-            cidr: 192.168.8.0/24
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ai-bridge
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: llm-gateway
       ports:
         - {protocol: TCP, port: 8080}
-    - to:
-        - ipBlock:
-            cidr: 0.0.0.0/0
-            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, 127.0.0.0/8]
-      ports:
-        - {protocol: TCP, port: 443}
