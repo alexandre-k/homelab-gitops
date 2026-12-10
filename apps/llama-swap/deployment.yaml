@@ -17,9 +17,17 @@ spec:
     spec:
       # Uncomment if using NVIDIA GPU operator / containerd nvidia runtime on k3s:
       # runtimeClassName: nvidia
+      # The -rootless variant of the image runs as llama-swap (10001). Config and
+      # models are mounted read-only, so they only need to be world-readable.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: llama-swap
-          image: ghcr.io/mostlygeek/llama-swap:unified-vulkan
+          image: ghcr.io/mostlygeek/llama-swap:unified-vulkan-rootless
           imagePullPolicy: Always
           env:
             # Unified images accept LLAMA_SWAP_* env vars instead of overriding args
@@ -31,9 +39,13 @@ spec:
             - name: http
               containerPort: 9931
               protocol: TCP
-          # Uncomment for Vulkan (/dev/dri) GPU access on Linux:
-          # securityContext:
-          #   privileged: true
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          # Vulkan (/dev/dri) GPU access: do NOT make this privileged. Mount the
+          # device (below) and add the node's render group GID to
+          # spec.securityContext.supplementalGroups instead (`stat -c %g /dev/dri/renderD128`).
           volumeMounts:
             - name: config
               mountPath: /config

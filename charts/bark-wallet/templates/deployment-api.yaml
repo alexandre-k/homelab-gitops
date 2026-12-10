@@ -21,10 +21,15 @@ spec:
     spec:
       serviceAccountName: {{ include "bark-wallet.serviceAccountName" . }}
       terminationGracePeriodSeconds: 60
+      # The image's "node" user (1000), given by number so runAsNonRoot can verify it.
+      securityContext:
+        {{- include "bark-wallet.podSecurityContext" (dict "uid" 1000 "ctx" .) | nindent 8 }}
       containers:
         - name: api
           image: {{ include "bark-wallet.image" (dict "image" .Values.images.api) }}
           imagePullPolicy: {{ .Values.images.api.pullPolicy }}
+          securityContext:
+            {{- include "bark-wallet.containerSecurityContext" . | nindent 12 }}
           ports:
             - name: api
               containerPort: 4001

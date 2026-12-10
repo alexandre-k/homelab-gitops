@@ -38,6 +38,10 @@ spec:
     service:
       enabled: true
     # Pod log files are root-owned (0640): read them as root, with no capabilities.
+    # Documented exception in policy/pod-security-exceptions.yaml.
+    podSecurityContext:
+      seccompProfile:
+        type: RuntimeDefault
     securityContext:
       runAsUser: 0
       runAsGroup: 0

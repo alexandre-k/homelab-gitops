@@ -2,6 +2,12 @@ apiVersion: v1
 kind: Namespace
 metadata:
   name: postgresql
+  labels:
+    # Pods here are created by the CNPG operator, not rendered from this repo, so
+    # CI cannot check them: warn + audit on "restricted" (CNPG complies) without
+    # risking an admission refusal of the database pod.
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/audit: restricted
 ---
 # Static hostPath volume for the single CNPG instance. CNPG creates a PVC
 # named postgres-1 with storageClassName postgresql-local, which binds here.

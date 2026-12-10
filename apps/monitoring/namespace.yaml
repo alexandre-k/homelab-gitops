@@ -2,3 +2,9 @@ apiVersion: v1
 kind: Namespace
 metadata:
   name: monitoring
+  labels:
+    # node-exporter (host namespaces) and otel-collector (root, to read
+    # /var/log/pods) are documented exceptions, so nothing is enforced here;
+    # every other pod is checked by CI and flagged on "restricted".
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/audit: restricted

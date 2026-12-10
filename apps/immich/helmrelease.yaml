@@ -36,6 +36,11 @@ spec:
     remediation:
       retries: 3
   values:
+    # Every component runs non-root: server and machine-learning as 1000 (Immich
+    # supports any UID that owns the library), valkey as its image's valkey user
+    # (999:1000). The library and the ML cache are hostPath-type volumes, so fsGroup
+    # does not re-own them: chown them once on the node before this rolls out
+    # (docs/09-non-root-pods.md). /mnt/photoprism only needs to be readable.
     immich:
       persistence:
         library:
@@ -43,9 +48,35 @@ spec:
 
     valkey:
       enabled: true
+      defaultPodOptions:
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 999     # valkey:x:999:1000 in the image
+          runAsGroup: 1000
+          fsGroup: 1000
+          fsGroupChangePolicy: OnRootMismatch
+          seccompProfile:
+            type: RuntimeDefault
+      controllers:
+        main:
+          containers:
+            main:
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: ["ALL"]
 
     server:
       enabled: true
+      defaultPodOptions:
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 1000
+          runAsGroup: 1000
+          fsGroup: 1000
+          fsGroupChangePolicy: OnRootMismatch
+          seccompProfile:
+            type: RuntimeDefault
       persistence:
         photoprism-external:
           enabled: true
@@ -61,6 +92,10 @@ spec:
               image:
                 # The chart does not track Immich releases: pin the app version here.
                 tag: v3.4.2
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: ["ALL"]
               env:
                 # Shared CNPG cluster (apps/postgresql)
                 DB_HOSTNAME: postgres-rw.postgresql.svc.cluster.local
@@ -83,12 +118,28 @@ spec:
 
     machine-learning:
       enabled: true
+      defaultPodOptions:
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 1000
+          runAsGroup: 1000
+          fsGroup: 1000
+          fsGroupChangePolicy: OnRootMismatch
+          seccompProfile:
+            type: RuntimeDefault
       controllers:
         main:
           containers:
             main:
               image:
                 tag: v3.4.2
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop: ["ALL"]
+              env:
+                # Non-root: keep every cache under the writable /cache volume.
+                HOME: /cache
       persistence:
         cache:
           enabled: true

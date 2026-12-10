@@ -16,10 +16,18 @@ spec:
       labels:
         {{- include "bitcoind.selectorLabels" . | nindent 8 }}
     spec:
+      # Every container runs as the image's bitcoin/toruser account (1000), which
+      # already owns the data: the old root init containers re-chowned it on
+      # every start, so nothing needs root any more. OnRootMismatch: kubelet only
+      # walks the (1 TB) data volume when its top folder is not already group 1000.
       securityContext:
+        runAsNonRoot: true
         runAsUser: 1000
         runAsGroup: 1000
         fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
@@ -33,33 +41,30 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       initContainers:
-      - name: fix-tor-permissions
-        image: "busybox:latest"
-        command: 
+      # Tor refuses a DataDirectory / HiddenServiceDir that is group or world
+      # accessible. The folders are owned by 1000, so no root is needed to fix modes.
+      # A brand-new tor-data volume (k3s local-path) starts root-owned: chown it to
+      # 1000:1000 on the node once (see docs/09-non-root-pods.md).
+      - name: tor-permissions
+        image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+        command:
           - sh
           - -c
           - |
-            chown -R 1000:1000 /var/lib/tor
             chmod 700 /var/lib/tor
-            chmod 700 /var/lib/tor/bitcoin-service
+            if [ -d /var/lib/tor/bitcoin-service ]; then chmod 700 /var/lib/tor/bitcoin-service; fi
         volumeMounts:
           - name: tor-data
             mountPath: /var/lib/tor
         securityContext:
-          runAsUser: 0
-      - name: fix-bitcoin-permissions
-        image: "busybox:latest"
-        command: ["sh", "-c", "chown -R 1000:1000 /data"]
-        volumeMounts:
-          - name: data
-            mountPath: /data
-        securityContext:
-          runAsUser: 0
+          {{- include "bitcoind.containerSecurityContext" . | nindent 10 }}
       containers:
         - name: bitcoind
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           command: ["bitcoind"]
+          securityContext:
+            {{- include "bitcoind.containerSecurityContext" . | nindent 12 }}
           args:
               - -conf=/data/bitcoin.conf
               - -datadir=/data
@@ -88,6 +93,8 @@ spec:
         - name: tor
           image: "lncm/tor:0.4.7.9"
           imagePullPolicy: IfNotPresent
+          securityContext:
+            {{- include "bitcoind.containerSecurityContext" . | nindent 12 }}
           ports:
             - name: socks
               containerPort: 9050
@@ -110,6 +117,8 @@ spec:
         - name: exporter
           image: "{{ .Values.metrics.image.repository }}:{{ .Values.metrics.image.tag }}"
           imagePullPolicy: {{ .Values.metrics.image.pullPolicy }}
+          securityContext:
+            {{- include "bitcoind.containerSecurityContext" . | nindent 12 }}
           env:
             - name: RPC_ADDRESS
               value: "http://127.0.0.1:{{ .Values.service.rpcPort }}"

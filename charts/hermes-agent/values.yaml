@@ -206,6 +206,19 @@ initImage:
   tag: "1.38"
   pullPolicy: IfNotPresent
 
+# Main container securityContext. The image must start as root (documented
+# exception in policy/pod-security-exceptions.yaml): its s6-overlay init chowns
+# /opt/data and then drops every service to the hermes user (UID 10000) with
+# s6-setuidgid, and it exits on purpose when started as any other user. So keep
+# root, but only with the capabilities that bootstrap needs: file ownership
+# (CHOWN, DAC_OVERRIDE, FOWNER), the drop to hermes (SETUID, SETGID) and
+# signalling the hermes-owned services on shutdown (KILL). No escalation.
+securityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop: ["ALL"]
+    add: ["CHOWN", "DAC_OVERRIDE", "FOWNER", "SETUID", "SETGID", "KILL"]
+
 resources:
   requests:
     cpu: 250m
