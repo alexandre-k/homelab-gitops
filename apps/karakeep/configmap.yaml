@@ -18,6 +18,10 @@ data:
   # Never add the public route while this is "false".
   DISABLE_SIGNUPS: "false"
   DATA_DIR: /data
+  # The Next.js server binds to $HOSTNAME. The image sets 0.0.0.0, but the container
+  # runtime overrides HOSTNAME with the pod name, so the server would listen on the pod
+  # IP only and Karakeep's own calls to localhost:3000 (NEXTAUTH_URL_INTERNAL) would fail.
+  HOSTNAME: "0.0.0.0"
   DB_WAL_MODE: "true"
   MEILI_ADDR: http://meilisearch.karakeep.svc.cluster.local:7700
   BROWSER_WEB_URL: http://chrome.karakeep.svc.cluster.local:9222
