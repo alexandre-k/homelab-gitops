@@ -1,0 +1,63 @@
+# quick-app-sandbox baseline: non-root, read-only rootfs, no caps, no SA token,
+# RuntimeDefault seccomp. Stateless: everything lives in the shared Postgres.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: billing
+  namespace: billing
+  labels:
+    app.kubernetes.io/name: billing
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: billing
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: billing
+        sandbox.homelab.dev/quick-app: "true"   # exec telemetry to sec-sentinel
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: billing
+          # Tag bumped by .github/workflows/build-billing.yaml after each build.
+          image: ghcr.io/alexandre-k/billing:0.1.0
+          args: ["serve"]
+          envFrom:
+            - configMapRef:
+                name: billing-config
+            - secretRef:
+                name: billing
+          ports:
+            - name: http
+              containerPort: 8080
+            - name: internal
+              containerPort: 8081
+          readinessProbe:
+            httpGet: {path: /readyz, port: internal}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /healthz, port: internal}
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            privileged: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi

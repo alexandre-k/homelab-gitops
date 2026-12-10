@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Account</title>
+<link rel="stylesheet" href="/app.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<main>
+  <header><h1>Your account</h1><p class="tag">No email. No password. No personal data.</p></header>
+
+  <p id="flash" class="flash" role="status" hidden></p>
+
+  <section id="welcome" hidden>
+    <div class="card">
+      <h2>New here?</h2>
+      <p>Get an account number in one click. That number is all you need.</p>
+      <button id="create" class="big">Create my account</button>
+    </div>
+    <div class="card">
+      <h2>Already have an account?</h2>
+      <form id="login">
+        <label for="number">Your 16-digit account number</label>
+        <input id="number" inputmode="numeric" autocomplete="off" spellcheck="false"
+               placeholder="1234 5678 9012 3456" maxlength="23" required>
+        <button class="big" type="submit">Sign in</button>
+      </form>
+    </div>
+  </section>
+
+  <section id="created" hidden>
+    <div class="card">
+      <h2>This is your account number</h2>
+      <p class="number" id="new-number"></p>
+      <button id="copy" class="secondary">Copy</button>
+      <p><strong>Write it down or save it in your password manager.</strong>
+         It is the only way into your account. We cannot recover it, because we never know who you are.</p>
+      <label class="check"><input type="checkbox" id="saved"> I have saved my account number</label>
+      <button id="continue" class="big" disabled>Continue</button>
+    </div>
+  </section>
+
+  <section id="dashboard" hidden>
+    <div class="card balance">
+      <p class="label">Balance</p>
+      <p class="amount" id="balance">–</p>
+    </div>
+
+    <div class="card">
+      <h2>Add money</h2>
+      <p id="pay-off" hidden>Payments are not switched on yet.</p>
+      <div id="pay-on">
+        <div class="presets" id="presets"></div>
+        <form id="custom" class="row">
+          <label for="custom-amount" class="sr">Other amount in US dollars</label>
+          <span class="prefix">$</span>
+          <input id="custom-amount" inputmode="decimal" placeholder="Other amount">
+          <button type="submit" class="secondary">Pay</button>
+        </form>
+        <p class="hint">You will be taken to a secure payment page. Pay with Bitcoin, Lightning or a stablecoin
+          from any wallet app (scan the QR code). Your balance updates as soon as the payment arrives.</p>
+      </div>
+    </div>
+
+    <details class="card">
+      <summary>Keys for apps and developers</summary>
+      <p class="hint">Apps can use your account number directly. For programs (for example an AI client),
+        create a key instead. You can limit a key to one service and delete it any time.</p>
+      <form id="new-key">
+        <label for="key-label">Name (optional)</label>
+        <input id="key-label" maxlength="40" placeholder="laptop">
+        <fieldset id="key-services"><legend>Allowed services (none checked = all)</legend></fieldset>
+        <button type="submit" class="secondary">Create key</button>
+      </form>
+      <p id="key-once" class="once" hidden></p>
+      <ul id="keys" class="list"></ul>
+    </details>
+
+    <details class="card">
+      <summary>Recent payments</summary>
+      <ul id="topups" class="list"></ul>
+    </details>
+
+    <div class="card actions">
+      <button id="logout" class="secondary">Sign out</button>
+      <details>
+        <summary class="danger-link">Delete my account</summary>
+        <p>This erases your account and any remaining balance. It cannot be undone.</p>
+        <label for="confirm-delete">Type DELETE to confirm</label>
+        <input id="confirm-delete" autocomplete="off">
+        <button id="delete" class="danger">Delete forever</button>
+      </details>
+    </div>
+  </section>
+
+  <footer><p>We store a scrambled form of your account number, your balance and, for 30 days, your payments.
+    No names, emails, IP addresses or browsing data.</p></footer>
+</main>
+</body>
+</html>

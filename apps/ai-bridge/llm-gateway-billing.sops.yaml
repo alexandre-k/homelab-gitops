@@ -1,0 +1,23 @@
+apiVersion: v1
+kind: Secret
+metadata:
+    name: llm-gateway-billing
+    namespace: ai-bridge
+type: Opaque
+stringData:
+    BILLING_SERVICE_TOKEN: ENC[AES256_GCM,data:+D+XoxYuEwJbHQeW6orbxe/l6lONHvMgVSZyh6hMFWLEQtxl6q6OMR18gQFqnwPl,iv:CQmPoXgv0eBh78rPPguEzhm5mw0PJJpqd7BS+U8CDMI=,tag:CBHpWH1Gy5AZ2UkdztpssA==,type:str]
+sops:
+    age:
+        - recipient: age1fkr2l5egy2f6k7yn84vs7p3uyej3pfcjf4uk0xw95xra0t9pndpsrhary4
+          enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBEd1ByZlR4VmFBUEoxaHhw
+            bmF2OFlWSlViSytWQmNRNjRWZkZkYzFZM1I4CjlKRG8xcEV3QzVkRSt0VDdKK0Zw
+            cm4yZUFLRDZxV3U3R2tNN1ppaXl5SG8KLS0tIG1EQ3hlcGZkRlZiZ1A1T3lOMnBP
+            QzNqakdnOGxJcEVuT3I0QzVJaG9DeW8KDTjSWQ2/duSZlq6cxpRBfn7qoTVGi8SY
+            Yc+yURJch+1PiB+HYtOu4HQSH5wPgQe92XKYP+Mc5BDXct434uZ2Ew==
+            -----END AGE ENCRYPTED FILE-----
+    lastmodified: "2026-12-10T02:36:04Z"
+    mac: ENC[AES256_GCM,data:qnmcjIpEaI88G92/sd/FR4VjCt3cWO8PfjBPGsFlc4NALHX+pNB4rKTaRuu8lvhGDKhhvyhn2j2Vx4J0IChRdrpMLaB3t40j/h0CKMk+SzV+N+z9T+U4HfKsdo7QuqvwiL0nE4bZTgQD8n27IpOuTb2xBPMKQ9YGJ7iylvdzn70=,iv:hIRc3GurDy9ZS4j8onQOjApFrRRyfBXUANRiOYjyB30=,tag:z+6E4SFw42Iag5RVxPLPGg==,type:str]
+    encrypted_regex: ^(data|stringData)$
+    version: 3.11.0

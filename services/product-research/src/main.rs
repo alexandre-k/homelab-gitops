@@ -9,6 +9,7 @@ mod db;
 mod gateway;
 mod llm;
 mod mcp;
+mod metering;
 mod research;
 mod search;
 mod ui;
@@ -138,9 +139,13 @@ async fn run_gateway() -> Result<(), String> {
     let cfg = config::GatewayConfig::from_env();
     let listen = cfg.listen.clone();
     eprintln!(
-        "llm-gateway {} on {listen} (upstream={}, proxy={}, sync={}, cidrs=[{}], probe={}s scan={})",
+        "llm-gateway {} on {listen} (upstream={}, metered={}, owner-key={}, sync={}, cidrs=[{}], probe={}s scan={})",
         env!("CARGO_PKG_VERSION"),
         cfg.upstream_url,
+        cfg.meter
+            .as_ref()
+            .map(|m| m.billing_url.as_str())
+            .unwrap_or("OFF"),
         if cfg.proxy_api_key.is_some() {
             "on"
         } else {

@@ -8,6 +8,7 @@
 #
 #   vchord + pgvector -> Immich (smart search / face recognition)
 #   postgis           -> Martin (vector tiles)
+#   (none)            -> billing (prepaid ledger, plain SQL)
 #
 # Each application gets its own role + database (see databases.yaml). To add
 # another app: add a role below, a Database object, and a role secret.
@@ -75,6 +76,11 @@ spec:
         login: true
         passwordSecret:
           name: martin-db-role
+      - name: billing
+        ensure: present
+        login: true
+        passwordSecret:
+          name: billing-db-role
 
   resources:
     requests:

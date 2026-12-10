@@ -1,4 +1,5 @@
-# llm-gateway: authenticated LLM proxy (llm.<zone> when the tunnel route is on),
+# llm-gateway: pay-as-you-go LLM proxy (llm.<zone>), metered by the shared billing
+# service (apps/billing, docs/08-billing.md) plus an unmetered owner key,
 # heartbeat webhook for scripts/sync-llm-endpoint.sh, and LAN probe fallback.
 # Same image as product-research, `gateway` subcommand (~4 MB RSS).
 apiVersion: v1
@@ -90,9 +91,26 @@ spec:
               value: "false"
             - name: PUBLIC_HOST_SUFFIXES
               value: packetwraith.site
+            # ── Pay-as-you-go through apps/billing (BILLING_SERVICE_TOKEN in
+            # llm-gateway-billing.sops.yaml). Any bearer that is not the owner key
+            # LLM_PROXY_API_KEY is checked and charged there.
+            - name: BILLING_URL
+              value: http://billing.billing.svc.cluster.local:8081
+            - name: BILLING_PUBLIC_URL
+              value: https://pay.packetwraith.site
+            # USD per million input/output tokens, by llama-swap model key.
+            - name: LLM_PRICES
+              value: "default=0.20/0.60"
+            # Output cap per request (also sizes the hold taken before each call).
+            - name: LLM_MAX_OUTPUT_TOKENS
+              value: "4096"
+            - name: LLM_REQUEST_FEE_MICROS
+              value: "0"
           envFrom:
             - secretRef:
                 name: llm-gateway
+            - secretRef:
+                name: llm-gateway-billing
           ports:
             - name: http
               containerPort: 8080
@@ -114,7 +132,7 @@ spec:
               cpu: 5m
               memory: 8Mi
             limits:
-              memory: 32Mi
+              memory: 64Mi   # metered non-streaming replies are buffered (usage parsing)
 ---
 apiVersion: v1
 kind: Service

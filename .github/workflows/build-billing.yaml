@@ -1,0 +1,95 @@
+name: Build billing
+
+# PRs: unit + PostgreSQL integration tests, image build only. main: also push to
+# GHCR and pin apps/billing/deployment.yaml to the new tag@digest.
+on:
+  pull_request:
+    paths:
+      - "services/billing/**"
+      - ".github/workflows/build-billing.yaml"
+  push:
+    branches: [main]
+    paths:
+      - "services/billing/**"
+      - ".github/workflows/build-billing.yaml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-billing-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  IMAGE: ghcr.io/${{ github.repository_owner }}/billing
+  MANIFESTS: apps/billing/deployment.yaml
+
+jobs:
+  test:
+    # The ledger tests need a real PostgreSQL (CHECK constraints, row locks, races).
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: billing_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: cargo test (with PostgreSQL)
+        working-directory: services/billing
+        env:
+          BILLING_TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/billing_test
+        run: cargo test --locked
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write   # pin the new digest in the manifest (main only)
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Tag
+        id: meta
+        run: |
+          v=$(sed -nE 's/^version = "(.*)"/\1/p' services/billing/Cargo.toml | head -1)
+          echo "tag=${v}-${GITHUB_SHA::8}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        if: github.event_name != 'pull_request'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        id: build
+        with:
+          context: services/billing
+          platforms: linux/amd64
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ env.IMAGE }}:${{ steps.meta.outputs.tag }}
+          cache-from: type=gha,scope=billing
+          cache-to: type=gha,mode=max,scope=billing
+          provenance: true
+          sbom: true
+      - name: Pin manifest to tag@digest
+        if: github.event_name != 'pull_request'
+        env:
+          REF: ${{ env.IMAGE }}:${{ steps.meta.outputs.tag }}@${{ steps.build.outputs.digest }}
+        run: |
+          set -euo pipefail
+          # shellcheck disable=SC2086  # MANIFESTS is a deliberate word list
+          sed -i -E "s|^( +image: ).*/billing[:@].*$|\1${REF}|" $MANIFESTS
+          git diff --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git commit -am "billing: deploy ${REF##*/}"
+          git pull --rebase origin main
+          git push origin HEAD:main

@@ -1,6 +1,8 @@
 # llm-gateway: reachable only from Traefik (LAN ingress + edge route), the tunnel
 # connectors and Prometheus; talks only to DNS, the workstation range on :8080
-# (llama-swap; post-DNAT address of llama-swap-upstream) and the Kubernetes API.
+# (llama-swap; post-DNAT address of llama-swap-upstream), the in-cluster llama-swap
+# (ai:9931, if LLM_UPSTREAM_URL points there), the billing service API (:8081) and
+# the Kubernetes API.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -47,6 +49,26 @@ spec:
             cidr: 192.168.8.0/24
       ports:
         - {protocol: TCP, port: 8080}
+    # In-cluster llama-swap (apps/llama-swap), the alternative upstream.
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ai
+          podSelector:
+            matchLabels:
+              app: llama-swap
+      ports:
+        - {protocol: TCP, port: 9931}
+    # Shared billing service: authorize / capture.
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: billing
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: billing
+      ports:
+        - {protocol: TCP, port: 8081}
     # Kubernetes API (k3s apiserver is on the host network: restrict by port).
     - ports:
         - {protocol: TCP, port: 6443}

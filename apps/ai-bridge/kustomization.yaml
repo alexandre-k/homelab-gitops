@@ -4,6 +4,7 @@ namespace: ai-bridge
 resources:
 - namespace.yaml
 - llm-gateway-secrets.sops.yaml
+- llm-gateway-billing.sops.yaml
 - upstream.yaml
 - gateway.yaml
 - networkpolicy.yaml

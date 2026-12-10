@@ -1,0 +1,23 @@
+# llama-swap is not public any more: the only way in is the billing-gated
+# llm-gateway (apps/ai-bridge). Traefik and the tunnel are refused too, so a
+# re-added route cannot silently reopen it. For debugging use
+# `kubectl -n ai port-forward svc/llama-swap 9931:9931`.
+# Egress is left open (model downloads, if any, are the operator's business).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: llama-swap-ingress
+  namespace: ai
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ai-bridge
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: llm-gateway
+      ports:
+        - {protocol: TCP, port: 9931}

@@ -337,6 +337,55 @@ groups:
     targets:
       - {file: apps/ai-bridge/llm-gateway-secrets.sops.yaml, key: LLM_UPSTREAM_API_KEY}
 
+  # ── shared billing service (apps/billing, docs/08-billing.md) ──────────────
+  billing-db:
+    description: Postgres password of the billing role (CNPG applies it to the role)
+    auto: true
+    generator: {type: random, length: 40, charset: alnum}
+    targets:
+      - {file: apps/postgresql/billing-db-role.sops.yaml, key: password}
+      - {file: apps/billing/billing-secrets.sops.yaml, key: DATABASE_URL, pattern: '(postgres(?:ql)?://[^:/@]+:)[^@]*(?=@)'}
+
+  billing-account-pepper:
+    description: >
+      HMAC key under which account numbers are stored. Rotating it makes every existing
+      account number stop working (customers would lose their balance): never rotate.
+    auto: false
+    generator: {type: never}
+    targets:
+      - {file: apps/billing/billing-secrets.sops.yaml, key: ACCOUNT_PEPPER}
+
+  billing-session-key:
+    description: Signs portal session cookies; rotating only signs everyone out of the portal
+    auto: true
+    generator: {type: random, length: 64, charset: hex}
+    targets:
+      - {file: apps/billing/billing-secrets.sops.yaml, key: SESSION_KEY}
+
+  billing-llm-service-token:
+    description: Bearer token llm-gateway uses on the billing service API (both ends rotate together)
+    auto: true
+    generator: {type: random, length: 48, charset: urlsafe}
+    targets:
+      - {file: apps/billing/billing-secrets.sops.yaml, key: SERVICE_TOKEN_LLM}
+      - {file: apps/ai-bridge/llm-gateway-billing.sops.yaml, key: BILLING_SERVICE_TOKEN}
+
+  billing-btcpay-key:
+    description: BTCPay Greenfield API key (btcpay.store.cancreateinvoice + btcpay.store.canviewinvoices)
+    auto: false
+    generator: {type: manual}
+    targets:
+      - {file: apps/billing/billing-secrets.sops.yaml, key: BTCPAY_API_KEY}
+
+  billing-btcpay-webhook:
+    description: >
+      BTCPay webhook secret. After rotating, paste the new value into the store's webhook
+      settings: sops decrypt --extract '["stringData"]["BTCPAY_WEBHOOK_SECRET"]' apps/billing/billing-secrets.sops.yaml
+    auto: false
+    generator: {type: random, length: 48, charset: alnum}
+    targets:
+      - {file: apps/billing/billing-secrets.sops.yaml, key: BTCPAY_WEBHOOK_SECRET}
+
 # Keys stored in SOPS files that are configuration, not credentials.
 not_secret:
   - {file: apps/forgejo/secret.sops.yaml, keys: [username, email]}
@@ -348,3 +397,4 @@ not_secret:
   - {file: apps/monitoring/monitoring-secrets.sops.yaml, keys: [admin-user]}
   - {file: apps/postgresql/immich-db-role.sops.yaml, keys: [username]}
   - {file: apps/postgresql/martin-db-role.sops.yaml, keys: [username]}
+  - {file: apps/postgresql/billing-db-role.sops.yaml, keys: [username]}

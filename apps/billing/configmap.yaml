@@ -1,0 +1,28 @@
+# Non-secret settings of the billing service. Secrets: billing-secrets.sops.yaml.
+# Design and runbook: docs/08-billing.md
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: billing-config
+  namespace: billing
+data:
+  # Where customers land (portal) and where BTCPay sends them back after paying.
+  PUBLIC_URL: https://pay.packetwraith.site
+  # none | fake | btcpay. Switch to btcpay once BTCPAY_URL / STORE_ID / API key are set
+  # (docs/08-billing.md § Payments). Never use `fake` with the public route on.
+  PAYMENT_BACKEND: none
+  BTCPAY_URL: ""
+  BTCPAY_STORE_ID: ""
+  # Top-up amounts in US cents: preset buttons, and the range of "other amount".
+  TOPUP_PRESETS: "500,1000,2000"
+  TOPUP_MIN_CENTS: "100"
+  TOPUP_MAX_CENTS: "50000"
+  # Money reserved for a request that is never settled goes back after this long.
+  HOLD_TTL_SECS: "900"
+  SESSION_TTL_SECS: "604800"
+  # Privacy retention (days): payment records, per-request ledger detail, idle empty accounts.
+  PAYMENT_RETENTION_DAYS: "30"
+  LEDGER_DETAIL_DAYS: "90"
+  INACTIVE_PURGE_DAYS: "365"
+  ACCOUNTS_PER_IP_PER_HOUR: "5"
+  ACCOUNTS_GLOBAL_PER_HOUR: "120"

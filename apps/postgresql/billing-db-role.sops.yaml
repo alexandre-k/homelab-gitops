@@ -1,0 +1,26 @@
+apiVersion: v1
+kind: Secret
+metadata:
+    name: billing-db-role
+    namespace: postgresql
+    labels:
+        cnpg.io/reload: "true"
+type: kubernetes.io/basic-auth
+stringData:
+    username: ENC[AES256_GCM,data:MFjEGsYk6A==,iv:D5uA1Exui+Ca8thoMWXQfghr0RlMjtwvFkh5juma44U=,tag:R44SNbbnOtoQ4CnTSlF2QA==,type:str]
+    password: ENC[AES256_GCM,data:c8ewsv7CquakiPq+kuBrEK86hctOmHbCrvADZVjoYjS0E8Y5+is+Ew==,iv:rupi8Nur2MCoPfTQPDqBf0ADmFNL3MRHLA0UpMmbswo=,tag:pfRRjBLo7gS6zEgGuGjAUw==,type:str]
+sops:
+    age:
+        - recipient: age1fkr2l5egy2f6k7yn84vs7p3uyej3pfcjf4uk0xw95xra0t9pndpsrhary4
+          enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBiS01zd3FFR2dEbS9NNXhR
+            WkdOZjlpeXZyY28wTWF3WEtWVkllUGRxYkM0CkxYeUNkU2dUSTNVWFJLY1MwemVQ
+            RGJReW5NbXVYZUErOFJiZUZYcmc5cU0KLS0tIDBiV3k0MjAzYVdGSjA2MUs2Nm5J
+            aHRmZXY5VWJhUkFKNFh1eWxGZHA2VEkK+cdXMZVBirxjTFpSh64S5RaSo374F/ki
+            Qf5bW6TYDh9dkZrhJRIuy+zfj0K/fMjHkri5m3RinVIA7PvVcxZ9pA==
+            -----END AGE ENCRYPTED FILE-----
+    lastmodified: "2026-12-10T02:36:04Z"
+    mac: ENC[AES256_GCM,data:t6zDA5vhVKwaBNtnLQWvGJWySU1P1hElvIGlH3iPQvhlC5KSkEqmX2sZbyWzxSO+G3LMlOjtl98N+QwatK/2BM2yuszlu7pp5gipPB0PJpOKUk12aPd4gkZLl9qY8oQJZ9mXHzVchXlLJyOELkA/uRVyWRBbkE/UbDZB8PbcX5M=,iv:FI9do3wHmwQFAJ+Zgx1NTZWvQQQBR7szanHuMXPn8Ig=,tag:O4MMus8vPjBah4t4DvMvzQ==,type:str]
+    encrypted_regex: ^(data|stringData)$
+    version: 3.11.0
