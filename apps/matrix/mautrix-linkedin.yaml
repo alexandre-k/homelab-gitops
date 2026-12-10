@@ -101,6 +101,5 @@ spec:
               mountPath: /data
       volumes:
         - name: data
-          hostPath:
-            path: /external/app-data/matrix/matrix-linkedin
-            type: DirectoryOrCreate
+          persistentVolumeClaim:
+            claimName: matrix-linkedin-appdata   # storage.yaml

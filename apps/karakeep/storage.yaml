@@ -1,73 +1,40 @@
 # Bookmarks DB (SQLite) + archived assets, and the Meilisearch index.
 # The index can be rebuilt from the DB (Admin → Background jobs → Reindex), the DB cannot.
-# Create the directories once on the node (Karakeep and Meilisearch run as uid 1000):
-#   sudo install -d -o 1000 -g 1000 -m 0750 /external/app-data/karakeep/data /external/app-data/karakeep/meilisearch
-apiVersion: v1
-kind: PersistentVolume
-metadata:
-  name: karakeep-data-pv
-spec:
-  capacity:
-    storage: 20Gi
-  accessModes:
-    - ReadWriteOnce
-  persistentVolumeReclaimPolicy: Retain
-  storageClassName: karakeep-data-local
-  local:
-    path: /external/app-data/karakeep/data
-  nodeAffinity:
-    required:
-      nodeSelectorTerms:
-        - matchExpressions:
-            - key: kubernetes.io/hostname
-              operator: In
-              values:
-                - nixos
----
+# StorageClass app-data (infrastructure/app-data-storage) binds each PVC to its
+# existing folder, or creates it owned by uid 1000 (Karakeep and Meilisearch).
+# Folders are never deleted with the PVC.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: karakeep-data
+  name: karakeep-appdata
   namespace: karakeep
+  annotations:
+    app-data.home.arpa/path: karakeep/data
+    app-data.home.arpa/uid: "1000"
+    app-data.home.arpa/gid: "1000"
+    app-data.home.arpa/mode: "0750"
 spec:
   accessModes:
     - ReadWriteOnce
-  storageClassName: karakeep-data-local
+  storageClassName: app-data
   resources:
     requests:
       storage: 20Gi
 ---
 apiVersion: v1
-kind: PersistentVolume
-metadata:
-  name: karakeep-meilisearch-pv
-spec:
-  capacity:
-    storage: 5Gi
-  accessModes:
-    - ReadWriteOnce
-  persistentVolumeReclaimPolicy: Retain
-  storageClassName: karakeep-meilisearch-local
-  local:
-    path: /external/app-data/karakeep/meilisearch
-  nodeAffinity:
-    required:
-      nodeSelectorTerms:
-        - matchExpressions:
-            - key: kubernetes.io/hostname
-              operator: In
-              values:
-                - nixos
----
-apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: karakeep-meilisearch
+  name: karakeep-meilisearch-appdata
   namespace: karakeep
+  annotations:
+    app-data.home.arpa/path: karakeep/meilisearch
+    app-data.home.arpa/uid: "1000"
+    app-data.home.arpa/gid: "1000"
+    app-data.home.arpa/mode: "0750"
 spec:
   accessModes:
     - ReadWriteOnce
-  storageClassName: karakeep-meilisearch-local
+  storageClassName: app-data
   resources:
     requests:
       storage: 5Gi

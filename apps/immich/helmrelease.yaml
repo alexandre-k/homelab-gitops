@@ -39,7 +39,7 @@ spec:
     immich:
       persistence:
         library:
-          existingClaim: immich-library
+          existingClaim: immich-library-appdata
 
     valkey:
       enabled: true
@@ -49,9 +49,8 @@ spec:
       persistence:
         photoprism-external:
           enabled: true
-          type: hostPath
-          hostPath: /external/app-data/photos
-          hostPathType: Directory
+          type: persistentVolumeClaim
+          existingClaim: immich-photoprism-photos   # apps/immich/storage.yaml
           globalMounts:
             - path: /mnt/photoprism
               readOnly: true

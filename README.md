@@ -76,14 +76,14 @@ flux get kustomizations --watch
 flux get helmreleases -A
 ```
 
-Some charts use `local` PersistentVolumes pinned to a node and a host path (for example `bitcoind` and `fulcrum`). Check `persistence.nodeName` and the host paths in each chart's `values.yaml` and README before the first sync. Per-chart notes are in `charts/*/README.md`.
+App data lives under `/external/app-data` on the node, on the `app-data` StorageClass (`infrastructure/app-data-storage`): a PVC's folder is created on first use and reused if it already exists, so no manual `mkdir` is needed. `/external` must be mounted before k3s starts. See `infrastructure/app-data-storage/README.md` for where each app's data is.
 
 ## Day-to-day workflow
 
 - **Change something:** edit the manifest, commit, push to `main`. Speed it up with `flux reconcile kustomization apps --with-source`.
 - **Don't `kubectl edit` managed resources.** Flux reverts live changes on the next reconcile. Use `kubectl` for inspection and quick experiments only.
-- **Add an app:** create `apps/<name>/` with a `namespace.yaml` and a `helmrelease.yaml` (plus an ingress, storage and `*.sops.yaml` secrets as needed). It is picked up automatically, no registration step.
-- **Remove an app:** delete its directory. Pruning removes it from the cluster. PersistentVolumes pinned with `local` paths keep their data on disk.
+- **Add an app:** create `apps/<name>/` with a `namespace.yaml` and a `helmrelease.yaml` (plus an ingress, a PVC with `storageClassName: app-data` and `*.sops.yaml` secrets as needed). It is picked up automatically, no registration step.
+- **Remove an app:** delete its directory. Pruning removes it from the cluster. App data folders stay on disk (`app-data` uses `reclaimPolicy: Retain`).
 - **Debug:**
   ```bash
   flux get all -A

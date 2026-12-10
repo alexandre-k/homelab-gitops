@@ -27,7 +27,7 @@ Known limitations:
 |---|---|---|
 | `product-research` service (`services/product-research`, Rust; 23 unit tests) | ✅ implemented; smoke-tested locally against a mock llama-swap: ~4 MB RSS, 4.3 MB static binary | — |
 | Image (`build-product-research.yaml`) | ⏳ must be built once | merge to `main`; the workflow pins the digest into both Deployments |
-| Flux wiring (`clusters/prod/product-research.yaml`: `ai-bridge`, `product-research`) | ✅ own Kustomizations + health checks, `prune: true` | create `/external/app-data/product-research` (owner 65532) on the node |
+| Flux wiring (`clusters/prod/product-research.yaml`: `ai-bridge`, `product-research`) | ✅ own Kustomizations + health checks, `prune: true` | — (ledger folder is created by the `app-data` StorageClass) |
 | Private web UI (`/ui`, `/ui/billing`), LAN ingress `product-research.home.arpa` | ✅ tunnel traffic gets 404; Basic auth | password: `just pr-secret UI_ADMIN_PASSWORD` |
 | MCP `/mcp` (`research_product`, `compare_products`, `list_available_models`) | ✅ Streamable HTTP + SSE progress | wire Hermes (docs/07 § 1) |
 | Search backends (SearXNG / Brave / MCP) | ✅ code; ⚪ none configured | `SEARXNG_URL` or a Brave key |

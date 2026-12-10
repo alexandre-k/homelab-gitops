@@ -80,7 +80,7 @@ spec:
       volumes:
         - name: data
           persistentVolumeClaim:
-            claimName: product-research-data
+            claimName: product-research-appdata
         - name: tmp
           emptyDir:
             sizeLimit: 64Mi

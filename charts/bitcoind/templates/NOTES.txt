@@ -1,6 +1,6 @@
 bitcoind ({{ .Values.image.tag }}) has been deployed as "{{ include "bitcoind.fullname" . }}".
 
-Data directory (persisted on the node at {{ .Values.persistence.hostPath }}):
+Data directory (persisted on the node at /external/app-data/{{ .Values.persistence.path }}):
   kubectl exec -it deploy/{{ include "bitcoind.fullname" . }} -n {{ .Release.Namespace }} -- bitcoin-cli -conf=/root/.bitcoin/bitcoin.conf getblockchaininfo
 
 Watch sync progress:

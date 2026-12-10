@@ -62,8 +62,7 @@ spec:
     storage:
       enabled: true
       existingVolumeClaim:
-        claimName: vaultwarden-data    # ← use our pre-created PVC
-          # storageClass: vaultwarden-local    # must match PV storageClassName
+        claimName: vaultwarden-appdata    # apps/vaultwarden/storage.yaml
 
     ingress:
       enabled: true

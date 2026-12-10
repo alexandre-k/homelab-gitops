@@ -1,35 +1,17 @@
-# vaultwarden-storage.yaml
-apiVersion: v1
-kind: PersistentVolume
-metadata:
-  name: vaultwarden-pv
-spec:
-  capacity:
-    storage: 10Gi
-  accessModes:
-    - ReadWriteOnce
-  persistentVolumeReclaimPolicy: Retain   # IMPORTANT: won't delete your data
-  storageClassName: vaultwarden-local
-  local:
-    path: /external/app-data/vaultwarden/data # ← your existing data path
-  nodeAffinity:
-    required:
-      nodeSelectorTerms:
-        - matchExpressions:
-            - key: kubernetes.io/hostname
-              operator: In
-              values:
-                - nixos                  # ← your node name (kubectl get nodes)
----
+# Vaultwarden data (SQLite DB, attachments, RSA keys). StorageClass app-data
+# (infrastructure/app-data-storage) binds this to the folder that already holds
+# the data; it is never deleted with the PVC (reclaimPolicy Retain).
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: vaultwarden-data
+  name: vaultwarden-appdata
   namespace: vaultwarden
+  annotations:
+    app-data.home.arpa/path: vaultwarden/data
 spec:
   accessModes:
     - ReadWriteOnce
-  storageClassName: vaultwarden-local
+  storageClassName: app-data
   resources:
     requests:
       storage: 1Gi

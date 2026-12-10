@@ -5,4 +5,3 @@ resources:
 - helmrelease.yaml
 - ingress-lan.yaml
 - namespace.yaml
-- pv.yaml

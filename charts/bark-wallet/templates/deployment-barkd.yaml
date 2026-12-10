@@ -55,5 +55,5 @@ spec:
       volumes:
         - name: wallet-data
           persistentVolumeClaim:
-            claimName: {{ include "bark-wallet.fullname" . }}-data
+            claimName: {{ include "bark-wallet.fullname" . }}-appdata
 

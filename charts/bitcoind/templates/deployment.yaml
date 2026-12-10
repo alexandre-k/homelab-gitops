@@ -129,7 +129,7 @@ spec:
       volumes:
         - name: data
           persistentVolumeClaim:
-            claimName: {{ include "bitcoind.fullname" . }}-data
+            claimName: {{ include "bitcoind.fullname" . }}-appdata
         - name: conf
           secret:
             secretName: {{ include "bitcoind.fullname" . }}-conf

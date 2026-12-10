@@ -1,0 +1,24 @@
+# Hermes data dir (/opt/data) and Signal state (signal-cli/ subfolder).
+# StorageClass app-data (infrastructure/app-data-storage) binds this to the
+# existing /external/app-data/hermes-agent, or creates it owned by the hermes
+# user (UID 10000). Never deleted with the PVC.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: hermes-agent-appdata
+  namespace: hermes-agent
+  annotations:
+    app-data.home.arpa/path: hermes-agent
+    app-data.home.arpa/uid: "10000"
+    app-data.home.arpa/gid: "10000"
+    app-data.home.arpa/mode: "0750"
+    # Was a hostPath volume: keep hostPath so kubelet never re-chowns the data
+    # (the image's s6 init chowns /opt/data itself).
+    volumeType: hostPath
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: app-data
+  resources:
+    requests:
+      storage: 5Gi

@@ -92,9 +92,8 @@ spec:
       volumes:
         - name: data
           {{- if .Values.persistence.enabled }}
-          hostPath:
-            path: {{ .Values.persistence.hostPath | quote }}
-            type: {{ .Values.persistence.type | quote }}
+          persistentVolumeClaim:
+            claimName: {{ include "bisq2-node.fullname" . }}-appdata
           {{- else }}
           emptyDir: {}
           {{- end }}

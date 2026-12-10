@@ -7,6 +7,9 @@ metadata:
     {{- include "hermes-agent.labels" . | nindent 4 }}
   annotations:
     helm.sh/resource-policy: keep
+    {{- with .Values.persistence.pvc.annotations }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
 spec:
   accessModes:
     {{- toYaml .Values.persistence.pvc.accessModes | nindent 4 }}

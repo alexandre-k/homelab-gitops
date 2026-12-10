@@ -18,7 +18,7 @@ spec:
   values:
     persistence:
       enabled: true
-      existingClaim: forgejo-data
+      existingClaim: forgejo-appdata
 
     ingress:
       enabled: true

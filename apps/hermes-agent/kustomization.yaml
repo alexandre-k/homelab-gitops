@@ -3,6 +3,7 @@ kind: Kustomization
 namespace: hermes-agent
 resources:
   - namespace.yaml
+  - storage.yaml
   - helmrelease.yaml
   - networkpolicy.yaml
   # Add this line after you have created and SOPS-encrypted the secret

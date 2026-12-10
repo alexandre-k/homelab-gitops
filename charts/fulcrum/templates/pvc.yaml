@@ -1,9 +1,19 @@
+{{- /*
+Data on StorageClass app-data (infrastructure/app-data-storage): bound to
+/external/app-data/<persistence.path> on the node. An existing folder is reused
+untouched, a missing one is created, and it is never deleted with the PVC.
+*/}}
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: {{ include "fulcrum.fullname" . }}-data
+  name: {{ include "fulcrum.fullname" . }}-appdata
   labels:
     {{- include "fulcrum.labels" . | nindent 4 }}
+  annotations:
+    app-data.home.arpa/path: {{ required "persistence.path is required" .Values.persistence.path | quote }}
+    {{- with .Values.persistence.volumeType }}
+    volumeType: {{ . | quote }}
+    {{- end }}
 spec:
   accessModes:
     - ReadWriteOnce

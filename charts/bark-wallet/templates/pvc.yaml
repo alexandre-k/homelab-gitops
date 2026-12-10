@@ -1,15 +1,24 @@
+{{- /*
+Wallet data on StorageClass app-data (infrastructure/app-data-storage): the
+folder /external/app-data/<storage.path> is created on first use if missing,
+reused if present, and never deleted with the PVC.
+*/}}
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: {{ include "bark-wallet.fullname" . }}-data
+  name: {{ include "bark-wallet.fullname" . }}-appdata
   labels:
     {{- include "bark-wallet.labels" . | nindent 4 }}
+  annotations:
+    app-data.home.arpa/path: {{ required "storage.path is required" .Values.storage.path | quote }}
+    {{- with .Values.storage.volumeType }}
+    volumeType: {{ . | quote }}
+    {{- end }}
 spec:
   accessModes:
     - ReadWriteOnce
   volumeMode: Filesystem
   resources:
     requests:
-      storage: 1Gi
-  storageClassName: ""
-  volumeName: {{ include "bark-wallet.fullname" . }}-hostpath-pv
+      storage: {{ .Values.storage.size | default "1Gi" }}
+  storageClassName: {{ .Values.storage.storageClassName | default "app-data" }}

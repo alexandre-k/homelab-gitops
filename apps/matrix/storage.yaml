@@ -1,0 +1,89 @@
+# Matrix homeserver and bridge data. StorageClass app-data
+# (infrastructure/app-data-storage) binds each PVC to the folder that already
+# holds its data, or creates it on first use. Folders are never deleted with the PVC.
+# volumeType hostPath: these were hostPath volumes, so kubelet keeps leaving
+# ownership alone (no fsGroup re-chown of existing data).
+# Continuwuity homeserver database (RocksDB) and media
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: continuwuity-appdata
+  namespace: matrix
+  annotations:
+    app-data.home.arpa/path: matrix/continuwuity
+    volumeType: hostPath
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: app-data
+  resources:
+    requests:
+      storage: 10Gi
+---
+# mautrix-signal bridge config + SQLite
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: matrix-signal-appdata
+  namespace: matrix
+  annotations:
+    app-data.home.arpa/path: matrix/matrix-signal
+    volumeType: hostPath
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: app-data
+  resources:
+    requests:
+      storage: 1Gi
+---
+# mautrix-linkedin bridge config + SQLite
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: matrix-linkedin-appdata
+  namespace: matrix
+  annotations:
+    app-data.home.arpa/path: matrix/matrix-linkedin
+    volumeType: hostPath
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: app-data
+  resources:
+    requests:
+      storage: 1Gi
+---
+# mautrix-whatsapp bridge config + SQLite
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: matrix-whatsapp-appdata
+  namespace: matrix
+  annotations:
+    app-data.home.arpa/path: matrix/matrix-whatsapp
+    volumeType: hostPath
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: app-data
+  resources:
+    requests:
+      storage: 1Gi
+---
+# postmoogle email bridge data
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: matrix-email-appdata
+  namespace: matrix
+  annotations:
+    app-data.home.arpa/path: matrix/matrix-email
+    volumeType: hostPath
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: app-data
+  resources:
+    requests:
+      storage: 1Gi

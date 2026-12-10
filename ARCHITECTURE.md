@@ -51,7 +51,7 @@ rollouts; `just rotate-secret <group>` handles the rest.
                    ┌───────────── k3s node (192.168.8.189) ─────────────┐
  LAN / Hermes ───► │ product-research  (Rust, ~4 MB RSS)                 │
  tunnel (opt-in) ─►│   /ui (LAN only) · /api/v1 + /mcp (billable)        │
-                   │   SQLite ledger (Retain PV) · search connectors      │
+                   │   SQLite ledger (app-data PVC) · search connectors      │
                    │        │                                            │
                    │        ▼                                            │
                    │ llama-swap-upstream.ai-bridge (selectorless Service) │

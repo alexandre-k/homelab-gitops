@@ -33,11 +33,13 @@ fulcrum:
   extraConfig: []
 
 persistence:
-  hostPath: /var/lib/fulcrum
+  # Folder under /external/app-data on the node (StorageClass app-data). Point it
+  # at existing data to reuse it; a missing folder is created on first start.
+  path: fulcrum
   size: 200Gi
-  storageClassName: fulcrum-local
-  # Optional: pin the local PV to a specific node (`kubectl get nodes`).
-  nodeName: ""
+  storageClassName: app-data
+  # "" = a `local` PV (fsGroup applies); "hostPath" = kubelet never changes ownership.
+  volumeType: ""
 
 service:
   type: ClusterIP

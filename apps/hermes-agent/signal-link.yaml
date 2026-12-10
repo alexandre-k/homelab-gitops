@@ -15,5 +15,5 @@ spec:
           subPath: signal-cli
   volumes:
     - name: data
-      hostPath:
-        path: /external/app-data/hermes-agent
+      persistentVolumeClaim:
+        claimName: hermes-agent-appdata   # apps/hermes-agent/storage.yaml

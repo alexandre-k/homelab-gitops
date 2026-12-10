@@ -44,9 +44,8 @@ spec:
               mountPath: /data
       volumes:
         - name: data
-          hostPath:
-            path: /external/app-data/matrix/matrix-signal
-            type: DirectoryOrCreate
+          persistentVolumeClaim:
+            claimName: matrix-signal-appdata   # storage.yaml
 ---
 apiVersion: v1
 kind: Service

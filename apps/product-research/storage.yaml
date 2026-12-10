@@ -1,38 +1,24 @@
 # The SQLite file holds the credit ledger (customer balances, payments), so it
-# lives on a Retain PV, not an emptyDir: a reschedule must not erase paid credits.
-# /tmp stays an emptyDir (deployment.yaml). Create the directory once on the node:
-#   sudo install -d -o 65532 -g 65532 -m 0750 /external/app-data/product-research
-apiVersion: v1
-kind: PersistentVolume
-metadata:
-  name: product-research-pv
-spec:
-  capacity:
-    storage: 2Gi
-  accessModes:
-    - ReadWriteOnce
-  persistentVolumeReclaimPolicy: Retain
-  storageClassName: product-research-local
-  local:
-    path: /external/app-data/product-research
-  nodeAffinity:
-    required:
-      nodeSelectorTerms:
-        - matchExpressions:
-            - key: kubernetes.io/hostname
-              operator: In
-              values:
-                - nixos
----
+# lives on a persistent volume, not an emptyDir: a reschedule must not erase paid
+# credits. /tmp stays an emptyDir (deployment.yaml).
+#
+# StorageClass app-data (infrastructure/app-data-storage) creates the folder on
+# the node the first time the pod starts, owned by the app's UID, and keeps it
+# when the PVC is deleted (reclaimPolicy Retain). Nothing to create by hand.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: product-research-data
+  name: product-research-appdata
   namespace: product-research
+  annotations:
+    app-data.home.arpa/path: product-research
+    app-data.home.arpa/uid: "65532"
+    app-data.home.arpa/gid: "65532"
+    app-data.home.arpa/mode: "0750"
 spec:
   accessModes:
     - ReadWriteOnce
-  storageClassName: product-research-local
+  storageClassName: app-data
   resources:
     requests:
       storage: 1Gi
