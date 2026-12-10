@@ -81,13 +81,12 @@ spec:
       # - hostname: karakeep.packetwraith.site
       #   edge: true   # via Traefik: access logs feed sec-sentinel
       #   service: http://karakeep.karakeep.svc.cluster.local:80
-      # TrailGraph (apps/trailgraph). Kept off: the app has no login, so anyone could
-      # run write Cypher on its graph (/api/maps/{id}/cypher), add free scan credits
-      # (/api/billing/topup) and spend the LLM workstation on map scans. Use it on
-      # http://trailgraph.home.arpa until it is gated (app auth or Cloudflare Access).
-      # - hostname: trailgraph.packetwraith.site
-      #   edge: true   # via Traefik: access logs feed sec-sentinel
-      #   service: http://trailgraph.trailgraph.svc.cluster.local:80
+      # TrailGraph public web version (apps/trailgraph, TRAILGRAPH_MODE=browser): maps stay
+      # in each visitor's browser, the server has no graph or credits to write to, and VLM
+      # scans go through llm-gateway billed to the visitor's own key.
+      - hostname: trailgraph.packetwraith.site
+        edge: true   # via Traefik: access logs feed sec-sentinel
+        service: http://trailgraph.trailgraph.svc.cluster.local:80
       # product-research billable API + MCP. The web UI stays blocked for tunnel
       # traffic (404) unless ENABLE_PUBLIC_UI=true in apps/product-research/configmap.yaml.
       # Set PAYMENT_BACKEND first, or anonymous callers only get "use an API key".

@@ -1,6 +1,7 @@
-# TrailGraph: one Rust (axum) binary serving the Leaflet UI and the API, with an
-# embedded RelateDB under /data. Runs as the image's trailgraph user (10001) with a
-# read-only root filesystem; only /data (PVC) and /tmp (emptyDir) are writable.
+# TrailGraph public web version (TRAILGRAPH_MODE=browser, configmap.yaml): one Rust (axum)
+# binary serving the Leaflet UI and a VLM proxy. Maps live in each visitor's browser, so
+# there is no volume. Runs as the image's trailgraph user (10001) with a read-only root
+# filesystem; only /tmp (emptyDir) is writable.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -12,7 +13,7 @@ spec:
   replicas: 1
   revisionHistoryLimit: 3
   strategy:
-    type: Recreate     # RelateDB allows a single writer per .rl file
+    type: RollingUpdate   # stateless
   selector:
     matchLabels:
       app.kubernetes.io/name: trailgraph
@@ -27,8 +28,6 @@ spec:
         runAsNonRoot: true
         runAsUser: 10001
         runAsGroup: 10001
-        fsGroup: 10001
-        fsGroupChangePolicy: OnRootMismatch
         seccompProfile:
           type: RuntimeDefault
       containers:
@@ -44,7 +43,7 @@ spec:
           startupProbe:
             httpGet: {path: /health, port: http}
             periodSeconds: 5
-            failureThreshold: 60     # first start seeds the demo graph
+            failureThreshold: 12
           readinessProbe:
             httpGet: {path: /health, port: http}
             periodSeconds: 10
@@ -63,16 +62,11 @@ spec:
               cpu: 20m
               memory: 64Mi
             limits:
-              memory: 1Gi             # image decoding during map scans
+              memory: 128Mi           # scans run in the browser; only the VLM proxy buffers
           volumeMounts:
-            - name: data
-              mountPath: /data
             - name: tmp
               mountPath: /tmp
       volumes:
-        - name: data
-          persistentVolumeClaim:
-            claimName: trailgraph-appdata
         - name: tmp
           emptyDir:
             sizeLimit: 256Mi

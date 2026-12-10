@@ -1,20 +1,23 @@
-# TrailGraph settings (github.com/alexandre-k/trailgraph, src/main.rs). No secrets:
-# the VLM is the LLM workstation's llama-swap, which needs no API key.
+# TrailGraph settings (github.com/alexandre-k/trailgraph, src/main.rs). No secrets.
+#
+# TRAILGRAPH_MODE=browser is the public web version: every visitor's maps stay in their
+# own browser (IndexedDB) and scans run on their device. The server opens no database and
+# serves only the UI, /health and a VLM proxy, so there is nothing shared to write to.
 apiVersion: v1
 kind: ConfigMap
 metadata:
   name: trailgraph-config
   namespace: trailgraph
 data:
+  TRAILGRAPH_MODE: browser
   PORT: "8080"
   BIND_ADDRESS: "0.0.0.0"
-  DATA_DIR: /data          # RelateDB (trailgraph.rl), scanned map images, credits.txt
   STATIC_DIR: /app/web
-  # Map scans (VLM): llama-swap on the LLM workstation, through the stable in-cluster
-  # name kept up to date by ai-bridge (apps/ai-bridge/upstream.yaml). The model must
-  # exist in the workstation's llama-swap config; scans fall back to computer-vision-only
-  # extraction (vlm_status: offline_cv_only) when it is unreachable.
-  VLM_URL: http://llama-swap-upstream.ai-bridge.svc.cluster.local:8080/v1/chat/completions
+  # VLM (POI labels, map frame) through the pay-as-you-go llm-gateway (apps/ai-bridge,
+  # docs/08-billing.md). The proxy forwards the visitor's own API key or account number
+  # and refuses requests without one, so scans are billed to the visitor. The model must
+  # be served by the workstation's llama-swap.
+  VLM_URL: http://llm-gateway.ai-bridge.svc.cluster.local/v1/chat/completions
   VLM_MODEL: gemma-3-12b-it-Q4_K_M
-  # Browser origins allowed besides localhost, *.github.io and Capacitor.
-  CORS_ORIGINS: "https://trailgraph.packetwraith.site,http://trailgraph.home.arpa"
+  # Shown next to the "VLM API key" field: where visitors get a key.
+  BILLING_PORTAL_URL: https://pay.packetwraith.site

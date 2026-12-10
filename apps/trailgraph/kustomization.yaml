@@ -4,7 +4,6 @@ namespace: trailgraph
 resources:
 - namespace.yaml
 - configmap.yaml
-- storage.yaml
 - deployment.yaml
 - service.yaml
 - networkpolicy.yaml
