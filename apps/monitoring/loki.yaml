@@ -23,6 +23,23 @@ spec:
   values:
     deploymentMode: SingleBinary
     loki:
+      # Chart defaults plus the RuntimeDefault seccomp profile (Pod Security
+      # "restricted"); the pod-level profile also covers the sc-rules sidecar.
+      podSecurityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containerSecurityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: ["ALL"]
+        seccompProfile:
+          type: RuntimeDefault
       auth_enabled: false
       commonConfig:
         replication_factor: 1

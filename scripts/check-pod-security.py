@@ -81,7 +81,7 @@ def load_exceptions():
 
 def excepted(exceptions, ns, kind, name, container):
     for e in exceptions:
-        if (fnmatch.fnmatch(ns, e["namespace"]) and e["kind"] == kind
+        if ((ns is None or fnmatch.fnmatch(ns, e["namespace"])) and e["kind"] == kind
                 and fnmatch.fnmatch(name, e["name"])
                 and any(fnmatch.fnmatch(container, p) for p in e["containers"])):
             e["_used"] = True
@@ -101,16 +101,18 @@ def main(paths):
             if not spec:
                 continue
             meta = obj.get("metadata") or {}
-            ns, kind, name = meta.get("namespace", "default"), obj["kind"], meta.get("name", "?")
+            # Charts often render without metadata.namespace (Helm/Flux set it at apply time).
+            ns, kind, name = meta.get("namespace"), obj["kind"], meta.get("name", "?")
+            where = f"{ns or '<release namespace>'}/{kind}/{name}"
             pod_sc = spec.get("securityContext") or {}
             checked += 1
             pod_errs = [f for f in ("hostNetwork", "hostPID", "hostIPC") if spec.get(f)]
             if pod_errs and not excepted(exceptions, ns, kind, name, "*"):
-                failures.append(f"{ns}/{kind}/{name}: pod uses {', '.join(pod_errs)}")
+                failures.append(f"{where}: pod uses {', '.join(pod_errs)}")
             for c in (spec.get("initContainers") or []) + (spec.get("containers") or []):
                 errs = check_container(c, pod_sc)
                 if errs and not excepted(exceptions, ns, kind, name, c["name"]):
-                    failures.append(f"{ns}/{kind}/{name} container {c['name']}: " + "; ".join(errs))
+                    failures.append(f"{where} container {c['name']}: " + "; ".join(errs))
     stale = [e for e in exceptions if not e["_used"]]
     for f in failures:
         print(f"  ✗ {f}")

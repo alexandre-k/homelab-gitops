@@ -9,6 +9,8 @@
 # entry that matches nothing fails the check, so this list cannot go stale.
 #   containers: optional glob list; default every container of the workload.
 #   name: glob.
+#   namespace: Helm charts often leave metadata.namespace out of what they
+#   render; such an object matches on kind and name alone.
 exceptions:
   - namespace: hermes-agent
     kind: Deployment
@@ -23,7 +25,7 @@ exceptions:
 
   - namespace: monitoring
     kind: DaemonSet
-    name: otel-collector
+    name: "otel-collector*"
     reason: >-
       Tails /var/log/pods through a hostPath mount. Kubelet writes pod logs as
       root:root 0640, so only root can read them. Runs with every capability
