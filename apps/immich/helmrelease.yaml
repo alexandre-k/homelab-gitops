@@ -23,10 +23,16 @@ spec:
   chartRef:
     kind: OCIRepository
     name: immich
+  # The chart's values.schema.json $refs the bjw-s common schema by URL, and Helm 4
+  # refuses external $refs ("external schema $ref resolution is not supported"), so
+  # every render fails. Skip the JSON-schema check; the rendered manifests are still
+  # validated by kubeconform in CI and by the API server on apply.
   install:
+    disableSchemaValidation: true
     remediation:
       retries: 3
   upgrade:
+    disableSchemaValidation: true
     remediation:
       retries: 3
   values:
