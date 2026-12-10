@@ -72,9 +72,15 @@ spec:
             capabilities:
               drop:
                 - ALL
+          # Startup and liveness only ask "is the process serving?" (/livez).
+          # /healthz returns 503 until the Google CRL and GrapheneOS keys are
+          # synced from the internet, so it belongs to readiness alone: as the
+          # startup probe it killed the pod after 60 s, before the in-process
+          # retry (10 s, doubling) could ever succeed, and a feed outage turned
+          # into a restart loop instead of a NotReady pod.
           startupProbe:
             httpGet:
-              path: /healthz
+              path: /livez
               port: http
             initialDelaySeconds: 2
             periodSeconds: 5
