@@ -101,6 +101,12 @@ account id used in the last 90 days. No identity, nothing to log in with on its 
    invoice from the BTCPay API** before crediting; a 30 s poller covers missed webhooks.
    Settlement is idempotent (`UNIQUE(provider, external_id)` + a status flip in the same
    transaction as the ledger entry).
+   Late payments: if the money arrives after the invoice expired (BTCPay flags it
+   *Paid late*), billing still credits it, but only once every payment on the invoice
+   is settled (confirmed). Recently expired invoices are re-checked every 5 minutes for
+   48 hours, and a payment that is confirming (*Processing*) is never given up on.
+   A partial payment (*Paid partial*) is not credited automatically: refund it in
+   BTCPay or credit it by hand with `billing grant`.
 5. BTCPay redirects back to the portal, which shows "Payment received".
 
 **Cards later, with minimal admin:** add a provider variant (`services/billing/src/pay/`,
@@ -196,19 +202,20 @@ entitlement) is a natural next addition if it is needed.
 2. API key with exactly the two permissions in [BTCPay API key permissions](#btcpay-api-key-permissions),
    limited to that store: `just rotate-secret billing-btcpay-key --manual`.
 3. Webhook: Store → Webhooks → `https://pay.packetwraith.site/api/v1/webhooks/btcpay`,
-   events *Invoice settled*, *Invoice expired*, *Invoice invalid*, secret from
+   events *Invoice settled*, *Invoice expired*, *Invoice invalid*, *Payment settled*
+   (for late payments), secret from
    `sops decrypt --extract '["stringData"]["BTCPAY_WEBHOOK_SECRET"]' apps/billing/billing-secrets.sops.yaml`.
 4. `apps/billing/configmap.yaml`: `PAYMENT_BACKEND: btcpay`, `BTCPAY_URL`, `BTCPAY_STORE_ID`. Merge.
 
 ### BTCPay API key permissions
 
-billing makes only two BTCPay Greenfield calls (`services/billing/src/pay/btcpay.rs`), so
+billing makes only three BTCPay Greenfield calls (`services/billing/src/pay/btcpay.rs`), so
 the key needs only these two permissions, **restricted to the one billing store**:
 
 | Permission | Shown in the BTCPay UI as | Used for |
 |---|---|---|
 | `btcpay.store.cancreateinvoice` | Create an invoice | `POST /api/v1/stores/{storeId}/invoices`: a top-up |
-| `btcpay.store.canviewinvoices` | View invoices | `GET /api/v1/stores/{storeId}/invoices/{invoiceId}`: confirm payment (poller, and re-check after every webhook) |
+| `btcpay.store.canviewinvoices` | View invoices | `GET /api/v1/stores/{storeId}/invoices/{invoiceId}`: confirm payment (poller, and re-check after every webhook); also `GET .../invoices/{invoiceId}/payment-methods` to check a late payment is confirmed |
 
 Click path (BTCPay 2.x; labels can differ slightly between versions):
 

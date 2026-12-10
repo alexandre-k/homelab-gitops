@@ -547,7 +547,7 @@ pub async fn refresh_payment(
             .expire_payment(provider, external_id)
             .await
             .map_err(|e| format!("{e:?}"))?,
-        PayStatus::Pending => {}
+        PayStatus::Pending | PayStatus::Processing | PayStatus::PaidLate => {}
     }
     Ok(st)
 }
