@@ -34,7 +34,7 @@ spec:
       containers:
         - name: trailgraph
           # Built by alexandre-k/trailgraph .github/workflows/deploy.yml.
-          image: ghcr.io/alexandre-k/trailgraph:sha-3994578@sha256:e5d8a30d80307e9d819abad6a83e0f4a49af2c428f549e42d20ca49b8ac2b631
+          image: ghcr.io/alexandre-k/trailgraph:0.1.0-10d05009@sha256:deb751e36a42d4853edb1ee2d7d0b757a568de69558e22b42510cb2b3779bf7b
           envFrom:
             - configMapRef:
                 name: trailgraph-config
