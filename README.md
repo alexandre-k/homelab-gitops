@@ -76,7 +76,7 @@ flux get kustomizations --watch
 flux get helmreleases -A
 ```
 
-App data lives under `/external/app-data` on the node, on the `app-data` StorageClass (`infrastructure/app-data-storage`): a PVC's folder is created on first use and reused if it already exists, so no manual `mkdir` is needed. `/external` must be mounted before k3s starts. See `infrastructure/app-data-storage/README.md` for where each app's data is.
+App data lives under `/external/app-data` on the node, on the `app-data` StorageClass (`infrastructure/app-data-storage`): a PVC's folder is created on first use and reused if it already exists, so no manual `mkdir` is needed. `/external` must be mounted before k3s starts. Apps only name `storageClassName: app-data`; the backend behind it is chosen per cluster in `clusters/<cluster>/app-data-storage.yaml` (local-path at home, Persistent Disk on GKE). See `infrastructure/app-data-storage/README.md` for where each app's data is and how to move apps to GKE.
 
 ## Day-to-day workflow
 

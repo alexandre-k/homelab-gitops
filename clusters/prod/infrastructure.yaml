@@ -5,6 +5,11 @@ metadata:
   name: infrastructure
   namespace: flux-system
 spec:
+  # Storage first, so every later layer can rely on the app-data StorageClass.
+  # (This order also let app-data-storage take over the objects that used to
+  # live in this Kustomization before it prunes them.)
+  dependsOn:
+    - name: app-data-storage
   interval: 10m
   retryInterval: 1m
   path: ./infrastructure

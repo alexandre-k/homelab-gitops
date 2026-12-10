@@ -3,7 +3,6 @@ kind: Kustomization
 # Controllers and the CRDs they own. Nothing here may depend on a CRD that is
 # installed by something else in this list (see ./config for that).
 resources:
-- app-data-storage
 - cert-manager.yaml
 - cnpg-system/cloudnative-pg.yaml
 - external-dns

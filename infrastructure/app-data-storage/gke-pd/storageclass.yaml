@@ -1,0 +1,21 @@
+# Same name and same guarantees as the local-path backend, so apps change
+# nothing: one disk per PVC, created on first use, kept when the PVC is deleted.
+#
+# The local-path annotations on PVCs (app-data.home.arpa/path, /uid, /gid,
+# /mode, volumeType) are ignored here. Ownership comes from the pod's
+# securityContext.fsGroup, which Persistent Disk honours.
+#
+# Differences that matter: the requested size is real (billed, minimum 10Gi on
+# pd-balanced), and a disk attaches to one node at a time (ReadWriteOnce), so
+# pods sharing one PVC must run on the same node. See ../README.md.
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: app-data
+provisioner: pd.csi.storage.gke.io
+parameters:
+  type: pd-balanced
+# Deleting a PVC never deletes the disk; the PV is left Released.
+reclaimPolicy: Retain
+volumeBindingMode: WaitForFirstConsumer
+allowVolumeExpansion: true

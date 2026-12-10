@@ -80,7 +80,7 @@ ok "GitRepository + root Kustomization applied"
 # 5. Converge -----------------------------------------------------------------
 step "reconcile"
 flux reconcile source git flux-system --timeout=5m
-for ks in flux-system infrastructure infrastructure-config apps; do
+for ks in flux-system app-data-storage infrastructure infrastructure-config apps; do
   # Freshly created Kustomizations may not exist for a few seconds.
   for _ in $(seq 30); do kubectl -n flux-system get kustomization "$ks" >/dev/null 2>&1 && break; sleep 2; done
   flux reconcile kustomization "$ks" --timeout=20m
