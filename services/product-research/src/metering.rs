@@ -79,6 +79,8 @@ pub struct MeterConfig {
     /// TLS to billing: CA that signed its certificate, and our client certificate
     /// (mutual TLS), all PEM files from cert-manager. None = plain HTTP (dev only).
     pub tls: Option<BillingTls>,
+    /// Local development only: allow BILLING_URL over plain HTTP without TLS files.
+    pub allow_plaintext: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -258,7 +260,10 @@ pub struct Denied {
 impl Billing {
     pub fn new(cfg: MeterConfig) -> Result<Self, String> {
         if cfg.tls.is_none() {
-            eprintln!("warning: talking to billing over plain HTTP (set BILLING_CA_FILE)");
+            if !cfg.allow_plaintext {
+                return Err("BILLING_CA_FILE is required (or BILLING_ALLOW_PLAINTEXT=true for local development)".into());
+            }
+            eprintln!("warning: talking to billing over plain HTTP (development only)");
         }
         Ok(Billing {
             http: billing_http(cfg.tls.as_ref())?,
