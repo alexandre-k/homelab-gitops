@@ -25,6 +25,7 @@ spec:
         runAsNonRoot: true
         runAsUser: 65532
         runAsGroup: 65532
+        fsGroup: 65532     # lets the non-root user read the mounted certificate key
         seccompProfile:
           type: RuntimeDefault
       containers:
@@ -32,6 +33,14 @@ spec:
           # Tag bumped by .github/workflows/build-billing.yaml after each build.
           image: ghcr.io/alexandre-k/billing:0.1.0
           args: ["serve"]
+          env:
+            # Internal service API: TLS + required client certificates (mTLS).
+            - name: INTERNAL_TLS_CERT
+              value: /tls/tls.crt
+            - name: INTERNAL_TLS_KEY
+              value: /tls/tls.key
+            - name: INTERNAL_TLS_CLIENT_CA
+              value: /tls/ca.crt
           envFrom:
             - configMapRef:
                 name: billing-config
@@ -42,11 +51,12 @@ spec:
               containerPort: 8080
             - name: internal
               containerPort: 8081
+          # Probes use the portal port: the internal one demands a client certificate.
           readinessProbe:
-            httpGet: {path: /readyz, port: internal}
+            httpGet: {path: /readyz, port: http}
             periodSeconds: 10
           livenessProbe:
-            httpGet: {path: /healthz, port: internal}
+            httpGet: {path: /healthz, port: http}
             initialDelaySeconds: 10
             periodSeconds: 30
           securityContext:
@@ -55,9 +65,18 @@ spec:
             privileged: false
             capabilities:
               drop: ["ALL"]
+          volumeMounts:
+            - name: tls
+              mountPath: /tls
+              readOnly: true
           resources:
             requests:
               cpu: 10m
               memory: 16Mi
             limits:
               memory: 64Mi
+      volumes:
+        - name: tls
+          secret:
+            secretName: billing-internal-tls
+            defaultMode: 0440   # group-readable: fsGroup 65532

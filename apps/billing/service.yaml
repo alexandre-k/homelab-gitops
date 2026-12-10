@@ -2,8 +2,8 @@
 #   http (80)     portal + account API; the only port the LAN ingress and the
 #                 pay.<zone> tunnel route point at.
 #   internal (8081) service-to-service API (authorize / capture / charge) and
-#                 metrics; never routed, reachable only by namespaces that
-#                 networkpolicy.yaml lists.
+#                 metrics; never routed, mutual TLS (certificate.yaml), reachable
+#                 only by namespaces that networkpolicy.yaml lists.
 apiVersion: v1
 kind: Service
 metadata:

@@ -259,6 +259,8 @@ pub fn public_router(app: Arc<App>) -> Router {
             get(|| static_file("text/css; charset=utf-8", APP_CSS)),
         )
         .route("/healthz", get(|| async { "ok" }))
+        // Kubelet probes land here: the internal port requires a client certificate.
+        .route("/readyz", get(readyz_public))
         .route("/api/v1/config", get(public_config))
         .route("/api/v1/accounts", post(create_account))
         .route("/api/v1/login", post(login))
@@ -712,6 +714,14 @@ async fn charge(State(app): St, h: HeaderMap, Json(b): Json<CredReq>) -> R<Json<
     Ok(Json(
         json!({"charged_micros": b.amount_micros, "balance_micros": bal}),
     ))
+}
+
+/// Same check as the internal /readyz, without details for the public port.
+async fn readyz_public(State(app): St) -> StatusCode {
+    match app.db.trial_balance().await {
+        Ok(0) => StatusCode::OK,
+        _ => StatusCode::SERVICE_UNAVAILABLE,
+    }
 }
 
 async fn readyz(State(app): St) -> Response {

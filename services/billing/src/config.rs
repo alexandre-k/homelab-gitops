@@ -3,12 +3,14 @@
 
 use std::collections::HashMap;
 
-#[derive(Clone)]
 pub struct Config {
     /// Public portal + account API (exposed through Traefik / the tunnel).
     pub listen: String,
     /// Service-to-service API. Never routed publicly; NetworkPolicy limits callers.
     pub internal_listen: String,
+    /// PEM files for TLS on the internal port (cert-manager). Unset = plain HTTP
+    /// (local development only).
+    pub internal_tls: Option<crate::tls::TlsFiles>,
     pub database_url: String,
     pub db_pool_size: usize,
     pub account_pepper: Vec<u8>,
@@ -81,6 +83,11 @@ impl Config {
         let cfg = Config {
             listen: s("LISTEN_ADDR", "0.0.0.0:8080"),
             internal_listen: s("INTERNAL_LISTEN_ADDR", "0.0.0.0:8081"),
+            internal_tls: opt("INTERNAL_TLS_CERT").map(|cert| crate::tls::TlsFiles {
+                cert,
+                key: s("INTERNAL_TLS_KEY", "/tls/tls.key"),
+                client_ca: opt("INTERNAL_TLS_CLIENT_CA"),
+            }),
             database_url: opt("DATABASE_URL").ok_or("DATABASE_URL is required")?,
             db_pool_size: n("DB_POOL_SIZE", 8),
             account_pepper: secret("ACCOUNT_PEPPER")?,

@@ -240,6 +240,11 @@ impl GatewayConfig {
                         max_output_tokens: n("LLM_MAX_OUTPUT_TOKENS", 4096u64).max(1),
                         request_fee_micros: n("LLM_REQUEST_FEE_MICROS", 0i64).max(0),
                         max_body_bytes: n("LLM_MAX_BODY_BYTES", 8usize << 20),
+                        tls: opt("BILLING_CA_FILE").map(|ca_file| crate::metering::BillingTls {
+                            ca_file,
+                            cert_file: s("BILLING_CLIENT_CERT", "/billing-tls/tls.crt"),
+                            key_file: s("BILLING_CLIENT_KEY", "/billing-tls/tls.key"),
+                        }),
                     })
                 }
                 _ => None,
