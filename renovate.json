@@ -149,6 +149,16 @@
       ]
     },
     {
+      "description": "CNPG PostgreSQL majors move together with the PG-major-specific extension images (vchord, pgvector, postgis) and need an offline major upgrade: never proposed automatically",
+      "matchPackageNames": [
+        "ghcr.io/cloudnative-pg/postgresql"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "enabled": false
+    },
+    {
       "matchFileNames": [
         "apps/postgresql/**"
       ],
