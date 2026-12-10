@@ -6,6 +6,7 @@ description = "Privacy-first prepaid billing for homelab services: anonymous acc
 license = "MIT"
 
 [dependencies]
+argon2 = { version = "0.5", default-features = false, features = ["alloc"] }
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio", "query"] }
 deadpool-postgres = "0.14"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
@@ -25,3 +26,9 @@ lto = true
 codegen-units = 1
 panic = "abort"
 strip = true
+
+# Argon2id is unusably slow unoptimized; keep debug test runs fast.
+[profile.dev.package.argon2]
+opt-level = 3
+[profile.dev.package.blake2]
+opt-level = 3

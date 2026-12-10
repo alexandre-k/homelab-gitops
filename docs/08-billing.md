@@ -29,7 +29,7 @@ game extras, a VPN or anything else later. It is modelled on Mullvad / IVPN acco
 
 | Credential | Looks like | Stored as | Can do |
 |---|---|---|---|
-| Account number | `4821 0937 5512 7730` (16 random digits, ~53 bits) | HMAC-SHA256(`ACCOUNT_PEPPER`, digits) | sign in to the portal, top up, create keys, pay for any service |
+| Account number | `4821 0937 5512 7730` (16 random digits, ~53 bits) | Argon2id(digits, secret `ACCOUNT_PEPPER`) | sign in to the portal, top up, create keys, pay for any service |
 | API key | `bk_` + 64 hex | SHA-256 | pay for the services it is scoped to (none = all). Cannot manage the account |
 | Portal session | HttpOnly, SameSite=Strict cookie, HMAC-signed, 7 days | not stored | same as the account number, in the browser |
 | Service token | `SERVICE_TOKEN_<NAME>` env | Kubernetes secret | call the internal API as service `<name>` |
@@ -38,8 +38,10 @@ game extras, a VPN or anything else later. It is modelled on Mullvad / IVPN acco
   the price of keeping nothing that could identify or recover anyone. The portal makes
   the customer tick "I have saved my account number" before continuing.
 - A dump of the database alone cannot be used to sign in: the pepper lives in a
-  separate secret. With both, 53 bits per account is still a brute-force job per account,
-  and online guessing is rate-limited (20 sign-in attempts per 10 min per client, in memory).
+  separate secret. Even with both, trying all 10^16 numbers means 10^16 memory-hard
+  Argon2id hashes (8 MiB, 3 passes each). Lookups stay fast because a verified number is
+  cached in memory for 10 minutes (keyed by an HMAC, never stored). Online guessing is
+  rate-limited (20 sign-in attempts per 10 min per client, in memory).
 - Apps such as a VPN client or a game can take the account number directly (like the
   Mullvad app). Programs (AI clients, scripts) should use a scoped API key instead.
 
@@ -68,7 +70,7 @@ Holds a service never settles (crash, timeout) are released after `HOLD_TTL_SECS
 
 | Data | Kept | Why |
 |---|---|---|
-| Account: id, HMAC of the number, creation **day**, last-active **day** | until deleted; empty + idle for `INACTIVE_PURGE_DAYS` (365) → deleted | log in, purge idle accounts |
+| Account: id, Argon2id hash of the number, creation **day**, last-active **day** | until deleted; empty + idle for `INACTIVE_PURGE_DAYS` (365) → deleted | log in, purge idle accounts |
 | API keys: SHA-256, label, scopes, creation day | until revoked | authenticate programs |
 | Balance | while the account exists | it is the customer's money |
 | Ledger entries (hour-rounded time, service, amounts) | `LEDGER_DETAIL_DAYS` (90), then folded into one "compacted" entry per run | refunds/debugging; afterwards only balances remain |

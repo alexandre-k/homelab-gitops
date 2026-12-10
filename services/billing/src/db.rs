@@ -20,6 +20,10 @@
 
 use crate::ids::{self, Credential};
 use deadpool_postgres::{GenericClient, Manager, ManagerConfig, Pool, RecyclingMethod};
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+use tokio::sync::Semaphore;
 use tokio_postgres::NoTls;
 use tokio_postgres::error::SqlState;
 
@@ -124,7 +128,14 @@ CREATE TABLE webhook_events (
 pub struct Db {
     pub pool: Pool,
     pepper: Vec<u8>,
+    /// At most 2 Argon2id hashes at once (8 MiB each).
+    hashing: Arc<Semaphore>,
+    /// In-memory only: HMAC(pepper, number) -> (account id, cached at). Spares
+    /// services that send the account number on every request the Argon2 cost.
+    cache: Arc<Mutex<HashMap<String, (String, Instant)>>>,
 }
+
+const CACHE_TTL: Duration = Duration::from_secs(600);
 
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct ApiKeyInfo {
@@ -186,7 +197,12 @@ impl Db {
             .runtime(deadpool_postgres::Runtime::Tokio1)
             .build()
             .map_err(|e| Error::Db(e.to_string()))?;
-        Ok(Db { pool, pepper })
+        Ok(Db {
+            pool,
+            pepper,
+            hashing: Arc::new(Semaphore::new(2)),
+            cache: Arc::new(Mutex::new(HashMap::new())),
+        })
     }
 
     pub async fn migrate(&self) -> Result<()> {
@@ -283,15 +299,32 @@ impl Db {
     // ── accounts and credentials ─────────────────────────────────────────────────
 
     /// Returns (account id, account number digits). The number is never stored.
+    async fn number_hash(&self, digits: &str) -> Result<Vec<u8>> {
+        let _permit = self
+            .hashing
+            .acquire()
+            .await
+            .map_err(|e| Error::Db(e.to_string()))?;
+        let (pepper, digits) = (self.pepper.clone(), digits.to_string());
+        tokio::task::spawn_blocking(move || ids::account_hash(&pepper, &digits))
+            .await
+            .map_err(|e| Error::Db(e.to_string()))
+    }
+
+    fn cache_key(&self, digits: &str) -> String {
+        ids::hmac_hex(&self.pepper, &[b"cache:", digits.as_bytes()])
+    }
+
     pub async fn create_account(&self) -> Result<(String, String)> {
-        let c = self.pool.get().await?;
         for _ in 0..5 {
             let number = ids::new_account_number();
             let id = ids::random_id("acc_");
+            let hash = self.number_hash(&number).await?;
+            let c = self.pool.get().await?;
             let n = c
                 .execute(
                     "INSERT INTO accounts (id, number_hash) VALUES ($1, $2) ON CONFLICT DO NOTHING",
-                    &[&id, &ids::account_hash(&self.pepper, &number)],
+                    &[&id, &hash],
                 )
                 .await?;
             if n == 1 {
@@ -302,14 +335,44 @@ impl Db {
     }
 
     pub async fn account_by_number(&self, digits: &str) -> Result<String> {
+        let key = self.cache_key(digits);
+        let cached = {
+            let m = self.cache.lock().unwrap();
+            m.get(&key)
+                .filter(|(_, at)| at.elapsed() < CACHE_TTL)
+                .map(|(id, _)| id.clone())
+        };
+        if let Some(id) = cached {
+            // Still there? (deleted accounts drop out of the cache, but be sure.)
+            let c = self.pool.get().await?;
+            if c.query_opt(
+                "UPDATE accounts SET active_on = CURRENT_DATE WHERE id = $1 RETURNING id",
+                &[&id],
+            )
+            .await?
+            .is_some()
+            {
+                return Ok(id);
+            }
+        }
+        let hash = self.number_hash(digits).await?;
         let c = self.pool.get().await?;
         let row = c
             .query_opt(
                 "UPDATE accounts SET active_on = CURRENT_DATE WHERE number_hash = $1 RETURNING id",
-                &[&ids::account_hash(&self.pepper, digits)],
+                &[&hash],
             )
             .await?;
-        row.map(|r| r.get(0)).ok_or(Error::Unauthorized)
+        let id: String = row.map(|r| r.get(0)).ok_or(Error::Unauthorized)?;
+        let mut m = self.cache.lock().unwrap();
+        if m.len() > 10_000 {
+            m.retain(|_, (_, at)| at.elapsed() < CACHE_TTL);
+            if m.len() > 10_000 {
+                m.clear();
+            }
+        }
+        m.insert(key, (id.clone(), Instant::now()));
+        Ok(id)
     }
 
     pub async fn account_exists(&self, id: &str) -> Result<bool> {
@@ -443,6 +506,10 @@ impl Db {
         tx.execute("DELETE FROM accounts WHERE id = $1", &[&account_id])
             .await?;
         tx.commit().await?;
+        self.cache
+            .lock()
+            .unwrap()
+            .retain(|_, (id, _)| id != account_id);
         Ok(w + h)
     }
 
@@ -1022,6 +1089,9 @@ pub mod pg_tests {
         assert!(!db.first_delivery("btcpay", "d1").await.unwrap());
 
         let _h = db.hold(&id, "llm", 1_000_000, 60).await.unwrap();
+        // Warm the lookup cache, then make sure deletion invalidates it.
+        assert_eq!(db.account_by_number(&number).await.unwrap(), id);
+        assert_eq!(db.account_by_number(&number).await.unwrap(), id);
         assert_eq!(db.delete_account(&id).await.unwrap(), 5_000_000);
         assert!(matches!(
             db.account_by_number(&number).await,

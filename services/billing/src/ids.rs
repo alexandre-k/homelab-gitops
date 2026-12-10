@@ -2,8 +2,11 @@
 //!
 //! * Account number: 16 random digits (≈53 bits), shown as `1234 5678 9012 3456`.
 //!   It is the whole login: no email, no password. Stored only as
-//!   HMAC-SHA256(ACCOUNT_PEPPER, digits), so a database dump alone cannot be used
-//!   to log in, and the pepper lives in a separate Kubernetes secret.
+//!   Argon2id(digits, secret = ACCOUNT_PEPPER): a database dump alone cannot be used
+//!   to log in (the pepper lives in a separate Kubernetes secret), and even with
+//!   the pepper, trying all 10^16 numbers costs ~10^16 memory-hard hashes.
+//!   The salt is fixed on purpose: lookups must be deterministic, and the pepper
+//!   already makes the hashes unique to this deployment.
 //! * API key: `bk_` + 32 random bytes (hex). Stored as SHA-256 (high entropy, so no
 //!   pepper needed). Optional per-service scopes.
 
@@ -56,11 +59,20 @@ pub fn format_account_number(d: &str) -> String {
         .join(" ")
 }
 
+/// Argon2id cost: 8 MiB, 3 passes. ~20-40 ms in release builds; callers bound
+/// concurrency (see Db) so the pod stays inside its memory limit.
+const ARGON_M_KIB: u32 = 8 * 1024;
+const ARGON_T: u32 = 3;
+
 pub fn account_hash(pepper: &[u8], digits: &str) -> Vec<u8> {
-    let mut m = Hmac::<Sha256>::new_from_slice(pepper).expect("hmac key");
-    m.update(b"account:");
-    m.update(digits.as_bytes());
-    m.finalize().into_bytes().to_vec()
+    use argon2::{Algorithm, Argon2, Params, Version};
+    let params = Params::new(ARGON_M_KIB, ARGON_T, 1, Some(32)).expect("argon2 params");
+    let a = Argon2::new_with_secret(pepper, Algorithm::Argon2id, Version::V0x13, params)
+        .expect("argon2 secret");
+    let mut out = vec![0u8; 32];
+    a.hash_password_into(digits.as_bytes(), b"billing-account-number-v1", &mut out)
+        .expect("argon2 hash");
+    out
 }
 
 pub fn new_api_key() -> String {
