@@ -10,7 +10,8 @@ metadata:
   labels:
     {{- include "bark-wallet.labels" . | nindent 4 }}
   annotations:
-    app-data.home.arpa/path: {{ required "storage.path is required" .Values.storage.path | quote }}
+    {{- /* storage.hostPath is the pre-app-data value, accepted so older values still render. */}}
+    app-data.home.arpa/path: {{ .Values.storage.path | default (trimPrefix "/external/app-data/" (.Values.storage.hostPath | default "")) | default "bark-wallet" | quote }}
     {{- with .Values.storage.volumeType }}
     volumeType: {{ . | quote }}
     {{- end }}
