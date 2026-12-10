@@ -130,11 +130,12 @@ and is a no-op when already there, so you can re-run it at any time:
 3. checks that the age key matches `.sops.yaml`, then applies `flux-system/sops-age`.
 4. applies the committed Flux controllers and `gotk-sync.yaml`, plus Git credentials.
    It does **not** run `flux bootstrap`, so nothing is pushed to the repo.
-5. reconciles `flux-system → infrastructure → infrastructure-config → apps` and
+5. reconciles `flux-system → app-data-storage → infrastructure → infrastructure-config → apps` and
    exits only when `scripts/health-check.sh` passes.
 
-Layering (`clusters/prod/`): `infrastructure` (controllers + CRDs: cert-manager,
-CloudNativePG, external-dns, Reloader, the `app-data` storage provisioner) → `infrastructure-config` (ClusterIssuers and
+Layering (`clusters/prod/`): `app-data-storage` (the `app-data` StorageClass; which
+backend is set per cluster there) → `infrastructure` (controllers + CRDs: cert-manager,
+CloudNativePG, external-dns, Reloader) → `infrastructure-config` (ClusterIssuers and
 other CRs that need those CRDs) → `apps`. Every layer has `prune: true` and `wait: true`.
 
 Not in Git, by design: the age private key and the Flux deploy key. App data folders

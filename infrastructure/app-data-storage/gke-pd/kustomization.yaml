@@ -1,0 +1,7 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# app-data backend for GKE: Persistent Disk through the pd.csi.storage.gke.io
+# driver GKE already runs. No controller to deploy, only the StorageClass.
+# Selected per cluster in clusters/<cluster>/app-data-storage.yaml; see ../README.md.
+resources:
+- storageclass.yaml

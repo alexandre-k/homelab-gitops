@@ -1,0 +1,22 @@
+# Layer 0: the `app-data` StorageClass every app's PVCs use.
+#
+# This is the only per-cluster storage setting. Apps only ever name
+# `storageClassName: app-data`; `path` picks what provides it:
+#   ./infrastructure/app-data-storage/local-path   k3s node, folders under /external/app-data
+#   ./infrastructure/app-data-storage/gke-pd       GKE, one Persistent Disk per PVC
+# See infrastructure/app-data-storage/README.md before switching a running cluster.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: app-data-storage
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  path: ./infrastructure/app-data-storage/local-path
+  prune: true
+  wait: true
+  timeout: 5m
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
