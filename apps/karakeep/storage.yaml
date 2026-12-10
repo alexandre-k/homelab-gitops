@@ -1,0 +1,73 @@
+# Bookmarks DB (SQLite) + archived assets, and the Meilisearch index.
+# The index can be rebuilt from the DB (Admin → Background jobs → Reindex), the DB cannot.
+# Create the directories once on the node (Karakeep and Meilisearch run as uid 1000):
+#   sudo install -d -o 1000 -g 1000 -m 0750 /external/app-data/karakeep/data /external/app-data/karakeep/meilisearch
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: karakeep-data-pv
+spec:
+  capacity:
+    storage: 20Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: karakeep-data-local
+  local:
+    path: /external/app-data/karakeep/data
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values:
+                - nixos
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: karakeep-data
+  namespace: karakeep
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: karakeep-data-local
+  resources:
+    requests:
+      storage: 20Gi
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: karakeep-meilisearch-pv
+spec:
+  capacity:
+    storage: 5Gi
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: karakeep-meilisearch-local
+  local:
+    path: /external/app-data/karakeep/meilisearch
+  nodeAffinity:
+    required:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values:
+                - nixos
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: karakeep-meilisearch
+  namespace: karakeep
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: karakeep-meilisearch-local
+  resources:
+    requests:
+      storage: 5Gi

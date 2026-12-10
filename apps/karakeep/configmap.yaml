@@ -1,0 +1,26 @@
+# Karakeep settings (https://docs.karakeep.com/configuration/environment-variables/).
+# Secrets (NEXTAUTH_SECRET, MEILI_MASTER_KEY) are in karakeep-secrets.sops.yaml.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: karakeep-config
+  namespace: karakeep
+data:
+  # Canonical URL: auth callbacks and links. The LAN host is allowed below.
+  NEXTAUTH_URL: "https://karakeep.packetwraith.site"
+  AUTH_TRUSTED_ORIGINS: "http://karakeep.home.arpa,https://karakeep.home.arpa"
+  # ── Account bootstrap ──────────────────────────────────────────────────────
+  # Karakeep refuses *every* signup when this is true, the first one included, and
+  # the first account becomes admin. So:
+  #   1. this commit: "false", LAN only (no tunnel route) -> create your account at
+  #      http://karakeep.home.arpa
+  #   2. next commit: "true" + add karakeep.<zone> to apps/cloudflare/helmrelease.yaml
+  # Never add the public route while this is "false".
+  DISABLE_SIGNUPS: "false"
+  DATA_DIR: /data
+  DB_WAL_MODE: "true"
+  MEILI_ADDR: http://meilisearch.karakeep.svc.cluster.local:7700
+  BROWSER_WEB_URL: http://chrome.karakeep.svc.cluster.local:9222
+  DISABLE_NEW_RELEASE_CHECK: "true"   # Renovate handles updates
+  # No AI tagging yet. To use the LAN llama-swap, set OPENAI_BASE_URL + models
+  # and allow that egress in networkpolicy.yaml.

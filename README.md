@@ -12,7 +12,7 @@ The stack is mostly self-hosted Bitcoin and Lightning infrastructure, plus photo
 |---|---|
 | Bitcoin | `bitcoind`, `fulcrum` (Electrum server), `peer-observer` (+ `peer-observer-exporter`) |
 | Lightning & trading | `cln` (Core Lightning), `bark-wallet`, `bisq2`, `robosats` |
-| Personal services | `photoprism` (+ MariaDB), `vaultwarden`, `forgejo`, `matrix`, `attest-gate` |
+| Personal services | `photoprism` (+ MariaDB), `vaultwarden`, `forgejo`, `matrix`, `attest-gate`, `karakeep` (bookmarks) |
 | AI | `product-research` (MCP research engine + billable API), `ai-bridge` (pay-as-you-go route to `llama-swap` on the LLM workstation), `hermes-agent`, `llama-swap` |
 | Billing | `billing` (one anonymous prepaid wallet for every service: account numbers, BTCPay top-ups) |
 | Observability | `kube-prometheus-stack` (Prometheus, Grafana, Alertmanager), `loki`, `tempo`, `otel-collector` |
