@@ -25,6 +25,10 @@ data:
   DB_WAL_MODE: "true"
   MEILI_ADDR: http://meilisearch.karakeep.svc.cluster.local:7700
   BROWSER_WEB_URL: http://chrome.karakeep.svc.cluster.local:9222
+  # The crawler downloads Ghostery's prebuilt adblock lists before it starts, with no
+  # timeout. When that download stalls, the crawler worker never starts and imports and
+  # new links stay pending forever. Off until egress from the karakeep pod is confirmed.
+  CRAWLER_ENABLE_ADBLOCKER: "false"
   DISABLE_NEW_RELEASE_CHECK: "true"   # Renovate handles updates
   # No AI tagging yet. To use the LAN llama-swap, set OPENAI_BASE_URL + models
   # and allow that egress in networkpolicy.yaml.
