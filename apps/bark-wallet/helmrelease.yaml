@@ -31,9 +31,10 @@ spec:
       create: true
       name: ""
 
+    # Every pod runs non-root (barkd and api as 1000, web as 101) with a
+    # RuntimeDefault seccomp profile and no capabilities; see the chart's
+    # _helpers.tpl. Anything set here is merged over those defaults.
     podSecurityContext: {}
-
-    # The Bark daemon performs its own privilege drop from root to UID/GID 1000.
     securityContext: {}
 
     storage:

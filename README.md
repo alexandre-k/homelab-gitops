@@ -1,6 +1,6 @@
 # homelab-gitops
 
-> Architecture: [ARCHITECTURE.md](ARCHITECTURE.md) · Operations: [OPERATIONS.md](OPERATIONS.md) · Product research / MCP: [docs/07](docs/07-product-research-mcp-and-billing.md) · Shared billing: [docs/08](docs/08-billing.md)
+> Architecture: [ARCHITECTURE.md](ARCHITECTURE.md) · Operations: [OPERATIONS.md](OPERATIONS.md) · Product research / MCP: [docs/07](docs/07-product-research-mcp-and-billing.md) · Shared billing: [docs/08](docs/08-billing.md) · Non-root pods: [docs/09](docs/09-non-root-pods.md)
 
 GitOps repository for a single-node k3s homelab. [Flux](https://fluxcd.io) watches this repo and reconciles the cluster to match it: change a manifest, push to `main`, and the cluster follows.
 

@@ -9,12 +9,14 @@ spec:
   template:
     spec:
       restartPolicy: Never
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: link
           image: "{{ .Values.signal.sidecar.image.repository }}:{{ .Values.signal.sidecar.image.tag }}"
           securityContext:
-            runAsUser: 10000
-            runAsGroup: 10000
+            {{- include "hermes-agent.nonRootSecurityContext" . | nindent 12 }}
           args: ["--config", "/var/lib/signal-cli", "link", "-n", {{ .Values.signal.link.deviceName | quote }}]
           volumeMounts:
             - name: data

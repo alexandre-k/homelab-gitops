@@ -1,0 +1,46 @@
+# Workloads allowed to break the "no root, Pod Security restricted" rule.
+#
+# Checked by scripts/check-pod-security.py (run by scripts/validate.sh and CI)
+# against every rendered manifest. Anything not listed here must run with
+# runAsNonRoot, no privilege escalation, capabilities drop ALL and a
+# RuntimeDefault seccomp profile, and without host namespaces.
+#
+# Add an entry only when the workload strictly needs it, with the reason. An
+# entry that matches nothing fails the check, so this list cannot go stale.
+#   containers: optional glob list; default every container of the workload.
+#   name: glob.
+exceptions:
+  - namespace: hermes-agent
+    kind: Deployment
+    name: hermes-agent
+    containers: [hermes-agent]
+    reason: >-
+      The image's s6-overlay /init must start as root: it chowns /opt/data and
+      then drops every service to the hermes user (10000) with s6-setuidgid. It
+      exits on purpose when started as any other UID. Runs with only CHOWN,
+      DAC_OVERRIDE, FOWNER, SETUID, SETGID and KILL, no privilege escalation,
+      RuntimeDefault seccomp. The init container runs as 10000.
+
+  - namespace: monitoring
+    kind: DaemonSet
+    name: otel-collector
+    reason: >-
+      Tails /var/log/pods through a hostPath mount. Kubelet writes pod logs as
+      root:root 0640, so only root can read them. Runs with every capability
+      dropped, a read-only root filesystem, no privilege escalation and
+      RuntimeDefault seccomp.
+
+  - namespace: monitoring
+    kind: DaemonSet
+    name: "*node-exporter"
+    reason: >-
+      Node metrics need the host network and PID namespaces and read-only
+      hostPath mounts of /proc, /sys and /. It runs as nobody (65534), not root.
+
+  - namespace: kube-system
+    kind: DaemonSet
+    name: tetragon
+    reason: >-
+      eBPF runtime security sensor: loading BPF programs and kprobes needs a
+      privileged container in the host PID namespace. This is what feeds
+      sec-sentinel.

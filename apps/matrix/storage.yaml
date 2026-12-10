@@ -2,7 +2,8 @@
 # (infrastructure/app-data-storage) binds each PVC to the folder that already
 # holds its data, or creates it on first use. Folders are never deleted with the PVC.
 # volumeType hostPath: these were hostPath volumes, so kubelet keeps leaving
-# ownership alone (no fsGroup re-chown of existing data).
+# ownership alone (no fsGroup re-chown of existing data). uid/gid: owner of a
+# folder created fresh, matching the non-root user the pod runs as.
 # Continuwuity homeserver database (RocksDB) and media
 apiVersion: v1
 kind: PersistentVolumeClaim
@@ -11,6 +12,8 @@ metadata:
   namespace: matrix
   annotations:
     app-data.home.arpa/path: matrix/continuwuity
+    app-data.home.arpa/uid: "1000"
+    app-data.home.arpa/gid: "1000"
     volumeType: hostPath
 spec:
   accessModes:
@@ -28,6 +31,8 @@ metadata:
   namespace: matrix
   annotations:
     app-data.home.arpa/path: matrix/matrix-signal
+    app-data.home.arpa/uid: "1337"
+    app-data.home.arpa/gid: "1337"
     volumeType: hostPath
 spec:
   accessModes:
@@ -45,6 +50,8 @@ metadata:
   namespace: matrix
   annotations:
     app-data.home.arpa/path: matrix/matrix-linkedin
+    app-data.home.arpa/uid: "1337"
+    app-data.home.arpa/gid: "1337"
     volumeType: hostPath
 spec:
   accessModes:
@@ -62,6 +69,8 @@ metadata:
   namespace: matrix
   annotations:
     app-data.home.arpa/path: matrix/matrix-whatsapp
+    app-data.home.arpa/uid: "1337"
+    app-data.home.arpa/gid: "1337"
     volumeType: hostPath
 spec:
   accessModes:
@@ -79,6 +88,8 @@ metadata:
   namespace: matrix
   annotations:
     app-data.home.arpa/path: matrix/matrix-email
+    app-data.home.arpa/uid: "10001"
+    app-data.home.arpa/gid: "10001"
     volumeType: hostPath
 spec:
   accessModes:

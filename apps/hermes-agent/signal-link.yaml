@@ -5,9 +5,19 @@ metadata:
   namespace: hermes-agent
 spec:
   restartPolicy: Never
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 10000     # the hermes user, who owns the Signal state
+    runAsGroup: 10000
+    seccompProfile:
+      type: RuntimeDefault
   containers:
     - name: signal-cli
       image: registry.gitlab.com/packaging/signal-cli/signal-cli-native:latest
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: ["ALL"]
       args: ["link", "-n", "hermes"]
       volumeMounts:
         - name: data

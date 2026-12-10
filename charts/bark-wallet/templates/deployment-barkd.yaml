@@ -21,24 +21,26 @@ spec:
     spec:
       serviceAccountName: {{ include "bark-wallet.serviceAccountName" . }}
       terminationGracePeriodSeconds: 60
+      # Runs straight as 1000, the user barkd used to drop to after a root chown
+      # of /data on every start: the data is already owned by 1000.
       securityContext:
-        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+        {{- include "bark-wallet.podSecurityContext" (dict "uid" 1000 "ctx" .) | nindent 8 }}
       containers:
         - name: barkd
           image: {{ include "bark-wallet.image" (dict "image" .Values.images.barkd) }}
           imagePullPolicy: {{ .Values.images.barkd.pullPolicy }}
           securityContext:
-            runAsUser: 0
-            runAsGroup: 0
+            {{- include "bark-wallet.containerSecurityContext" . | nindent 12 }}
+          env:
+            - name: HOME
+              value: /data
           command:
             - /bin/sh
             - -c
           args:
             - >
               mkdir -p /data/.bark &&
-              chown -R 1000:1000 /data &&
-              exec setpriv --reuid 1000 --regid 1000 --clear-groups
-              /usr/local/bin/barkd
+              exec /usr/local/bin/barkd
               --port 4000
               --host 0.0.0.0
               --datadir /data/.bark

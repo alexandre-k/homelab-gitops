@@ -19,6 +19,18 @@ spec:
     remediation:
       retries: 3
   values:
+    # The image runs as nobody (65534); stated explicitly so runAsNonRoot is enforced.
+    podSecurityContext:
+      runAsNonRoot: true
+      runAsUser: 65534
+      runAsGroup: 65534
+      seccompProfile:
+        type: RuntimeDefault
+    securityContext:
+      allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
+      capabilities:
+        drop: ["ALL"]
     serviceMonitor:
       enabled: true
       interval: 30s

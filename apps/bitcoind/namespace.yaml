@@ -3,3 +3,9 @@ apiVersion: v1
 kind: Namespace
 metadata:
   name: bitcoind
+  labels:
+    # Admission rejects any pod that runs as root, is privileged, escalates or
+    # keeps capabilities (Pod Security "restricted"). See docs/09-non-root-pods.md.
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/audit: restricted

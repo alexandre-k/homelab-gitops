@@ -52,3 +52,16 @@ Rendered config.yaml. Fails early if the llama.cpp endpoint is not set.
 {{- $_ := required "config.model.base_url is required: set it to your llama.cpp server, e.g. http://host:8080/v1" .Values.config.model.base_url -}}
 {{- toYaml .Values.config -}}
 {{- end }}
+
+{{/*
+Container securityContext for everything except the s6 main container: the
+hermes user (10000), Pod Security "restricted".
+*/}}
+{{- define "hermes-agent.nonRootSecurityContext" -}}
+runAsNonRoot: true
+runAsUser: 10000
+runAsGroup: 10000
+allowPrivilegeEscalation: false
+capabilities:
+  drop: ["ALL"]
+{{- end }}

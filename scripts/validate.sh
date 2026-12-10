@@ -5,7 +5,9 @@
 #   3. kustomize build of every kustomization + kubeconform (strict, CRD schemas)
 #   4. helm lint/template of every local chart + kubeconform
 #   5. flux-local: builds every Flux Kustomization and HelmRelease from clusters/prod
-#   6. shellcheck
+#   6. pod security: no pod runs as root or outside PSS "restricted" unless listed
+#      in policy/pod-security-exceptions.yaml (scripts/check-pod-security.py)
+#   7. shellcheck
 # Missing optional tools are reported and skipped locally; CI installs all of them.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -97,6 +99,17 @@ fi
 section "flux-local (every Flux Kustomization + HelmRelease, charts rendered)"
 if have flux-local; then
   flux-local test --enable-helm --all-namespaces --path clusters/prod -v || bad "flux-local test"
+fi
+
+section "Pod security (no root unless excepted in policy/pod-security-exceptions.yaml)"
+if have flux-local; then
+  rendered=$(mktemp)
+  if flux-local build all --enable-helm --skip-crds --skip-secrets clusters/prod > "$rendered" 2>/dev/null; then
+    python3 scripts/check-pod-security.py "$rendered" || bad "pod security"
+  else
+    bad "flux-local build all failed (see the flux-local test output above)"
+  fi
+  rm -f "$rendered"
 fi
 
 section "shellcheck"

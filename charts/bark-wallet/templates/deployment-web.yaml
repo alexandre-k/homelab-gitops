@@ -21,10 +21,15 @@ spec:
     spec:
       serviceAccountName: {{ include "bark-wallet.serviceAccountName" . }}
       terminationGracePeriodSeconds: 60
+      # The image's unprivileged nginx user (101), listening on 8080.
+      securityContext:
+        {{- include "bark-wallet.podSecurityContext" (dict "uid" 101 "ctx" .) | nindent 8 }}
       containers:
         - name: web
           image: {{ include "bark-wallet.image" (dict "image" .Values.images.web) }}
           imagePullPolicy: {{ .Values.images.web.pullPolicy }}
+          securityContext:
+            {{- include "bark-wallet.containerSecurityContext" . | nindent 12 }}
           ports:
             - name: http
               containerPort: 8080

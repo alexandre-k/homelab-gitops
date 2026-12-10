@@ -37,6 +37,12 @@ spec:
         enabled: true
         size: 10Gi
 
+      # The chart's init-chown-data container runs as root to chown -R the data
+      # volume to 472 on every start. It has done that ever since, so the data is
+      # already 472-owned and Grafana itself runs as 472: no root step needed.
+      initChownData:
+        enabled: false
+
       service:
         type: NodePort
 

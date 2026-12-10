@@ -4,3 +4,9 @@ metadata:
   name: hermes-agent
   labels:
     app.kubernetes.io/name: hermes-agent
+    # hermes-agent's s6 init needs root (policy/pod-security-exceptions.yaml), so
+    # enforce "baseline" (no privileged, host namespaces or extra capabilities)
+    # and only warn/audit on "restricted".
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/audit: restricted

@@ -27,6 +27,15 @@ spec:
       labels:
         app: mautrix-linkedin
     spec:
+      # Everything runs as the bridge user (1337), which already owns /data: the
+      # former root init steps only re-chowned it.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1337
+        runAsGroup: 1337
+        fsGroup: 1337
+        seccompProfile:
+          type: RuntimeDefault
       initContainers:
         # 1. Let the bridge write its own example config
         - name: generate-config
@@ -39,7 +48,9 @@ spec:
                 /usr/bin/mautrix-linkedin -c /data/config.yaml -e
               fi
           securityContext:
-            runAsUser: 0
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
           volumeMounts:
             - name: data
               mountPath: /data
@@ -66,11 +77,13 @@ spec:
                 touch /data/.patched
               fi
           securityContext:
-            runAsUser: 0
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
           volumeMounts:
             - name: data
               mountPath: /data
-        # 3. Generate registration from the final config, fix ownership
+        # 3. Generate registration from the final config
         - name: generate-registration
           image: dock.mau.dev/mautrix/linkedin:latest
           command: ["/bin/sh", "-c"]
@@ -80,9 +93,10 @@ spec:
               if [ ! -s /data/registration.yaml ]; then
                 /usr/bin/mautrix-linkedin -c /data/config.yaml -r /data/registration.yaml -g
               fi
-              chown -R 1337:1337 /data
           securityContext:
-            runAsUser: 0
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
           volumeMounts:
             - name: data
               mountPath: /data
@@ -92,7 +106,9 @@ spec:
           command: ["/usr/bin/mautrix-linkedin"]
           args: ["-c", "/data/config.yaml", "-r", "/data/registration.yaml", "--no-update"]
           securityContext:
-            runAsUser: 1337
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
           ports:
             - containerPort: 29319
               name: appservice

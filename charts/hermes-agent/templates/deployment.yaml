@@ -30,14 +30,21 @@ spec:
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      # No pod/container securityContext on purpose: the image starts as root, its s6
-      # init chowns /opt/data and then drops every service to the "hermes" user
-      # (UID 10000). Forcing runAsUser breaks that sequence.
+      # No pod-level runAsUser on purpose: the image starts as root, its s6 init
+      # chowns /opt/data and then drops every service to the "hermes" user
+      # (UID 10000). Forcing runAsUser breaks that sequence. Every other
+      # container here runs as 10000. See values.securityContext.
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
       terminationGracePeriodSeconds: 30
       initContainers:
         - name: seed-config
           image: "{{ .Values.initImage.repository }}:{{ .Values.initImage.tag }}"
           imagePullPolicy: {{ .Values.initImage.pullPolicy }}
+          # As the hermes user, who owns /opt/data: no root needed to seed files.
+          securityContext:
+            {{- include "hermes-agent.nonRootSecurityContext" . | nindent 12 }}
           command: ["sh", "-c"]
           args:
             - |
@@ -54,12 +61,10 @@ spec:
               case "$v" in ""|*[!A-Za-z0-9_-]*) echo "configSecretEnv {{ .name }}: empty or unsafe characters" >&2; exit 1;; esac
               sed -i "s|\${{ "{" }}{{ .name }}{{ "}" }}|$v|g" /data/config.yaml
               {{- end }}
-              chown 10000:10000 /data/config.yaml
               chmod 0600 /data/config.yaml
               {{- range $name, $skill := .Values.skills }}
               mkdir -p /data/skills/{{ $skill.path }}
               cp /config/skill-{{ $name }}.md /data/skills/{{ $skill.path }}/SKILL.md
-              chown -R 10000:10000 /data/skills/{{ $skill.path }}
               {{- end }}
           {{- with .Values.configSecretEnv }}
           env:
@@ -84,6 +89,10 @@ spec:
           # ENTRYPOINT is the image's s6 dispatcher; these are its arguments
           # (same as `docker run ... nousresearch/hermes-agent gateway run`).
           args: ["gateway", "run"]
+          {{- with .Values.securityContext }}
+          securityContext:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           env:
             - name: TZ
               value: {{ .Values.timezone | quote }}
@@ -198,8 +207,7 @@ spec:
           image: "{{ .Values.signal.sidecar.image.repository }}:{{ .Values.signal.sidecar.image.tag }}"
           imagePullPolicy: {{ .Values.signal.sidecar.image.pullPolicy }}
           securityContext:
-            runAsUser: 10000
-            runAsGroup: 10000
+            {{- include "hermes-agent.nonRootSecurityContext" . | nindent 12 }}
           args:
             - --config
             - /var/lib/signal-cli

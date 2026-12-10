@@ -16,13 +16,20 @@ spec:
         app: mautrix-signal
     spec:
       securityContext:
+        runAsNonRoot: true
         runAsUser: 1337
         runAsGroup: 1337
         fsGroup: 1337
+        seccompProfile:
+          type: RuntimeDefault
       initContainers:
         - name: generate-registration
           image: dock.mau.dev/mautrix/signal:latest
           command: ["/bin/sh", "-c"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
           args:
             - |
               if [ ! -f /data/registration.yaml ]; then
@@ -35,6 +42,10 @@ spec:
         - name: mautrix-signal
           image: dock.mau.dev/mautrix/signal:latest
           command: ["/usr/bin/mautrix-signal"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
           args: ["-c", "/data/config.yaml", "-r", "/data/registration.yaml"]
           ports:
             - containerPort: 29328

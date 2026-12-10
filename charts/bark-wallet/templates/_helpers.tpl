@@ -58,3 +58,20 @@ Image reference with digest pinning.
 {{- end -}}
 {{- end }}
 
+
+{{/*
+Pod securityContext: non-root as the given uid/gid, RuntimeDefault seccomp,
+merged over .Values.podSecurityContext. Call with (dict "uid" N "ctx" .).
+*/}}
+{{- define "bark-wallet.podSecurityContext" -}}
+{{- $base := dict "runAsNonRoot" true "runAsUser" .uid "runAsGroup" .uid "fsGroup" .uid "seccompProfile" (dict "type" "RuntimeDefault") -}}
+{{- toYaml (merge (deepCopy (.ctx.Values.podSecurityContext | default dict)) $base) }}
+{{- end }}
+
+{{/*
+Container securityContext (Pod Security "restricted"), merged over .Values.securityContext.
+*/}}
+{{- define "bark-wallet.containerSecurityContext" -}}
+{{- $base := dict "allowPrivilegeEscalation" false "capabilities" (dict "drop" (list "ALL")) -}}
+{{- toYaml (merge (deepCopy (.Values.securityContext | default dict)) $base) }}
+{{- end }}

@@ -5,10 +5,19 @@ metadata:
   namespace: hermes-agent
 spec:
   restartPolicy: Never
-  # securityContext: copy from the sidecar if the chart sets one
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 10000     # the hermes user, who owns the Signal state
+    runAsGroup: 10000
+    seccompProfile:
+      type: RuntimeDefault
   containers:
     - name: signal-cli
       image: <signal.sidecar.image.repository>:<tag>
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: ["ALL"]
       stdin: true
       tty: true
       args: ["--config", "/var/lib/signal-cli", "link", "-n", "hermes"]
