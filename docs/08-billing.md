@@ -193,12 +193,44 @@ entitlement) is a natural next addition if it is needed.
 1. BTCPay (self-hosted or a host you trust): create a store with Lightning and on-chain
    BTC. For stablecoins, install the plugin (e.g. USDT on Liquid / Tron) and enable it on the store.
    In store settings, keep "Request customer email" off.
-2. API key (Account → API keys) with `btcpay.store.cancreateinvoice` and
-   `btcpay.store.canviewinvoices` for that store: `just rotate-secret billing-btcpay-key --manual`.
+2. API key with exactly the two permissions in [BTCPay API key permissions](#btcpay-api-key-permissions),
+   limited to that store: `just rotate-secret billing-btcpay-key --manual`.
 3. Webhook: Store → Webhooks → `https://pay.packetwraith.site/api/v1/webhooks/btcpay`,
    events *Invoice settled*, *Invoice expired*, *Invoice invalid*, secret from
    `sops decrypt --extract '["stringData"]["BTCPAY_WEBHOOK_SECRET"]' apps/billing/billing-secrets.sops.yaml`.
 4. `apps/billing/configmap.yaml`: `PAYMENT_BACKEND: btcpay`, `BTCPAY_URL`, `BTCPAY_STORE_ID`. Merge.
+
+### BTCPay API key permissions
+
+billing makes only two BTCPay Greenfield calls (`services/billing/src/pay/btcpay.rs`), so
+the key needs only these two permissions, **restricted to the one billing store**:
+
+| Permission | Shown in the BTCPay UI as | Used for |
+|---|---|---|
+| `btcpay.store.cancreateinvoice` | Create an invoice | `POST /api/v1/stores/{storeId}/invoices`: a top-up |
+| `btcpay.store.canviewinvoices` | View invoices | `GET /api/v1/stores/{storeId}/invoices/{invoiceId}`: confirm payment (poller, and re-check after every webhook) |
+
+Click path (BTCPay 2.x; labels can differ slightly between versions):
+
+1. Sign in as the store owner, open the account menu (top right) → **Manage Account** →
+   **API Keys** → **Generate Key**.
+2. Label it `billing (homelab)`.
+3. Tick **Create an invoice** and **View invoices**. For each one, click **Select specific
+   stores** and pick only the billing store, so the key cannot act on any other store.
+4. Leave everything else unticked, then **Generate API Key**. Store it right away with
+   `just rotate-secret billing-btcpay-key --manual`; BTCPay shows it once.
+
+Do **not** grant anything broader. In particular, never grant:
+- **Modify invoices** (`btcpay.store.canmodifyinvoices`): can mark invoices as settled, which would mint credit;
+- **Modify store settings** (`btcpay.store.canmodifystoresettings`): can change the wallet payments go to;
+- anything about **pull payments**, **payouts** or the **wallet**: can send funds out;
+- **server** permissions or **Unrestricted access**: admin of the whole BTCPay server;
+- **user / profile** permissions: your BTCPay account itself.
+
+The webhook is configured by hand in the store (step 3 above) and needs no API
+permission. If the key leaks, the worst an attacker can do is create invoices that pay
+*you* and read invoice amounts and statuses (no customer identity is stored there). Revoke
+it under **API Keys** and rotate with the same `just` command.
 
 ### Secrets
 
