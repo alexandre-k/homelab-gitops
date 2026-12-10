@@ -1,0 +1,19 @@
+# LAN access: http://trailgraph.home.arpa
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: trailgraph-lan
+  namespace: trailgraph
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: trailgraph.home.arpa
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: trailgraph
+                port:
+                  number: 80

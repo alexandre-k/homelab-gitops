@@ -20,4 +20,5 @@ resources:
   - postgresql
   - security
   # - robosats
+  - trailgraph
   - vaultwarden

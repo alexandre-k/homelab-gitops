@@ -1,0 +1,20 @@
+# TrailGraph settings (github.com/alexandre-k/trailgraph, src/main.rs). No secrets:
+# the VLM is the LLM workstation's llama-swap, which needs no API key.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: trailgraph-config
+  namespace: trailgraph
+data:
+  PORT: "8080"
+  BIND_ADDRESS: "0.0.0.0"
+  DATA_DIR: /data          # RelateDB (trailgraph.rl), scanned map images, credits.txt
+  STATIC_DIR: /app/web
+  # Map scans (VLM): llama-swap on the LLM workstation, through the stable in-cluster
+  # name kept up to date by ai-bridge (apps/ai-bridge/upstream.yaml). The model must
+  # exist in the workstation's llama-swap config; scans fall back to anchors-only
+  # transposition (no VLM) when it is unreachable.
+  VLM_URL: http://llama-swap-upstream.ai-bridge.svc.cluster.local:8080/v1/chat/completions
+  VLM_MODEL: gemma-3-12b-it-Q4_K_M
+  # Browser origins allowed besides localhost, *.github.io and Capacitor.
+  CORS_ORIGINS: "https://trailgraph.packetwraith.site,http://trailgraph.home.arpa"
