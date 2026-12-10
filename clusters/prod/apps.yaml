@@ -20,3 +20,16 @@ spec:
       name: sops-age
   dependsOn:
     - name: infrastructure-config
+  # PVCs on app-data bind on first use (WaitForFirstConsumer). A PVC whose app
+  # is suspended or scaled to 0 stays Pending with no node picked, which is
+  # healthy, not stuck; kstatus would otherwise hold this layer forever.
+  # Once a pod picks a node (selected-node annotation) the PVC must bind.
+  healthCheckExprs:
+    - apiVersion: v1
+      kind: PersistentVolumeClaim
+      failed: "has(status.phase) && status.phase == 'Lost'"
+      inProgress: >-
+        has(metadata.annotations)
+        && 'volume.kubernetes.io/selected-node' in metadata.annotations
+        && (!has(status.phase) || status.phase != 'Bound')
+      current: "true"
