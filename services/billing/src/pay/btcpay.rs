@@ -3,7 +3,8 @@
 //! Invoices are priced in USD; BTCPay quotes BTC / sats / USDT at checkout time.
 //! API key permissions: `btcpay.store.cancreateinvoice` + `btcpay.store.canviewinvoices`.
 //! Webhook: POST {PUBLIC_URL}/api/v1/webhooks/btcpay, events InvoiceSettled,
-//! InvoiceExpired, InvoiceInvalid, secret = BTCPAY_WEBHOOK_SECRET.
+//! InvoiceExpired, InvoiceInvalid and InvoicePaymentSettled (late payments),
+//! secret = BTCPAY_WEBHOOK_SECRET.
 //!
 //! Privacy: BTCPay only ever sees our random payment id (`orderId`). No account id,
 //! no email (buyer email collection is switched off per invoice).
@@ -177,7 +178,21 @@ impl BtcPay {
                 None,
             )
             .await?;
-        Ok(parse_status(&v))
+        let st = parse_status(&v);
+        if st != PayStatus::PaidLate {
+            return Ok(st);
+        }
+        // Paid in full after expiry. BTCPay flags this as soon as the transaction is
+        // seen, so only credit once every payment on it has met the store's settlement
+        // rule (confirmations); until then keep asking.
+        let pm = self
+            .req(
+                reqwest::Method::GET,
+                &format!("/invoices/{external_id}/payment-methods"),
+                None,
+            )
+            .await?;
+        Ok(late_payment_status(&pm))
     }
 
     pub fn verify_webhook(
@@ -193,11 +208,37 @@ impl BtcPay {
     }
 }
 
+/// Map a Greenfield invoice to our status. `PaidLate` here means "paid in full after
+/// expiry, settlement not yet checked"; `status()` resolves it.
 pub fn parse_status(v: &Value) -> PayStatus {
-    match v["status"].as_str() {
-        Some("Settled") => PayStatus::Paid,
-        Some("Expired" | "Invalid") => PayStatus::Expired,
+    match (v["status"].as_str(), v["additionalStatus"].as_str()) {
+        (Some("Settled"), _) => PayStatus::Paid,
+        (Some("Processing"), _) => PayStatus::Processing,
+        (Some("Expired"), Some("PaidLate")) => PayStatus::PaidLate,
+        (Some("Expired" | "Invalid"), _) => PayStatus::Expired,
         _ => PayStatus::Pending,
+    }
+}
+
+/// For a late, fully paid invoice: Paid once every payment is Settled, Processing while
+/// any is still confirming, Expired if one turned out invalid (double spend, dropped).
+pub fn late_payment_status(methods: &Value) -> PayStatus {
+    let payments: Vec<&Value> = methods
+        .as_array()
+        .into_iter()
+        .flatten()
+        .flat_map(|m| m["payments"].as_array().into_iter().flatten())
+        .collect();
+    if payments.is_empty() {
+        return PayStatus::Processing;
+    }
+    if payments.iter().any(|p| p["status"] == "Invalid") {
+        return PayStatus::Expired;
+    }
+    if payments.iter().all(|p| p["status"] == "Settled") {
+        PayStatus::Paid
+    } else {
+        PayStatus::Processing
     }
 }
 
@@ -278,11 +319,42 @@ mod tests {
         assert_eq!(parse_status(&json!({"status": "Settled"})), PayStatus::Paid);
         assert_eq!(
             parse_status(&json!({"status": "Processing"})),
-            PayStatus::Pending
+            PayStatus::Processing
         );
+        assert_eq!(parse_status(&json!({"status": "New"})), PayStatus::Pending);
         assert_eq!(
             parse_status(&json!({"status": "Expired"})),
             PayStatus::Expired
         );
+        assert_eq!(
+            parse_status(&json!({"status": "Expired", "additionalStatus": "PaidPartial"})),
+            PayStatus::Expired
+        );
+        assert_eq!(
+            parse_status(&json!({"status": "Expired", "additionalStatus": "PaidLate"})),
+            PayStatus::PaidLate
+        );
+    }
+
+    #[test]
+    fn late_payments() {
+        let pm = |a: &str, b: &str| {
+            json!([{"paymentMethodId": "BTC-CHAIN", "payments": [{"status": a}]},
+                   {"paymentMethodId": "BTC-LN", "payments": [{"status": b}]}])
+        };
+        assert_eq!(
+            late_payment_status(&pm("Settled", "Settled")),
+            PayStatus::Paid
+        );
+        assert_eq!(
+            late_payment_status(&pm("Processing", "Settled")),
+            PayStatus::Processing
+        );
+        assert_eq!(
+            late_payment_status(&pm("Invalid", "Settled")),
+            PayStatus::Expired
+        );
+        assert_eq!(late_payment_status(&json!([])), PayStatus::Processing);
+        assert_eq!(late_payment_status(&Value::Null), PayStatus::Processing);
     }
 }

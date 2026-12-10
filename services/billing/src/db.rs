@@ -727,12 +727,18 @@ impl Db {
         .collect())
     }
 
-    pub async fn pending_payments(&self) -> Result<Vec<PendingPayment>> {
+    /// Payments to ask the provider about: every pending one and, with `late`, those
+    /// that expired in the last 48 hours, because a payment can still arrive (and must
+    /// still be credited) after its invoice expired.
+    pub async fn pending_payments(&self, late: bool) -> Result<Vec<PendingPayment>> {
         let c = self.pool.get().await?;
         Ok(c.query(
             "SELECT id, provider, external_id, expires_at < now() - interval '1 hour'
-                 FROM payments WHERE status = 'pending' ORDER BY created_at LIMIT 200",
-            &[],
+                 FROM payments
+                 WHERE status = 'pending'
+                    OR ($1 AND status = 'expired' AND expires_at > now() - interval '48 hours')
+                 ORDER BY created_at LIMIT 500",
+            &[&late],
         )
         .await?
         .into_iter()
@@ -1066,6 +1072,36 @@ pub mod pg_tests {
     }
 
     #[tokio::test]
+    async fn late_payment_is_still_credited() {
+        let db = db_or_skip!();
+        let (id, _) = db.create_account().await.unwrap();
+        db.insert_payment(
+            "pay_late",
+            &id,
+            "fake",
+            "ext_late",
+            2_000_000,
+            None,
+            crate::now() - 7200,
+        )
+        .await
+        .unwrap();
+        let mine = |v: Vec<PendingPayment>| v.into_iter().find(|p| p.id == "pay_late");
+        assert!(
+            mine(db.pending_payments(false).await.unwrap())
+                .unwrap()
+                .expired
+        );
+        db.expire_payment("fake", "ext_late").await.unwrap();
+        assert!(mine(db.pending_payments(false).await.unwrap()).is_none());
+        assert!(mine(db.pending_payments(true).await.unwrap()).is_some());
+        assert!(db.settle_payment("fake", "ext_late").await.unwrap());
+        assert_eq!(db.balance(&id).await.unwrap(), 2_000_000);
+        assert!(mine(db.pending_payments(true).await.unwrap()).is_none());
+        assert_eq!(db.trial_balance().await.unwrap(), 0);
+    }
+
+    #[tokio::test]
     async fn payments_settle_once_and_deletion_forfeits() {
         let db = db_or_skip!();
         let (id, number) = db.create_account().await.unwrap();
@@ -1080,7 +1116,7 @@ pub mod pg_tests {
         )
         .await
         .unwrap();
-        assert_eq!(db.pending_payments().await.unwrap().len(), 1);
+        assert_eq!(db.pending_payments(false).await.unwrap().len(), 1);
         assert!(db.settle_payment("fake", "ext1").await.unwrap());
         assert!(!db.settle_payment("fake", "ext1").await.unwrap());
         assert_eq!(db.balance(&id).await.unwrap(), 5_000_000);

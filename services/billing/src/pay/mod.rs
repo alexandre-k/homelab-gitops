@@ -25,7 +25,13 @@ pub struct Checkout {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PayStatus {
+    /// Nothing (or not enough) received yet.
     Pending,
+    /// Paid in full, waiting for confirmations. Keep asking even past expiry.
+    Processing,
+    /// Paid in full after the invoice expired; the backend still has to confirm the
+    /// payments settled. Never returned by `Provider::status`.
+    PaidLate,
     Paid,
     Expired,
 }

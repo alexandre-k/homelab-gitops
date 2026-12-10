@@ -16,6 +16,7 @@ mod pay;
 mod ratelimit;
 mod tls;
 
+use pay::PayStatus;
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
@@ -196,17 +197,22 @@ async fn jobs(app: Arc<app::App>) {
     loop {
         tokio::time::sleep(Duration::from_secs(30)).await;
         tick += 1;
-        if let Ok(pending) = app.db.pending_payments().await {
+        // Recently expired invoices are re-checked every 5 minutes for late payments.
+        if let Ok(pending) = app.db.pending_payments(tick.is_multiple_of(10)).await {
             for p in pending {
-                if let Err(e) = app::refresh_payment(&app, &p.provider, &p.external_id).await {
-                    if p.expired {
+                match app::refresh_payment(&app, &p.provider, &p.external_id).await {
+                    Err(e) if p.expired => {
                         let _ = app.db.expire_payment(&p.provider, &p.external_id).await;
-                    } else {
                         eprintln!("poll {}: {e}", p.id);
                     }
-                } else if p.expired {
-                    // Still pending long after expiry: stop asking.
-                    let _ = app.db.expire_payment(&p.provider, &p.external_id).await;
+                    Err(e) => eprintln!("poll {}: {e}", p.id),
+                    // Nothing received an hour after expiry: mark it expired. The late
+                    // sweep above still credits it if the money shows up afterwards.
+                    // `Processing` (paid, confirming) is never given up on here.
+                    Ok(PayStatus::Pending) if p.expired => {
+                        let _ = app.db.expire_payment(&p.provider, &p.external_id).await;
+                    }
+                    Ok(_) => {}
                 }
             }
         }
