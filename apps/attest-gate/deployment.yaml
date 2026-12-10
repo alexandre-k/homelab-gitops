@@ -29,7 +29,7 @@ spec:
       containers:
         - name: attest-gate
           # Replace with your registry image built from Containerfile
-          image: kmalexandre/attest-gate:0.1.4
+          image: kmalexandre/attest-gate:1796883137
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
