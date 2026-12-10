@@ -49,6 +49,15 @@ spec:
           args:
             - |
               set -eu
+              # Runs as 10000 with no capabilities, so it cannot fix ownership.
+              # Fail with the fix instead of a bare "Permission denied".
+              if ! touch /data/.seed-config-write-test 2>/dev/null; then
+                echo "seed-config: /data (the hermes-agent data folder) is not writable by uid $(id -u)." >&2
+                echo "Its owner and mode are: $(stat -c '%u:%g %a' /data 2>/dev/null || echo unknown)" >&2
+                echo "Fix once on the node: sudo chown -R 10000:10000 /external/app-data/hermes-agent" >&2
+                exit 1
+              fi
+              rm -f /data/.seed-config-write-test
               {{- if .Values.managedConfig }}
               cp /config/config.yaml /data/config.yaml
               {{- else }}
