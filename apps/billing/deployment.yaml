@@ -31,7 +31,7 @@ spec:
       containers:
         - name: billing
           # Tag bumped by .github/workflows/build-billing.yaml after each build.
-          image: ghcr.io/alexandre-k/billing:0.1.0-b18d9564@sha256:527f68e872982ebae94e8926b463b147bb52c7c3c74cc5440545ba79b2870247
+          image: ghcr.io/alexandre-k/billing:0.1.0-ad19eda5@sha256:e4d900c7eb920587b59d1f88434eb40180c1521b772ba940d0b538716b1d47ac
           args: ["serve"]
           env:
             # Internal service API: TLS + required client certificates (mTLS).
