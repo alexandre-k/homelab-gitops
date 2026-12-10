@@ -1,0 +1,64 @@
+# Zero-trust: deny all, then allow
+#   ingress  Traefik (LAN ingress + edge route), tunnel connectors; :8080
+#   egress   DNS; llama-swap on the LLM workstation (VLM map scans); public internet
+#            :443 (Overpass for OSM imports, the OpenStreetMap API for uploads)
+# Public internet excludes every private range, so no request the app makes on a
+# user's behalf can reach the LAN, other pods or the Kubernetes API (SSRF).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  namespace: trailgraph
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: trailgraph
+  namespace: trailgraph
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: trailgraph
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: cloudflare
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: cloudflare-tunnel
+      ports:
+        - {protocol: TCP, port: 8080}
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    # llama-swap-upstream.ai-bridge → workstation (keep in sync with ai-bridge ALLOWED_UPSTREAM_CIDRS)
+    - to:
+        - ipBlock:
+            cidr: 192.168.8.0/24
+      ports:
+        - {protocol: TCP, port: 8080}
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, 127.0.0.0/8]
+      ports:
+        - {protocol: TCP, port: 443}
