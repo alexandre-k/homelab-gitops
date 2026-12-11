@@ -1,0 +1,26 @@
+# bitcoind on the tailnet as the machine "bitcoind" (MagicDNS bitcoind.<tailnet>.ts.net).
+#   8332  REST (/rest/..., no auth, read-only) + RPC (password auth, bitcoind-rpc)
+#   8333  P2P, including BIP157 compact block filters (peerblockfilters=1)
+# Share the machine only with people you trust: REST has no authentication.
+apiVersion: v1
+kind: Service
+metadata:
+  name: bitcoind-tailnet
+  namespace: bitcoind
+  annotations:
+    tailscale.com/hostname: bitcoind
+spec:
+  type: LoadBalancer
+  loadBalancerClass: tailscale
+  selector:
+    app.kubernetes.io/name: bitcoind
+    app.kubernetes.io/instance: bitcoind
+  ports:
+    - name: rpc
+      port: 8332
+      targetPort: rpc
+      protocol: TCP
+    - name: p2p
+      port: 8333
+      targetPort: p2p
+      protocol: TCP

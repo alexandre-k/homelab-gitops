@@ -1,0 +1,46 @@
+# Layer 3b: Tailscale operator + the Services it puts on the tailnet.
+# Separate Flux Kustomizations instead of entries in infrastructure/ or apps/: the
+# operator cannot start until the operator-oauth Secret exists (created by hand,
+# see infrastructure/tailscale/README.md), and that must not hold any shared layer.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: tailscale
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  path: ./infrastructure/tailscale
+  prune: true
+  wait: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  decryption:
+    provider: sops
+    secretRef:
+      name: sops-age
+  dependsOn:
+    - name: infrastructure-config
+---
+# bitcoind and Fulcrum on the tailnet. Needs the operator, and the namespaces that
+# the apps layer creates.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: tailnet
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  path: ./apps/tailnet
+  prune: true
+  wait: false
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  dependsOn:
+    - name: tailscale
+    - name: apps
