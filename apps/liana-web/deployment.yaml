@@ -34,7 +34,7 @@ spec:
         - name: liana-web
           # Built by .github/workflows/build-liana-web.yaml, which pins this line to tag@digest
           # on main. Tag: <liana commit>-<hash of services/liana-web>.
-          image: ghcr.io/alexandre-k/liana-web:8785319c-a4f16593@sha256:a8dadc5ecc25614135598c203832fa1bd9e625b9b13112f41de6ffa793f7b7b0
+          image: ghcr.io/alexandre-k/liana-web:7f6fcfbc-bebdb594@sha256:7d2a532c8f7d808fd8e343b4f612b676d0428edb0d659deeb0011c4308eed7dd
           ports:
             - name: http
               containerPort: 8080
