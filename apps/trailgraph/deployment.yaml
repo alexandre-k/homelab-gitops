@@ -32,8 +32,9 @@ spec:
           type: RuntimeDefault
       containers:
         - name: trailgraph
-          # Built by alexandre-k/trailgraph .github/workflows/deploy.yml.
-          image: ghcr.io/alexandre-k/trailgraph:0.1.0-19e77c31@sha256:c2ff6f712f9931cfc17b5d9fc989e6940271876f674d82ab6e5ed2c312ea1b75
+          # Built by alexandre-k/trailgraph .github/workflows/deploy.yml. Pinned to a release
+          # (vX.Y.Z tag → image X.Y.Z); Renovate opens a bump PR for each new release (renovate.json).
+          image: ghcr.io/alexandre-k/trailgraph:0.2.0@sha256:9c7213551ef909618f2ae9751aa1d92cf829df861ca648b6b0b4b38f075ed9ab
           envFrom:
             - configMapRef:
                 name: trailgraph-config
