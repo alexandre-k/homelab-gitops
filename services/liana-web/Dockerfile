@@ -14,14 +14,23 @@ RUN apt-get update && apt-get install -y --no-install-recommends clang \
 RUN test -n "$LIANA_REF" \
  && rustup target add wasm32-unknown-unknown \
  && cargo install wasm-bindgen-cli --version 0.2.129 --locked
+# binaryen's wasm-opt for web/ui/build.sh (static binary, checksum pinned).
+ARG BINARYEN_VERSION=version_123
+ARG BINARYEN_SHA256=e959f2170af4c20c552e9de3a0253704d6a9d2766e8fdb88e4d6ac4bae9388fe
+RUN curl -sSfL -o /tmp/binaryen.tgz \
+      "https://github.com/WebAssembly/binaryen/releases/download/${BINARYEN_VERSION}/binaryen-${BINARYEN_VERSION}-x86_64-linux.tar.gz" \
+ && echo "${BINARYEN_SHA256}  /tmp/binaryen.tgz" | sha256sum -c - \
+ && tar xzf /tmp/binaryen.tgz -C /tmp \
+ && install -m 0755 "/tmp/binaryen-${BINARYEN_VERSION}/bin/wasm-opt" /usr/local/bin/wasm-opt \
+ && rm -rf /tmp/binaryen*
 WORKDIR /src
 RUN git init -q liana && cd liana \
  && git fetch -q --depth 1 "$LIANA_REPO" "$LIANA_REF" && git checkout -q FETCH_HEAD
 WORKDIR /src/liana/web/ui
-RUN cargo build --release --locked --target wasm32-unknown-unknown \
- && wasm-bindgen --target web --no-typescript --out-dir /dist \
-      target/wasm32-unknown-unknown/release/liana-web-ui.wasm \
- && cp index.html /dist/
+# build.sh: cargo build (release, LTO), wasm-bindgen, wasm-opt -O3, into web/ui/dist.
+# --locked would be ignored by the script, so check the lock file first.
+RUN cargo metadata --locked --format-version 1 >/dev/null \
+ && sh build.sh && cp -r dist /dist
 
 FROM docker.io/nginxinc/nginx-unprivileged:1.29-alpine
 COPY nginx.conf /etc/nginx/conf.d/default.conf
