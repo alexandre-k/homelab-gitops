@@ -1,6 +1,6 @@
-# LAN access only (no public hostname): http://liana.home.arpa, and https://liana.home.arpa
-# with a certificate from the cluster's home-arpa CA. The page runs over plain HTTP; HTTPS is
-# for installing it as a home-screen app. Trust the CA on the phone first:
+# LAN access only (no public hostname): https://liana.home.arpa, with a certificate from the
+# cluster's home-arpa CA. Plain HTTP redirects to HTTPS (middleware.yaml). Trust the CA on
+# each device first, or the browser shows a certificate warning:
 #   kubectl -n cert-manager get secret home-arpa-ca-secret -o jsonpath='{.data.ca\.crt}' \
 #     | base64 -d > home-arpa-ca.crt
 #   Android: Settings > Security > Encryption & credentials > Install a certificate > CA certificate
@@ -11,6 +11,7 @@ metadata:
   namespace: liana-web
   annotations:
     cert-manager.io/cluster-issuer: home-arpa-ca-issuer
+    traefik.ingress.kubernetes.io/router.middlewares: liana-web-redirect-https@kubernetescrd
 spec:
   ingressClassName: traefik
   tls:
