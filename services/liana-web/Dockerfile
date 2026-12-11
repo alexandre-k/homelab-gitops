@@ -33,10 +33,14 @@ WORKDIR /src
 RUN git init -q liana && cd liana \
  && git fetch -q --depth 1 "$LIANA_REPO" "$LIANA_REF" && git checkout -q FETCH_HEAD
 WORKDIR /src/liana/web
+# Network of the node this app talks to (apps/bitcoind is mainnet); build.sh writes it into
+# index.html's liana-network meta tag.
+ENV LIANA_NETWORK=bitcoin
 # build.sh builds without --locked, so check both lock files first.
 RUN (cd app && cargo metadata --locked --format-version 1 >/dev/null) \
  && (cd core && cargo metadata --locked --format-version 1 >/dev/null) \
- && sh app/build.sh && cp -r app/dist /dist
+ && sh app/build.sh && cp -r app/dist /dist \
+ && grep -q '<meta name="liana-network" content="bitcoin">' /dist/index.html
 
 FROM docker.io/nginxinc/nginx-unprivileged:1.29-alpine
 # njs ships with the official image; fail the build if that ever changes.
