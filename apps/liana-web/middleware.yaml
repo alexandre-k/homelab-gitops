@@ -1,0 +1,11 @@
+# Sends http://liana.home.arpa to https://. A request that is already HTTPS passes through.
+# Temporary (302) while testing, so browsers don't cache the redirect.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: redirect-https
+  namespace: liana-web
+spec:
+  redirectScheme:
+    scheme: https
+    permanent: false

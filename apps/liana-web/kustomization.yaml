@@ -6,4 +6,5 @@ resources:
 - deployment.yaml
 - service.yaml
 - networkpolicy.yaml
+- middleware.yaml
 - ingress-lan.yaml
