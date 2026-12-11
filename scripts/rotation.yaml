@@ -30,6 +30,17 @@ groups:
       - {file: apps/fulcrum/fulcrum-secrets.sops.yaml, key: fulcrum.conf, pattern: '(?m)^(rpcpassword\s*=\s*).*$'}
       - {file: apps/peer-observer-exporter/peer-observer-secrets.sops.yaml, key: rpc-password}
 
+  liana-broadcast-rpc:
+    description: >-
+      bitcoind RPC user liana-broadcast (sendrawtransaction only), used by liana-web's broadcast
+      proxy. bitcoind stores only a salted HMAC (rpcauth line in apps/bitcoind/helmrelease.yaml),
+      so rotate by hand: run Bitcoin Core's share/rpcauth/rpcauth.py liana-broadcast, put the
+      password here and the rpcauth line in the HelmRelease, in the same commit.
+    auto: false
+    generator: {type: manual}
+    targets:
+      - {file: apps/liana-web/liana-web-secrets.sops.yaml, key: RPC_PASSWORD}
+
   cln-bitcoind-rpc:
     description: Core Lightning's bitcoind RPC credential (differs from bitcoind-rpc today; cln is disabled)
     auto: false

@@ -47,6 +47,13 @@ spec:
       # Unauthenticated, read-only REST interface (/rest/...) on the RPC port.
       # Reachable only in the cluster and on the tailnet (apps/tailnet), never public.
       - "rest=1"
+      # Liana in the browser's broadcast proxy (apps/liana-web): its own RPC user, which may only
+      # call sendrawtransaction. Password in apps/liana-web/liana-web-secrets.sops.yaml; this is
+      # its salted HMAC (share/rpcauth/rpcauth.py), safe to keep in Git. rpcwhitelistdefault=0
+      # keeps every other RPC user (rpcuser above) unrestricted.
+      - "rpcauth=liana-broadcast:8d1a68b1404ba15639c2dce41ccc2ebc$b2f0ed311c0c9d79c0352746a348b52e6789394432ed79fd75f428c1dd8f9272"
+      - "rpcwhitelist=liana-broadcast:sendrawtransaction"
+      - "rpcwhitelistdefault=0"
   valuesFrom:
     - kind: Secret
       name: bitcoind-secrets

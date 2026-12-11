@@ -3,6 +3,7 @@ kind: Kustomization
 namespace: liana-web
 resources:
 - namespace.yaml
+- liana-web-secrets.sops.yaml
 - deployment.yaml
 - service.yaml
 - networkpolicy.yaml
