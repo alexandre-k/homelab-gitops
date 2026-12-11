@@ -8,6 +8,9 @@ ARG LIANA_REF
 # liana's rust-toolchain.toml also lists Windows and macOS targets; use the image's toolchain
 # (same version) so they are not downloaded.
 ENV RUSTUP_TOOLCHAIN=1.90.0
+# secp256k1-sys compiles C for wasm32 with clang (gcc has no wasm target).
+RUN apt-get update && apt-get install -y --no-install-recommends clang \
+ && rm -rf /var/lib/apt/lists/*
 RUN test -n "$LIANA_REF" \
  && rustup target add wasm32-unknown-unknown \
  && cargo install wasm-bindgen-cli --version 0.2.129 --locked
