@@ -10,7 +10,7 @@ The stack is mostly self-hosted Bitcoin and Lightning infrastructure, plus photo
 
 | Area | Apps |
 |---|---|
-| Bitcoin | `bitcoind`, `fulcrum` (Electrum server), `peer-observer` (+ `peer-observer-exporter`) |
+| Bitcoin | `bitcoind`, `fulcrum` (Electrum server), `liana-web` (Liana wallet in the browser, test build), `peer-observer` (+ `peer-observer-exporter`) |
 | Lightning & trading | `cln` (Core Lightning), `bark-wallet`, `bisq2`, `robosats` |
 | Personal services | `photoprism` (+ MariaDB), `vaultwarden`, `forgejo`, `matrix`, `attest-gate`, `karakeep` (bookmarks), `trailgraph` (map scans → GPS routing; public, maps stay in each visitor's browser) |
 | AI | `product-research` (MCP research engine + billable API), `ai-bridge` (pay-as-you-go route to `llama-swap` on the LLM workstation), `hermes-agent`, `llama-swap` |
