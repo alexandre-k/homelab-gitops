@@ -35,6 +35,18 @@ spec:
     persistence:
       # /external/app-data/bitcoin/data/bitcoin on the node (StorageClass app-data)
       path: bitcoin/data/bitcoin
+    # Replaces the chart's extraConfig list, so the chart defaults are repeated here.
+    extraConfig:
+      - "txindex=1"
+      - "prune=0"
+      - "dbcache=4000"
+      # BIP157/158 compact block filters for light clients (e.g. a browser wallet).
+      # The first start after enabling builds the filter index: a few hours.
+      - "blockfilterindex=1"
+      - "peerblockfilters=1"
+      # Unauthenticated, read-only REST interface (/rest/...) on the RPC port.
+      # Reachable only in the cluster and on the tailnet (apps/tailnet), never public.
+      - "rest=1"
   valuesFrom:
     - kind: Secret
       name: bitcoind-secrets

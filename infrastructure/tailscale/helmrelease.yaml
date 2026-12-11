@@ -1,0 +1,67 @@
+# Tailscale Kubernetes operator: puts Services with `loadBalancerClass: tailscale`
+# on the tailnet as their own machines (see apps/tailnet). Nothing it exposes is
+# reachable from the internet or the LAN.
+#
+# OAuth credentials come from the `operator-oauth` Secret (keys client_id,
+# client_secret) that the chart mounts when `oauth` is left empty. It is created
+# by hand as operator-oauth.sops.yaml: see infrastructure/tailscale/README.md.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: tailscale
+  namespace: tailscale
+spec:
+  interval: 12h
+  url: https://pkgs.tailscale.com/helmcharts
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: tailscale-operator
+  namespace: tailscale
+spec:
+  interval: 30m
+  chart:
+    spec:
+      chart: tailscale-operator
+      version: "1.106.4"
+      sourceRef:
+        kind: HelmRepository
+        name: tailscale
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  values:
+    operatorConfig:
+      hostname: k3s-operator
+      defaultTags:
+        - "tag:k8s-operator"
+      # Pod Security "restricted": the operator only talks to the Kubernetes and
+      # Tailscale APIs and keeps its state in a Secret.
+      podSecurityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: ["ALL"]
+      # tsnet keeps a small state/log folder under $XDG_CONFIG_HOME (default $HOME/.config,
+      # not writable for a non-root UID). Its device state itself lives in a Secret.
+      extraEnv:
+        - name: XDG_CONFIG_HOME
+          value: /tmp
+      resources:
+        requests:
+          cpu: 10m
+          memory: 64Mi
+        limits:
+          memory: 256Mi
+    # Each tailnet Service gets its own proxy pod tagged tag:k8s.
+    proxyConfig:
+      defaultTags: "tag:k8s"

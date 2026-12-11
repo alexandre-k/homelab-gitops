@@ -11,7 +11,9 @@ flux-system (GitRepository main, 1 min)
  │   └─ infrastructure-config   ClusterIssuers (needs layer-1 CRDs)
  │       ├─ apps                 ./apps (apps/kustomization.yaml), wait: true, prune: true
  │       ├─ ai-bridge            ./apps/ai-bridge        own health check (llm-gateway)
- │       └─ product-research     ./apps/product-research own health check
+ │       ├─ product-research     ./apps/product-research own health check
+ │       └─ tailscale            ./infrastructure/tailscale  Tailscale operator (needs hand-made OAuth Secret)
+ │           └─ tailnet          ./apps/tailnet          bitcoind + Fulcrum on the tailnet (also after apps)
 ```
 
 Everything is `prune: true`: deleting a manifest deletes the object. Workloads with

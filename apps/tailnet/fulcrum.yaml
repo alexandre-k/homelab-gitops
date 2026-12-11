@@ -1,0 +1,21 @@
+# Fulcrum (Electrum server) on the tailnet as the machine "liana-node".
+# Liana: Electrum backend, address tcp://liana-node:50001 (or the full MagicDNS name).
+# Plain TCP is fine: WireGuard already encrypts the traffic. The admin port stays internal.
+apiVersion: v1
+kind: Service
+metadata:
+  name: fulcrum-tailnet
+  namespace: fulcrum
+  annotations:
+    tailscale.com/hostname: liana-node
+spec:
+  type: LoadBalancer
+  loadBalancerClass: tailscale
+  selector:
+    app.kubernetes.io/name: fulcrum
+    app.kubernetes.io/instance: fulcrum
+  ports:
+    - name: electrum
+      port: 50001
+      targetPort: electrum
+      protocol: TCP
