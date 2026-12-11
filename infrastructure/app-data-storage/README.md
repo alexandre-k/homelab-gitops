@@ -178,7 +178,7 @@ Every existing app was moved onto `app-data` with its folder pinned by
 |---|---|---|
 | bark-wallet | `bark-wallet-appdata` (chart) | `bark-wallet` |
 | bisq2 (disabled) | `bisq2-node-appdata` (chart) | `bisq2-node` |
-| bitcoind | `bitcoind-bitcoind-appdata` (chart) | `bitcoin/data/bitcoin` |
+| bitcoind | `bitcoind-bitcoind-appdata`, `bitcoind-bitcoind-tor-appdata` (chart) | `bitcoin/data/bitcoin`, `bitcoin/data/tor` |
 | cln (suspended) | `*-lightningd-data`, `*-app-config`, `*-tor-data` (chart) | `core-lightning/data/{lightningd,app,tor}` |
 | forgejo (disabled) | `forgejo-appdata` | `forgejo` |
 | fulcrum | `fulcrum-fulcrum-appdata` (chart) | `fulcrum/data/fulcrum` |
