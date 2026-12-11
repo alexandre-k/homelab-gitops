@@ -59,11 +59,10 @@ spec:
             capabilities:
               drop: ["ALL"]
           resources:
-            requests:
-              cpu: 20m
-              memory: 64Mi
             limits:
-              memory: 128Mi           # scans run in the browser; only the VLM proxy buffers
+              memory: 512Mi
+            requests:
+              memory: 128Mi
           volumeMounts:
             - name: tmp
               mountPath: /tmp
