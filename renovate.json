@@ -179,6 +179,24 @@
       "enabled": false
     },
     {
+      "description": "TrailGraph web (apps/trailgraph) follows the app's GitHub releases: a vX.Y.Z tag publishes image X.Y.Z, and the bump PR is raised at once and auto-merged once CI is green",
+      "matchPackageNames": [
+        "ghcr.io/alexandre-k/trailgraph"
+      ],
+      "groupName": null,
+      "schedule": [
+        "at any time"
+      ],
+      "minimumReleaseAge": null,
+      "automerge": true,
+      "platformAutomerge": true,
+      "automergeStrategy": "squash",
+      "labels": [
+        "dependencies",
+        "trailgraph"
+      ]
+    },
+    {
       "description": "Flux components: keep gotk-components.yaml and the CI flux CLI in lockstep",
       "matchPackageNames": [
         "fluxcd/flux2",
