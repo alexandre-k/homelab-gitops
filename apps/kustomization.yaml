@@ -12,6 +12,7 @@ resources:
   - hermes-agent
   - immich
   - karakeep
+  - liana-web
   - llama-swap
   # - martin
   - matrix

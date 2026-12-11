@@ -1,0 +1,80 @@
+name: Build liana-web
+
+# Liana in the browser, built from the alexandre-k/liana commit in services/liana-web/LIANA_REF
+# (the web test branch; it is never merged into liana's master). PRs: build only. main:
+# build, push to GHCR, then pin apps/liana-web/deployment.yaml to the new tag@digest.
+on:
+  pull_request:
+    paths:
+      - "services/liana-web/**"
+      - ".github/workflows/build-liana-web.yaml"
+  push:
+    branches: [main]
+    paths:
+      - "services/liana-web/**"
+      - ".github/workflows/build-liana-web.yaml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-liana-web-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  IMAGE: ghcr.io/${{ github.repository_owner }}/liana-web
+  MANIFESTS: apps/liana-web/deployment.yaml
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write   # pin the new digest in the manifest (main only)
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Tag
+        id: meta
+        run: |
+          set -euo pipefail
+          ref=$(tr -d '[:space:]' < services/liana-web/LIANA_REF)
+          [[ "$ref" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::LIANA_REF must be a full commit SHA"; exit 1; }
+          h=$(cat services/liana-web/* | sha256sum | cut -c1-8)
+          echo "ref=${ref}" >> "$GITHUB_OUTPUT"
+          echo "tag=${ref::8}-${h}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        if: github.event_name != 'pull_request'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        id: build
+        with:
+          context: services/liana-web
+          build-args: LIANA_REF=${{ steps.meta.outputs.ref }}
+          platforms: linux/amd64
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ env.IMAGE }}:${{ steps.meta.outputs.tag }}
+          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          cache-from: type=gha,scope=liana-web
+          cache-to: type=gha,mode=max,scope=liana-web
+          provenance: true
+          sbom: true
+      - name: Pin manifest to tag@digest
+        if: github.event_name != 'pull_request'
+        env:
+          REF: ${{ env.IMAGE }}:${{ steps.meta.outputs.tag }}@${{ steps.build.outputs.digest }}
+        run: |
+          set -euo pipefail
+          # shellcheck disable=SC2086  # MANIFESTS is a deliberate word list
+          sed -i -E "s|^( +image: ).*/liana-web[:@].*$|\1${REF}|" $MANIFESTS
+          git diff --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git commit -am "liana-web: deploy ${REF##*/}"
+          git pull --rebase origin main
+          git push origin HEAD:main

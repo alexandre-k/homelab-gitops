@@ -1,0 +1,32 @@
+# Zero-trust: deny all, then allow
+#   ingress  Traefik (LAN ingress); :8080. Not public: no tunnel route.
+#   egress   none: nginx serves files and makes no outbound request (not even DNS).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  namespace: liana-web
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: liana-web
+  namespace: liana-web
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: liana-web
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+      ports:
+        - {protocol: TCP, port: 8080}

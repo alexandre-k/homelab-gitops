@@ -32,7 +32,7 @@ Namespace labels:
 
 | Namespace | enforce | warn / audit | Why |
 |---|---|---|---|
-| bark-wallet, bitcoind, fulcrum, matrix, vaultwarden, ai, immich, firebase, cloudflare, karakeep, billing, product-research, ai-bridge, security, trailgraph | restricted | restricted | Fully compliant |
+| bark-wallet, bitcoind, fulcrum, matrix, vaultwarden, ai, immich, firebase, cloudflare, karakeep, billing, product-research, ai-bridge, security, trailgraph, liana-web | restricted | restricted | Fully compliant |
 | hermes-agent | baseline | restricted | hermes-agent's s6 init needs root (exception below) |
 | postgresql | none | restricted | Pods are made by the CNPG operator (compliant), not rendered from Git, so CI cannot check them. Warn only, so a surprise never blocks the database |
 | monitoring | none | restricted | node-exporter and otel-collector are exceptions |

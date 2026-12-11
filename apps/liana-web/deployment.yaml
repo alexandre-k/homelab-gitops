@@ -1,0 +1,66 @@
+# Liana in the browser, test build (services/liana-web): static files on unprivileged nginx.
+# Everything runs in the visitor's browser (WebAssembly). For now it is the liana-ui spike with
+# sample data: no wallet, no bitcoind access. Runs as nginx (101) with a read-only root
+# filesystem; only /tmp (emptyDir: pid file, temp paths) is writable.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: liana-web
+  namespace: liana-web
+  labels:
+    app.kubernetes.io/name: liana-web
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  strategy:
+    type: RollingUpdate   # stateless
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: liana-web
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: liana-web
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: liana-web
+          # Built by .github/workflows/build-liana-web.yaml, which pins this line to tag@digest
+          # on main. Tag: <liana commit>-<hash of services/liana-web>.
+          image: ghcr.io/alexandre-k/liana-web:pending
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 30
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            privileged: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            limits:
+              memory: 64Mi
+            requests:
+              cpu: 10m
+              memory: 16Mi
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
