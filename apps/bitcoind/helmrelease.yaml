@@ -6,6 +6,8 @@ metadata:
   namespace: bitcoind
 spec:
   interval: 30m
+  # A cold start re-checks a ~1 TB chain; 5m was too short for Helm's wait.
+  timeout: 15m
   chart:
     spec:
       chart: ./charts/bitcoind
@@ -20,6 +22,10 @@ spec:
   upgrade:
     remediation:
       retries: 3
+      # Never roll back to an older release: the pre-hardening ones run root init
+      # containers that the namespace's PodSecurity "restricted" rejects, so a
+      # rollback leaves bitcoind with no pod at all. Retry the upgrade instead.
+      remediateLastFailure: false
   # Override values from charts/bitcoind/values.yaml here if needed:
   values:
     image:
