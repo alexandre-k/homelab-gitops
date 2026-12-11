@@ -1,13 +1,27 @@
+{{- /*
+Tor state (onion service keys) on StorageClass app-data, like the chain data:
+/external/app-data/<tor.persistence.path> on the node. A missing folder is
+created owned by 1000:1000, mode 0700 (what Tor demands), so a fresh install
+needs no chown on the node. The old k3s local-path volume started root-owned
+and Tor crash-looped until it was fixed by hand. hostPath: kubelet never
+re-chowns it, so the 0700 mode stays as Tor wants it.
+*/}}
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: {{ include "bitcoind.fullname" . }}-tor-data
+  name: {{ include "bitcoind.fullname" . }}-tor-appdata
+  labels:
+    {{- include "bitcoind.labels" . | nindent 4 }}
+  annotations:
+    app-data.home.arpa/path: {{ required "tor.persistence.path is required" .Values.tor.persistence.path | quote }}
+    app-data.home.arpa/uid: "1000"
+    app-data.home.arpa/gid: "1000"
+    app-data.home.arpa/mode: "0700"
+    volumeType: hostPath
 spec:
   accessModes:
     - ReadWriteOnce
+  storageClassName: {{ .Values.tor.persistence.storageClassName }}
   resources:
     requests:
-      storage: 10Mi
-  {{- with .Values.tor.storageClassName }}
-  storageClassName: {{ . }}
-  {{- end }}
+      storage: {{ .Values.tor.persistence.size }}

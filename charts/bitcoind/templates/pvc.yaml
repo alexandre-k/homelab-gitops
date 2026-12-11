@@ -11,6 +11,9 @@ metadata:
     {{- include "bitcoind.labels" . | nindent 4 }}
   annotations:
     app-data.home.arpa/path: {{ required "persistence.path is required" .Values.persistence.path | quote }}
+    # Only used when the folder is new; an existing folder is reused untouched.
+    app-data.home.arpa/uid: "1000"
+    app-data.home.arpa/gid: "1000"
     {{- with .Values.persistence.volumeType }}
     volumeType: {{ . | quote }}
     {{- end }}

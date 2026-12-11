@@ -80,4 +80,8 @@ tor:
     limits:
       cpu: 200m
       memory: 128Mi
-  storageClassName: ""
+  persistence:
+    # Folder under /external/app-data on the node (StorageClass app-data).
+    path: bitcoin/data/tor
+    size: 10Mi
+    storageClassName: app-data

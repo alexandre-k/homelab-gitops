@@ -43,8 +43,7 @@ spec:
       initContainers:
       # Tor refuses a DataDirectory / HiddenServiceDir that is group or world
       # accessible. The folders are owned by 1000, so no root is needed to fix modes.
-      # A brand-new tor-data volume (k3s local-path) starts root-owned: chown it to
-      # 1000:1000 on the node once (see docs/09-non-root-pods.md).
+      # The tor-data volume (app-data) is created owned by 1000:1000, mode 0700.
       - name: tor-permissions
         image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
         command:
@@ -148,4 +147,4 @@ spec:
             name: {{ include "bitcoind.fullname" . }}-torrc
         - name: tor-data
           persistentVolumeClaim:
-            claimName: {{ include "bitcoind.fullname" . }}-tor-data
+            claimName: {{ include "bitcoind.fullname" . }}-tor-appdata

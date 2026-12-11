@@ -112,7 +112,7 @@ sudo stat -c '%u:%g %a %n' \
   /external/app-data/matrix/matrix-whatsapp          `# 1337:1337` \
   /external/app-data/matrix/matrix-linkedin          `# 1337:1337` \
   /external/app-data/matrix/matrix-email             `# 10001` \
-  /var/lib/rancher/k3s/storage/*_bitcoind_*tor-data* `# 1000:1000, mode 700` \
+  /external/app-data/bitcoin/data/tor                `# 1000:1000, mode 700` \
   /var/lib/rancher/k3s/storage/*_monitoring_*grafana* `# 472:472`
 ```
 
@@ -122,9 +122,9 @@ chown it recursively to the owner shown, e.g.
 
 A **fresh** folder needs nothing: `app-data` creates it with the PVC's
 `app-data.home.arpa/uid`/`gid` annotations (the matrix PVCs now carry them) or
-world-writable, and `local` volumes also get the pod's fsGroup. The one
-exception is a brand-new bitcoind Tor volume on k3s `local-path`, which starts
-root-owned: `sudo chown 1000:1000` it once, or Tor refuses to start.
+world-writable, and `local` volumes also get the pod's fsGroup. bitcoind's Tor
+volume is on `app-data` too, created `1000:1000` mode `0700`, so Tor starts on a
+fresh install without a chown.
 
 ## After the merge
 
