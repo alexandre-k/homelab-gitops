@@ -1,6 +1,8 @@
 # Zero-trust: deny all, then allow
 #   ingress  Traefik (LAN ingress); :8080. Not public: no tunnel route.
-#   egress   DNS; bitcoind :8332 (REST allowlist + broadcast proxy, nginx.conf).
+#   egress   DNS; bitcoind :8332 (REST allowlist + broadcast proxy, nginx.conf);
+#            HTTPS to the internet for oauth2.googleapis.com (Google Drive backup token
+#            endpoints). NetworkPolicy can't name a host, so: any public address, port 443.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -50,3 +52,9 @@ spec:
               app.kubernetes.io/name: bitcoind
       ports:
         - {protocol: TCP, port: 8332}
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16]
+      ports:
+        - {protocol: TCP, port: 443}
