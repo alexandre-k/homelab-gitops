@@ -1,6 +1,12 @@
-# LAN access only (no public hostname): https://liana.home.arpa, with a certificate from the
-# cluster's home-arpa CA. Plain HTTP redirects to HTTPS (middleware.yaml). Trust the CA on
-# each device first, or the browser shows a certificate warning:
+# LAN access only. No public DNS record and no Cloudflare tunnel route; external-dns publishes
+# DNSEndpoint objects only, so this Ingress never reaches public DNS.
+#   https://liana.packetwraith.site  main address (Google OAuth needs a public TLD in its
+#                                    redirect URI). Resolved at home by an AdGuard DNS rewrite
+#                                    to the node's LAN IP.
+#   https://liana.home.arpa          same app (no Google Drive backup: its redirect is bound
+#                                    to the address above)
+# Certificate from the cluster's home-arpa CA, for both names. Plain HTTP redirects to HTTPS
+# (middleware.yaml). Trust the CA on each device first, or the browser shows a warning:
 #   kubectl -n cert-manager get secret home-arpa-ca-secret -o jsonpath='{.data.ca\.crt}' \
 #     | base64 -d > home-arpa-ca.crt
 #   Android: Settings > Security > Encryption & credentials > Install a certificate > CA certificate
@@ -16,9 +22,20 @@ spec:
   ingressClassName: traefik
   tls:
     - hosts:
+        - liana.packetwraith.site
         - liana.home.arpa
       secretName: liana-home-arpa-tls
   rules:
+    - host: liana.packetwraith.site
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: liana-web
+                port:
+                  number: 80
     - host: liana.home.arpa
       http:
         paths:
