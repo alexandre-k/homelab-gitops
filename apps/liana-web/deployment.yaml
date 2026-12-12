@@ -35,7 +35,7 @@ spec:
         - name: liana-web
           # Built by .github/workflows/build-liana-web.yaml, which pins this line to tag@digest
           # on main. Tag: <liana commit>-<hash of services/liana-web>.
-          image: ghcr.io/alexandre-k/liana-web:8424c4c9-75cb6700@sha256:9b3c4444812e5aeb3496c5d1f534dd3f583483e264be633bf56a7a6adfd98ca0
+          image: ghcr.io/alexandre-k/liana-web:8424c4c9-69b076dc@sha256:5dc3ece61689b38d9b41b814b3f8e7b8af8968ce1c87ea1f424976b511693b8b
           env:
             - name: RPC_USER
               value: liana-broadcast
