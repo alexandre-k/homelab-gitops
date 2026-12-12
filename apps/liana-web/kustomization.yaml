@@ -4,6 +4,7 @@ namespace: liana-web
 resources:
 - namespace.yaml
 - liana-web-secrets.sops.yaml
+- liana-web-google.sops.yaml
 - deployment.yaml
 - service.yaml
 - networkpolicy.yaml

@@ -1,0 +1,24 @@
+apiVersion: v1
+kind: Secret
+metadata:
+    name: liana-web-google
+    namespace: liana-web
+type: Opaque
+stringData:
+    LIANA_GOOGLE_CLIENT_ID: ENC[AES256_GCM,data:R4b7xUmPC2vl6gNWhf2cEMrxdhWKkj7FAZRWPMVfe6lvKQG8T35QKVOzEy+OZRwrlQCebjhOruoyYEtY6jauLDLS4Z93lQGE,iv:rAPrnKyh1kV02983AkE58mxamNLO4ARgJiHBFYSkgpI=,tag:wRVQtuqsWYTYlW9ovDNE+w==,type:str]
+    LIANA_GOOGLE_CLIENT_SECRET: ENC[AES256_GCM,data:HDH7qbWznWaPYifPp321pg9a0gbNOS5/xw67e7N7l/yXuxI=,iv:HiZx2WghAfPN/WKEWYSSxg6DIGBz6ktFcpVrel4BT90=,tag:xvTC1RJvpGqntlOPxB1J0w==,type:str]
+sops:
+    age:
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBlQ1d1Z2o1bXNOVXR6SUdD
+            Nlcrd21CMlgwWGZTYWJiNWhZMU40dExib1ZRClQ2Znk5akFPMklWcGZiSXZ5Q1Fr
+            aXJtMUJjb1pMQnpYZ0N4d1NmT3poL0kKLS0tIFF3NTRFRXdhbDFSWjcxY2hlU2E2
+            MWpDOU1NTzdCU1pUdThHT1E3OXU1SzAKX98MlAVRaC/MoZz9j3IcXHiklXt6CaKy
+            aDl3T0Sk66CyCOBI0OvrwOTqEljGWBGbJbIkwYInQlPloY552061hg==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age1fkr2l5egy2f6k7yn84vs7p3uyej3pfcjf4uk0xw95xra0t9pndpsrhary4
+    encrypted_regex: ^(data|stringData)$
+    lastmodified: "2026-12-12T15:18:46Z"
+    mac: ENC[AES256_GCM,data:nXaP+vM6OnLLEbk/xHT93a27UNDfdxlc7P5kFJmc2/yFoSXE/TdL7/ANg2rVzhDoISnqvI9zws3LQOJxCSYyohsveqHMltzsZIpPtyz1T9FH7QE8W2A4rKBoSfcU2SOewOvz/6Iu+0rNXofP2dPlAOt2yOwVjCEyRQy6wYKZFJw=,iv:VxpHdTLjdvEdZ/EWfHbJdyfNMR56sszRY+CW/zI9ihk=,tag:qBJYYAy/GiZIArOMPxUDeg==,type:str]
+    version: 3.13.3

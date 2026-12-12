@@ -40,6 +40,7 @@ groups:
     generator: {type: manual}
     targets:
       - {file: apps/liana-web/liana-web-secrets.sops.yaml, key: RPC_PASSWORD}
+      - {file: apps/liana-web/liana-web-google.sops.yaml, key: LIANA_GOOGLE_CLIENT_SECRET}
 
   cln-bitcoind-rpc:
     description: Core Lightning's bitcoind RPC credential (differs from bitcoind-rpc today; cln is disabled)
