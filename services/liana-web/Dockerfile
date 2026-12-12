@@ -36,17 +36,24 @@ WORKDIR /src/liana/web
 # Network of the node this app talks to (apps/bitcoind is mainnet); build.sh writes it into
 # index.html's liana-network meta tag.
 ENV LIANA_NETWORK=bitcoin
+# Google Drive backup: the OAuth client ID (public, written into index.html) comes from
+# services/liana-web/google-client-id. Empty: the feature is hidden in the app.
+COPY google-client-id /tmp/google-client-id
 # build.sh builds without --locked, so check both lock files first.
 RUN (cd app && cargo metadata --locked --format-version 1 >/dev/null) \
  && (cd core && cargo metadata --locked --format-version 1 >/dev/null) \
- && sh app/build.sh && cp -r app/dist /dist \
+ && LIANA_GOOGLE_CLIENT_ID="$(tr -d '[:space:]' < /tmp/google-client-id)" sh app/build.sh \
+ && cp -r app/dist /dist && cp scripts/gdrive-token.js /gdrive-token.js \
  && grep -q '<meta name="liana-network" content="bitcoin">' /dist/index.html
 
 FROM docker.io/nginxinc/nginx-unprivileged:1.29-alpine
-# njs ships with the official image; fail the build if that ever changes.
-RUN test -f /etc/nginx/modules/ngx_http_js_module.so
+# njs ships with the official image, and the CA bundle is needed for ngx.fetch to Google;
+# fail the build if either ever changes.
+RUN test -f /etc/nginx/modules/ngx_http_js_module.so && test -s /etc/ssl/certs/ca-certificates.crt
 COPY nginx.conf /etc/nginx/nginx.conf
 COPY broadcast.js /etc/nginx/njs/broadcast.js
+# Reference Google token endpoints from the same liana commit (web/scripts/gdrive-token.js).
+COPY --from=build /gdrive-token.js /etc/nginx/njs/gdrive-token.js
 COPY --from=build /dist /usr/share/nginx/html
 USER 101:101
 EXPOSE 8080

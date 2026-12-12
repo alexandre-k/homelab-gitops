@@ -44,6 +44,21 @@ spec:
                 secretKeyRef:
                   name: liana-web-secrets
                   key: RPC_PASSWORD
+            # Google Drive backup (off until the Secret exists): OAuth client of the Google
+            # Cloud project, used by /gdrive/token and /gdrive/refresh. The same client ID goes
+            # into services/liana-web/google-client-id for the build.
+            - name: LIANA_GOOGLE_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: liana-web-google
+                  key: LIANA_GOOGLE_CLIENT_ID
+                  optional: true
+            - name: LIANA_GOOGLE_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: liana-web-google
+                  key: LIANA_GOOGLE_CLIENT_SECRET
+                  optional: true
           ports:
             - name: http
               containerPort: 8080
