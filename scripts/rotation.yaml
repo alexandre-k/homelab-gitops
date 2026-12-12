@@ -40,6 +40,15 @@ groups:
     generator: {type: manual}
     targets:
       - {file: apps/liana-web/liana-web-secrets.sops.yaml, key: RPC_PASSWORD}
+
+  liana-web-google:
+    description: >-
+      Google OAuth client secret of Liana web's Drive backup (apps/liana-web). Rotate it in
+      Google Cloud (Credentials > the Web client > add secret), put the new one here, then
+      delete the old one in Google Cloud once the pod runs with it.
+    auto: false
+    generator: {type: manual}
+    targets:
       - {file: apps/liana-web/liana-web-google.sops.yaml, key: LIANA_GOOGLE_CLIENT_SECRET}
 
   cln-bitcoind-rpc:
@@ -424,3 +433,4 @@ not_secret:
   - {file: apps/postgresql/immich-db-role.sops.yaml, keys: [username]}
   - {file: apps/postgresql/martin-db-role.sops.yaml, keys: [username]}
   - {file: apps/postgresql/billing-db-role.sops.yaml, keys: [username]}
+  - {file: apps/liana-web/liana-web-google.sops.yaml, keys: [LIANA_GOOGLE_CLIENT_ID]}
