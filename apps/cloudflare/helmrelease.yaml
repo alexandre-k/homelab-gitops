@@ -87,6 +87,14 @@ spec:
       - hostname: trailgraph.packetwraith.site
         edge: true   # via Traefik: access logs feed sec-sentinel
         service: http://trailgraph.trailgraph.svc.cluster.local:80
+      # Liana in the browser (apps/liana-web): the wallet runs in the visitor's browser. Besides
+      # the static app, nginx there answers /node/rest/* (GET-only allowlist of bitcoind REST
+      # reads), POST /node/broadcast (sendrawtransaction-only RPC user) and POST /gdrive/*
+      # (Google token exchange), all rate-limited per CF-Connecting-IP. Put Cloudflare Access
+      # in front of this hostname (Zero Trust dashboard) so only invited people reach it.
+      - hostname: liana.packetwraith.site
+        edge: true   # via Traefik: access logs feed sec-sentinel
+        service: http://liana-web.liana-web.svc.cluster.local:80
       # product-research billable API + MCP. The web UI stays blocked for tunnel
       # traffic (404) unless ENABLE_PUBLIC_UI=true in apps/product-research/configmap.yaml.
       # Set PAYMENT_BACKEND first, or anonymous callers only get "use an API key".
