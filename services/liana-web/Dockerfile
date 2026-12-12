@@ -44,6 +44,7 @@ RUN (cd app && cargo metadata --locked --format-version 1 >/dev/null) \
  && (cd core && cargo metadata --locked --format-version 1 >/dev/null) \
  && LIANA_GOOGLE_CLIENT_ID="$(tr -d '[:space:]' < /tmp/google-client-id)" sh app/build.sh \
  && cp -r app/dist /dist && cp scripts/gdrive-token.js /gdrive-token.js \
+ && find /dist -type f \( -name '*.wasm' -o -name '*.js' \) -exec gzip -9 -k -n {} + \
  && grep -q '<meta name="liana-network" content="bitcoin">' /dist/index.html
 
 FROM docker.io/nginxinc/nginx-unprivileged:1.29-alpine
