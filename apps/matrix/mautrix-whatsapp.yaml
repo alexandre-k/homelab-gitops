@@ -44,7 +44,7 @@ spec:
       initContainers:
         # 1. Let the bridge write its own example config
         - name: generate-config
-          image: dock.mau.dev/mautrix/whatsapp:latest
+          image: dock.mau.dev/mautrix/whatsapp:latest@sha256:767c4dfd7c4a4d8787ad1bf85343e59e72d9e2cfd99052404e1292805b7e76e2
           command: ["/bin/sh", "-c"]
           args:
             - |
@@ -61,7 +61,7 @@ spec:
               mountPath: /data
         # 2. Patch only the keys we need (once)
         - name: patch-config
-          image: mikefarah/yq:4
+          image: mikefarah/yq:4@sha256:fa87b3ad7c976c0bed64906caf15d7038da29b47d70259a613aa7694de6dc71b
           command: ["/bin/sh", "-c"]
           args:
             - |
@@ -90,7 +90,7 @@ spec:
               mountPath: /data
         # 3. Generate registration from the final config
         - name: generate-registration
-          image: dock.mau.dev/mautrix/whatsapp:latest
+          image: dock.mau.dev/mautrix/whatsapp:latest@sha256:767c4dfd7c4a4d8787ad1bf85343e59e72d9e2cfd99052404e1292805b7e76e2
           command: ["/bin/sh", "-c"]
           args:
             - |
@@ -107,7 +107,7 @@ spec:
               mountPath: /data
       containers:
         - name: mautrix-whatsapp
-          image: dock.mau.dev/mautrix/whatsapp:latest
+          image: dock.mau.dev/mautrix/whatsapp:latest@sha256:767c4dfd7c4a4d8787ad1bf85343e59e72d9e2cfd99052404e1292805b7e76e2
           command: ["/usr/bin/mautrix-whatsapp"]
           args: ["-c", "/data/config.yaml", "-r", "/data/registration.yaml", "--no-update"]
           securityContext:

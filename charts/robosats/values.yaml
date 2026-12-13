@@ -12,7 +12,7 @@ global:
 client:
   image:
     repository: recksato/robosats-client
-    tag: "v0.8.9-alpha"
+    tag: "v0.8.9-alpha@sha256:f6b86eeacdc4349f660a68c88266f7581c603f0e232f129fffbfa00e64756c3e"
     pullPolicy: IfNotPresent
 
   replicaCount: 1
@@ -61,7 +61,7 @@ tor:
 
   image:
     repository: dperson/torproxy
-    tag: "latest"
+    tag: "latest@sha256:d8b5f1cf24f1b7a0aa334929a264b2606a107223dd0d51eb1cda8aae6fbeec53"
     pullPolicy: IfNotPresent
 
   replicaCount: 1

@@ -1,7 +1,7 @@
 # Build context = a bitcoin/bitcoin source checkout with patches already applied
 # (see .github/workflows/build-bitcoin.yaml).
 
-FROM debian:trixie-slim AS build
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS build
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
       build-essential cmake pkgconf python3 \
@@ -23,7 +23,7 @@ RUN cmake -B build \
     && cmake --build build -j"$(nproc)" \
     && cmake --install build --prefix /opt/bitcoin --strip
 
-FROM debian:trixie-slim
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
       libevent-2.1-7t64 libevent-pthreads-2.1-7t64 libsqlite3-0 libzmq5 ca-certificates \

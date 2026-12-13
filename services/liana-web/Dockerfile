@@ -1,9 +1,9 @@
-# syntax=docker/dockerfile:1
+# syntax=docker/dockerfile:1@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 # Liana in the browser (alexandre-k/liana, web/README.md): Liana's GUI (web/app) and the wallet
 # daemon worker (web/core), compiled to WebAssembly, served by unprivileged nginx with a
 # GET-only proxy to bitcoind's REST interface and a broadcast proxy (nginx.conf, broadcast.js).
 # The liana commit is pinned in LIANA_REF; the build workflow passes it in.
-FROM docker.io/library/rust:1.90-bookworm AS build
+FROM docker.io/library/rust:1.100-bookworm@sha256:e8e9a26557403bec5a37ba8b0c3f57ec0992f984ade7dee820071ab418a86b85 AS build
 ARG LIANA_REPO=https://github.com/alexandre-k/liana.git
 ARG LIANA_REF
 # liana's rust-toolchain.toml also lists Windows and macOS targets; use the image's toolchain
@@ -47,7 +47,7 @@ RUN (cd app && cargo metadata --locked --format-version 1 >/dev/null) \
  && find /dist -type f \( -name '*.wasm' -o -name '*.js' \) -exec gzip -9 -k -n {} + \
  && grep -q '<meta name="liana-network" content="bitcoin">' /dist/index.html
 
-FROM docker.io/nginxinc/nginx-unprivileged:1.29-alpine
+FROM docker.io/nginxinc/nginx-unprivileged:1.31-alpine@sha256:b5047b9b76845eac124358373c6852377c52e4b05834a47647e955dd91cb8f1e
 # njs ships with the official image, and the CA bundle is needed for ngx.fetch to Google;
 # fail the build if either ever changes.
 RUN test -f /etc/nginx/modules/ngx_http_js_module.so && test -s /etc/ssl/certs/ca-certificates.crt

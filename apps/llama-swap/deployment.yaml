@@ -27,7 +27,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: llama-swap
-          image: ghcr.io/mostlygeek/llama-swap:unified-vulkan-rootless
+          image: ghcr.io/mostlygeek/llama-swap:unified-vulkan-rootless@sha256:af7532f5e5dc55fad8e89bd0e2c5e3c78a6387e234e0946158cc0859bfd3d27e
           imagePullPolicy: Always
           env:
             # Unified images accept LLAMA_SWAP_* env vars instead of overriding args

@@ -39,7 +39,7 @@ spec:
       initContainers:
         # 1. Let the bridge write its own example config
         - name: generate-config
-          image: dock.mau.dev/mautrix/linkedin:latest
+          image: dock.mau.dev/mautrix/linkedin:latest@sha256:1aab29167e860af33fad35bef96b0b7aa12000e847bc08cdedf4e38b2c2eff00
           command: ["/bin/sh", "-c"]
           args:
             - |
@@ -56,7 +56,7 @@ spec:
               mountPath: /data
         # 2. Patch only the keys we need (once)
         - name: patch-config
-          image: mikefarah/yq:4
+          image: mikefarah/yq:4@sha256:fa87b3ad7c976c0bed64906caf15d7038da29b47d70259a613aa7694de6dc71b
           command: ["/bin/sh", "-c"]
           args:
             - |
@@ -85,7 +85,7 @@ spec:
               mountPath: /data
         # 3. Generate registration from the final config
         - name: generate-registration
-          image: dock.mau.dev/mautrix/linkedin:latest
+          image: dock.mau.dev/mautrix/linkedin:latest@sha256:1aab29167e860af33fad35bef96b0b7aa12000e847bc08cdedf4e38b2c2eff00
           command: ["/bin/sh", "-c"]
           args:
             - |
@@ -102,7 +102,7 @@ spec:
               mountPath: /data
       containers:
         - name: mautrix-linkedin
-          image: dock.mau.dev/mautrix/linkedin:latest
+          image: dock.mau.dev/mautrix/linkedin:latest@sha256:1aab29167e860af33fad35bef96b0b7aa12000e847bc08cdedf4e38b2c2eff00
           command: ["/usr/bin/mautrix-linkedin"]
           args: ["-c", "/data/config.yaml", "-r", "/data/registration.yaml", "--no-update"]
           securityContext:

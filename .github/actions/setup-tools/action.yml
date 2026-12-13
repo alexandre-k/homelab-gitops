@@ -9,7 +9,7 @@ runs:
   steps:
     - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
       with:
-        python-version: "3.13"
+        python-version: "3.15"
     - uses: fluxcd/flux2/action@e88c09e3cc65fe1be6ec3c39cc2263cfa75c8911 # v2.10.1
       with:
         version: 2.10.1
@@ -19,15 +19,15 @@ runs:
         # renovate: datasource=github-releases depName=getsops/sops
         SOPS_VERSION: v3.13.3
         # renovate: datasource=github-releases depName=kubernetes-sigs/kustomize extractVersion=^kustomize/(?<version>.+)$
-        KUSTOMIZE_VERSION: v5.7.1
+        KUSTOMIZE_VERSION: v5.8.3
         # renovate: datasource=github-releases depName=yannh/kubeconform
-        KUBECONFORM_VERSION: v0.7.0
+        KUBECONFORM_VERSION: v0.8.0
         # renovate: datasource=github-releases depName=helm/helm
         HELM_VERSION: v4.3.3
         # renovate: datasource=github-releases depName=mikefarah/yq
-        YQ_VERSION: v4.48.1
+        YQ_VERSION: v4.55.1
         # renovate: datasource=github-releases depName=kubernetes/kubernetes
-        KUBECTL_VERSION: v1.35.0
+        KUBECTL_VERSION: v1.37.4
       run: |
         set -euo pipefail
         bin="$RUNNER_TEMP/bin"; mkdir -p "$bin"; echo "$bin" >> "$GITHUB_PATH"

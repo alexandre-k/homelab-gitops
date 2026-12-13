@@ -1,6 +1,6 @@
 image:
   repository: cculianu/fulcrum
-  tag: v2.1.4
+  tag: v2.1.4@sha256:3de5dc10d6fd331a61adf54bc238bc01d1fc9618f2f763e2454e21b4e6d888b1
   pullPolicy: IfNotPresent
 
 bitcoind:

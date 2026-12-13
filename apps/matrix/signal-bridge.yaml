@@ -24,7 +24,7 @@ spec:
           type: RuntimeDefault
       initContainers:
         - name: generate-registration
-          image: dock.mau.dev/mautrix/signal:latest
+          image: dock.mau.dev/mautrix/signal:latest@sha256:69f4efa37aaf20f1d4e2d579872b8c09496be3161e70c248193b11f93779157c
           command: ["/bin/sh", "-c"]
           securityContext:
             allowPrivilegeEscalation: false
@@ -40,7 +40,7 @@ spec:
               mountPath: /data
       containers:
         - name: mautrix-signal
-          image: dock.mau.dev/mautrix/signal:latest
+          image: dock.mau.dev/mautrix/signal:latest@sha256:69f4efa37aaf20f1d4e2d579872b8c09496be3161e70c248193b11f93779157c
           command: ["/usr/bin/mautrix-signal"]
           securityContext:
             allowPrivilegeEscalation: false

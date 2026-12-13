@@ -23,7 +23,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: continuwuity
-          image: forgejo.ellis.link/continuwuation/continuwuity:v26.11.1
+          image: forgejo.ellis.link/continuwuation/continuwuity:v26.11.1@sha256:85e6ebbd27532cc71c7be3cd41357fb13c03ddf8cffce348eda396caf45e2fc2
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:

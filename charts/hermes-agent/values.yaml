@@ -11,7 +11,7 @@ image:
   repository: docker.io/nousresearch/hermes-agent
   # "stable"/"latest" follow the release gate; pin an X.Y.Z tag or a digest for
   # reproducible deployments (Renovate can bump it).
-  tag: stable
+  tag: stable@sha256:a573bcc2879965f535d2f4be4dae7165df041f162872afde5ad5d87064682761
   pullPolicy: IfNotPresent
 
 imagePullSecrets: []
@@ -122,7 +122,7 @@ signal:
     enabled: false
     image:
       repository: registry.gitlab.com/packaging/signal-cli/signal-cli-native
-      tag: latest
+      tag: latest@sha256:4e6c4210a85a67dda75b4402f87804296852add6052976c121c6eb65a472e338
       pullPolicy: IfNotPresent
     port: 8080
     resources:
@@ -203,7 +203,7 @@ shm:
 # Init container that writes config.yaml into the data volume.
 initImage:
   repository: docker.io/library/busybox
-  tag: "1.38"
+  tag: "1.38@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4"
   pullPolicy: IfNotPresent
 
 # Main container securityContext. The image must start as root (documented
