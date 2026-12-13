@@ -1,14 +1,14 @@
 {
   "uid": "sec-sentinel",
-  "title": "sec-sentinel",
+  "title": "Security: sec-sentinel",
   "tags": [
     "security",
     "sec-sentinel"
   ],
-  "description": "What sec-sentinel detected and did, read from its own logs in Loki.",
+  "description": "What needs your attention: possible attacks, odd activity in watched pods, vault logins, web scans, errors, and raw logs.",
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "editable": true,
   "graphTooltip": 1,
   "refresh": "1m",
@@ -19,13 +19,24 @@
   "templating": {
     "list": [
       {
-        "type": "custom",
-        "name": "severity",
-        "label": "Severity",
+        "type": "query",
+        "name": "namespace",
+        "label": "Logs from",
+        "datasource": {
+          "type": "loki",
+          "uid": "loki"
+        },
+        "query": {
+          "label": "k8s_namespace_name",
+          "stream": "",
+          "type": 1,
+          "refId": "LokiVariableQueryEditor-VariableQuery"
+        },
+        "definition": "label_values(k8s_namespace_name)",
         "multi": true,
         "includeAll": true,
         "allValue": ".+",
-        "query": "critical,high,warning",
+        "refresh": 2,
         "current": {
           "selected": true,
           "text": [
@@ -34,6 +45,18 @@
           "value": [
             "$__all"
           ]
+        },
+        "options": [],
+        "sort": 1
+      },
+      {
+        "type": "textbox",
+        "name": "search",
+        "label": "Search logs for",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
         },
         "options": []
       }
@@ -60,7 +83,19 @@
         },
         "enable": true,
         "iconColor": "red",
-        "name": "Emergency stops and quarantines",
+        "name": "Critical alerts",
+        "expr": "{k8s_namespace_name=\"security\", k8s_container_name=\"sec-sentinel\"} |= `\"level\":\"alert\"` | json | severity=\"critical\"",
+        "textFormat": "{{rule}}",
+        "titleFormat": "Critical alert"
+      },
+      {
+        "datasource": {
+          "type": "loki",
+          "uid": "loki"
+        },
+        "enable": true,
+        "iconColor": "purple",
+        "name": "Quarantines and emergency stops",
         "expr": "{k8s_namespace_name=\"security\", k8s_container_name=\"sec-sentinel\"} |~ `\"level\":\"(quarantine|emergency-stop)\"`",
         "titleFormat": "sec-sentinel action"
       }
@@ -70,30 +105,30 @@
     {
       "type": "row",
       "id": 1,
-      "title": "Alerts",
+      "title": "At a glance (selected time range)",
       "collapsed": false,
       "gridPos": {
-        "h": 1,
-        "w": 24,
         "x": 0,
-        "y": 0
+        "y": 0,
+        "w": 24,
+        "h": 1
       },
       "panels": []
     },
     {
       "type": "stat",
       "id": 2,
-      "title": "Alerts",
-      "description": "Every alert sec-sentinel raised in the selected time range, after its 10-minute repeat silence. Replayed history at start-up raises none.",
+      "title": "Verdict",
+      "description": "All clear when sec-sentinel raised no critical or high alert in the selected range. Otherwise look at Possible attacks below.",
       "datasource": {
         "type": "loki",
         "uid": "loki"
       },
       "gridPos": {
-        "h": 4,
-        "w": 6,
         "x": 0,
-        "y": 1
+        "y": 1,
+        "w": 6,
+        "h": 5
       },
       "targets": [
         {
@@ -102,7 +137,7 @@
             "uid": "loki"
           },
           "refId": "A",
-          "expr": "sum(count_over_time({k8s_namespace_name=\"security\", k8s_container_name=\"sec-sentinel\"} |= `\"level\":\"alert\"` | json | severity=~\"$severity\" [$__range]))",
+          "expr": "sum(count_over_time({k8s_namespace_name=\"security\", k8s_container_name=\"sec-sentinel\"} |= `\"level\":\"alert\"` | json | severity=~\"critical|high\" [$__range])) or vector(0)",
           "queryType": "instant"
         }
       ],
@@ -116,12 +151,35 @@
         },
         "colorMode": "background",
         "graphMode": "none",
-        "textMode": "value"
+        "textMode": "value",
+        "justifyMode": "center"
       },
       "fieldConfig": {
         "defaults": {
           "unit": "none",
           "noValue": "0",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "All clear",
+                  "color": "green"
+                }
+              }
+            },
+            {
+              "type": "range",
+              "options": {
+                "from": 1,
+                "to": 1000000000.0,
+                "result": {
+                  "text": "Needs a look",
+                  "color": "red"
+                }
+              }
+            }
+          ],
           "color": {
             "mode": "thresholds"
           },
@@ -133,7 +191,7 @@
                 "value": null
               },
               {
-                "color": "blue",
+                "color": "red",
                 "value": 1
               }
             ]
@@ -145,17 +203,17 @@
     {
       "type": "stat",
       "id": 3,
-      "title": "Critical",
-      "description": "Sent to your phone through Hermes.",
+      "title": "Critical alerts",
+      "description": "Shell in an app, unexpected outbound connection, sensitive file read, Vaultwarden admin access. Sent to your phone.",
       "datasource": {
         "type": "loki",
         "uid": "loki"
       },
       "gridPos": {
-        "h": 4,
-        "w": 6,
         "x": 6,
-        "y": 1
+        "y": 1,
+        "w": 3,
+        "h": 5
       },
       "targets": [
         {
@@ -178,12 +236,14 @@
         },
         "colorMode": "background",
         "graphMode": "none",
-        "textMode": "value"
+        "textMode": "value",
+        "justifyMode": "center"
       },
       "fieldConfig": {
         "defaults": {
           "unit": "none",
           "noValue": "0",
+          "mappings": [],
           "color": {
             "mode": "thresholds"
           },
@@ -207,17 +267,17 @@
     {
       "type": "stat",
       "id": 4,
-      "title": "High",
-      "description": "Sent to your phone through Hermes.",
+      "title": "High alerts",
+      "description": "Brute force, login from a new country, lateral movement. Sent to your phone.",
       "datasource": {
         "type": "loki",
         "uid": "loki"
       },
       "gridPos": {
-        "h": 4,
-        "w": 6,
-        "x": 12,
-        "y": 1
+        "x": 9,
+        "y": 1,
+        "w": 3,
+        "h": 5
       },
       "targets": [
         {
@@ -240,12 +300,14 @@
         },
         "colorMode": "background",
         "graphMode": "none",
-        "textMode": "value"
+        "textMode": "value",
+        "justifyMode": "center"
       },
       "fieldConfig": {
         "defaults": {
           "unit": "none",
           "noValue": "0",
+          "mappings": [],
           "color": {
             "mode": "thresholds"
           },
@@ -269,17 +331,17 @@
     {
       "type": "stat",
       "id": 5,
-      "title": "Warning",
-      "description": "Kept in sec-sentinel only: shows in the security pulse, never sent to your phone.",
+      "title": "Warnings",
+      "description": "Path scans and 5xx spikes. Not sent to your phone.",
       "datasource": {
         "type": "loki",
         "uid": "loki"
       },
       "gridPos": {
-        "h": 4,
-        "w": 6,
-        "x": 18,
-        "y": 1
+        "x": 12,
+        "y": 1,
+        "w": 3,
+        "h": 5
       },
       "targets": [
         {
@@ -302,12 +364,14 @@
         },
         "colorMode": "background",
         "graphMode": "none",
-        "textMode": "value"
+        "textMode": "value",
+        "justifyMode": "center"
       },
       "fieldConfig": {
         "defaults": {
           "unit": "none",
           "noValue": "0",
+          "mappings": [],
           "color": {
             "mode": "thresholds"
           },
@@ -329,19 +393,19 @@
       }
     },
     {
-      "type": "timeseries",
+      "type": "stat",
       "id": 6,
-      "title": "Alerts by severity",
-      "description": "How many alerts fired in each time slot, split by severity.",
+      "title": "Failed vault logins",
+      "description": "Wrong password, wrong 2FA code or wrong admin token on Vaultwarden.",
       "datasource": {
         "type": "loki",
         "uid": "loki"
       },
       "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 0,
-        "y": 5
+        "x": 15,
+        "y": 1,
+        "w": 3,
+        "h": 5
       },
       "targets": [
         {
@@ -350,398 +414,127 @@
             "uid": "loki"
           },
           "refId": "A",
-          "expr": "sum by (severity) (count_over_time({k8s_namespace_name=\"security\", k8s_container_name=\"sec-sentinel\"} |= `\"level\":\"alert\"` | json | severity=~\"$severity\" [$__interval]))",
-          "queryType": "range",
-          "legendFormat": "{{severity}}"
-        }
-      ],
-      "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "right",
-          "calcs": [
-            "sum"
-          ]
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "none",
-          "custom": {
-            "drawStyle": "bars",
-            "fillOpacity": 70,
-            "stacking": {
-              "mode": "normal"
-            },
-            "lineWidth": 1
-          }
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "critical"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "red"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "high"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "orange"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "warning"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "yellow"
-                }
-              }
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "type": "timeseries",
-      "id": 7,
-      "title": "Alerts by rule",
-      "description": "Which of the 10 detection rules fired. See the sec-sentinel map sheet for what each rule means.",
-      "datasource": {
-        "type": "loki",
-        "uid": "loki"
-      },
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 12,
-        "y": 5
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "loki",
-            "uid": "loki"
-          },
-          "refId": "A",
-          "expr": "sum by (rule) (count_over_time({k8s_namespace_name=\"security\", k8s_container_name=\"sec-sentinel\"} |= `\"level\":\"alert\"` | json | severity=~\"$severity\" [$__interval]))",
-          "queryType": "range",
-          "legendFormat": "{{rule}}"
-        }
-      ],
-      "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "right",
-          "calcs": [
-            "sum"
-          ]
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "none",
-          "custom": {
-            "drawStyle": "bars",
-            "fillOpacity": 70,
-            "stacking": {
-              "mode": "normal"
-            },
-            "lineWidth": 1
-          }
-        },
-        "overrides": []
-      }
-    },
-    {
-      "type": "logs",
-      "id": 8,
-      "title": "Latest alerts",
-      "description": "The newest alerts first, with the full message Hermes sent.",
-      "datasource": {
-        "type": "loki",
-        "uid": "loki"
-      },
-      "gridPos": {
-        "h": 12,
-        "w": 16,
-        "x": 0,
-        "y": 13
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "loki",
-            "uid": "loki"
-          },
-          "refId": "A",
-          "expr": "{k8s_namespace_name=\"security\", k8s_container_name=\"sec-sentinel\"} |= `\"level\":\"alert\"` | json | severity=~\"$severity\" | line_format `{{ .severity | upper }}  {{ .rule }}  {{ .namespace }}/{{ .pod }}  {{ .ip }}\n{{ .text }}`",
-          "queryType": "range"
-        }
-      ],
-      "options": {
-        "showTime": true,
-        "wrapLogMessage": true,
-        "sortOrder": "Descending",
-        "enableLogDetails": true,
-        "dedupStrategy": "none",
-        "prettifyLogMessage": false
-      }
-    },
-    {
-      "type": "table",
-      "id": 9,
-      "title": "Top source IPs",
-      "description": "Addresses behind the most alerts in the selected range: login attempts, scans, admin hits and odd connections.",
-      "datasource": {
-        "type": "loki",
-        "uid": "loki"
-      },
-      "gridPos": {
-        "h": 12,
-        "w": 8,
-        "x": 16,
-        "y": 13
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "loki",
-            "uid": "loki"
-          },
-          "refId": "A",
-          "expr": "topk(10, sum by (ip, rule) (count_over_time({k8s_namespace_name=\"security\", k8s_container_name=\"sec-sentinel\"} |= `\"level\":\"alert\"` | json | severity=~\"$severity\" | ip!=\"\" [$__range])))",
+          "expr": "sum(count_over_time({k8s_namespace_name=\"vaultwarden\"} |~ `Username or password is incorrect|Invalid TOTP code|Invalid admin token` [$__range]))",
           "queryType": "instant"
         }
       ],
-      "transformations": [
-        {
-          "id": "organize",
-          "options": {
-            "excludeByName": {
-              "Time": true
-            },
-            "renameByName": {
-              "ip": "IP",
-              "rule": "Rule",
-              "Value": "Alerts"
-            }
-          }
-        },
-        {
-          "id": "sortBy",
-          "options": {
-            "sort": [
-              {
-                "field": "Alerts",
-                "desc": true
-              }
-            ]
-          }
-        }
-      ],
       "options": {
-        "showHeader": true
-      },
-      "fieldConfig": {
-        "defaults": {},
-        "overrides": []
-      }
-    },
-    {
-      "type": "row",
-      "id": 10,
-      "title": "Actions taken",
-      "collapsed": false,
-      "gridPos": {
-        "h": 1,
-        "w": 24,
-        "x": 0,
-        "y": 25
-      },
-      "panels": []
-    },
-    {
-      "type": "logs",
-      "id": 11,
-      "title": "Quarantines, releases, emergency stops and resumes",
-      "description": "Every circuit-breaker action, whether it came from Hermes, Matrix, the CLI or the freeze watcher.",
-      "datasource": {
-        "type": "loki",
-        "uid": "loki"
-      },
-      "gridPos": {
-        "h": 7,
-        "w": 24,
-        "x": 0,
-        "y": 26
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "loki",
-            "uid": "loki"
-          },
-          "refId": "A",
-          "expr": "{k8s_namespace_name=\"security\", k8s_container_name=\"sec-sentinel\"} |~ `\"level\":\"(quarantine|release|emergency-stop|resume)\"` | json | line_format `{{ .level | upper }}  {{ .namespace }}{{ .app }}/{{ .workload }}  {{ .source }}`",
-          "queryType": "range"
-        }
-      ],
-      "options": {
-        "showTime": true,
-        "wrapLogMessage": true,
-        "sortOrder": "Descending",
-        "enableLogDetails": true,
-        "dedupStrategy": "none",
-        "prettifyLogMessage": false
-      }
-    },
-    {
-      "type": "row",
-      "id": 12,
-      "title": "What it watches",
-      "collapsed": false,
-      "gridPos": {
-        "h": 1,
-        "w": 24,
-        "x": 0,
-        "y": 33
-      },
-      "panels": []
-    },
-    {
-      "type": "timeseries",
-      "id": 13,
-      "title": "Log lines coming in, per second",
-      "description": "The three sources sec-sentinel reads from Loki. A source that drops to zero means sec-sentinel is blind to it.",
-      "datasource": {
-        "type": "loki",
-        "uid": "loki"
-      },
-      "gridPos": {
-        "h": 8,
-        "w": 24,
-        "x": 0,
-        "y": 34
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "loki",
-            "uid": "loki"
-          },
-          "refId": "A",
-          "expr": "sum(rate({k8s_namespace_name=\"kube-system\", k8s_container_name=\"export-stdout\"} [5m]))",
-          "queryType": "range",
-          "legendFormat": "Tetragon (processes, connections, files)"
-        },
-        {
-          "datasource": {
-            "type": "loki",
-            "uid": "loki"
-          },
-          "refId": "B",
-          "expr": "sum(rate({k8s_namespace_name=\"kube-system\", k8s_container_name=\"traefik\"} |= \"RequestHost\" [5m]))",
-          "queryType": "range",
-          "legendFormat": "Traefik (web requests)"
-        },
-        {
-          "datasource": {
-            "type": "loki",
-            "uid": "loki"
-          },
-          "refId": "C",
-          "expr": "sum(rate({k8s_namespace_name=\"vaultwarden\"} |~ \"IP: \" [5m]))",
-          "queryType": "range",
-          "legendFormat": "Vaultwarden (logins)"
-        }
-      ],
-      "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "right",
+        "reduceOptions": {
           "calcs": [
-            "sum"
-          ]
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
         },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
       },
       "fieldConfig": {
         "defaults": {
           "unit": "none",
-          "custom": {
-            "drawStyle": "line",
-            "fillOpacity": 10,
-            "stacking": {
-              "mode": "none"
-            },
-            "lineWidth": 1
+          "noValue": "0",
+          "mappings": [],
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              }
+            ]
           }
         },
         "overrides": []
       }
     },
     {
-      "type": "row",
-      "id": 14,
-      "title": "Health",
-      "collapsed": false,
-      "gridPos": {
-        "h": 1,
-        "w": 24,
-        "x": 0,
-        "y": 42
+      "type": "stat",
+      "id": 7,
+      "title": "Pod restarts",
+      "description": "Container restarts across the cluster. Details in Errors and issues.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
       },
-      "panels": []
+      "gridPos": {
+        "x": 18,
+        "y": 1,
+        "w": 3,
+        "h": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "sum(increase(kube_pod_container_status_restarts_total[$__range])) or vector(0)",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "0",
+          "mappings": [],
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
     },
     {
       "type": "stat",
-      "id": 15,
-      "title": "Warnings and errors",
-      "description": "sec-sentinel's own problems: failed Loki polls, alerts Hermes refused, Matrix or GitHub errors.",
+      "id": 8,
+      "title": "Watcher errors",
+      "description": "sec-sentinel's own problems: Loki unreachable, alert delivery failed. While these happen, it may miss attacks.",
       "datasource": {
         "type": "loki",
         "uid": "loki"
       },
       "gridPos": {
-        "h": 8,
-        "w": 6,
-        "x": 0,
-        "y": 43
+        "x": 21,
+        "y": 1,
+        "w": 3,
+        "h": 5
       },
       "targets": [
         {
@@ -764,12 +557,14 @@
         },
         "colorMode": "background",
         "graphMode": "none",
-        "textMode": "value"
+        "textMode": "value",
+        "justifyMode": "center"
       },
       "fieldConfig": {
         "defaults": {
           "unit": "none",
           "noValue": "0",
+          "mappings": [],
           "color": {
             "mode": "thresholds"
           },
@@ -791,19 +586,32 @@
       }
     },
     {
+      "type": "row",
+      "id": 9,
+      "title": "Possible attacks (sec-sentinel alerts)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 6,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
       "type": "logs",
-      "id": 16,
-      "title": "sec-sentinel warnings and errors",
-      "description": "If alerts stop arriving, look here first.",
+      "id": 10,
+      "title": "Critical and high alerts",
+      "description": "Newest first. Each line is an alert sent to your phone, with what to do in its text.",
       "datasource": {
         "type": "loki",
         "uid": "loki"
       },
       "gridPos": {
-        "h": 8,
-        "w": 18,
-        "x": 6,
-        "y": 43
+        "x": 0,
+        "y": 7,
+        "w": 16,
+        "h": 10
       },
       "targets": [
         {
@@ -812,7 +620,7 @@
             "uid": "loki"
           },
           "refId": "A",
-          "expr": "{k8s_namespace_name=\"security\", k8s_container_name=\"sec-sentinel\"} |~ `\"level\":\"(warn|error)\"` | json | line_format `{{ .level | upper }}  {{ .msg }}`",
+          "expr": "{k8s_namespace_name=\"security\", k8s_container_name=\"sec-sentinel\"} |= `\"level\":\"alert\"` | json | severity=~\"critical|high\" | line_format `{{ .severity | upper }}  {{ .rule }}  {{ .namespace }}/{{ .pod }}  {{ .ip }}\n{{ .text }}`",
           "queryType": "range"
         }
       ],
@@ -822,7 +630,1596 @@
         "sortOrder": "Descending",
         "enableLogDetails": true,
         "dedupStrategy": "none",
-        "prettifyLogMessage": false
+        "prettifyLogMessage": false,
+        "showLabels": false
+      }
+    },
+    {
+      "type": "table",
+      "id": 11,
+      "title": "Who is behind the alerts",
+      "description": "Source or destination addresses behind the most alerts.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 7,
+        "w": 8,
+        "h": 10
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "A",
+          "expr": "topk(15, sum by (ip, rule) (count_over_time({k8s_namespace_name=\"security\", k8s_container_name=\"sec-sentinel\"} |= `\"level\":\"alert\"` | json | ip!=\"\" [$__range])))",
+          "queryType": "instant"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "ip": "IP",
+              "rule": "Rule",
+              "Value": "Count"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Count",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Nothing in this range",
+          "custom": {
+            "align": "auto",
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Count"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "transparent",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 1
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "timeseries",
+      "id": 12,
+      "title": "Alerts over time by rule",
+      "description": "Which detection rule fired when.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 17,
+        "w": 16,
+        "h": 7
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "A",
+          "expr": "sum by (rule) (count_over_time({k8s_namespace_name=\"security\", k8s_container_name=\"sec-sentinel\"} |= `\"level\":\"alert\"` | json [$__interval]))",
+          "queryType": "range",
+          "legendFormat": "{{rule}}"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "stacking": {
+              "mode": "normal"
+            },
+            "lineWidth": 1,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "type": "logs",
+      "id": 13,
+      "title": "Warnings (not sent to your phone)",
+      "description": "Scans and 5xx spikes. Usually internet background noise.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 17,
+        "w": 8,
+        "h": 7
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "A",
+          "expr": "{k8s_namespace_name=\"security\", k8s_container_name=\"sec-sentinel\"} |= `\"level\":\"alert\"` | json | severity=\"warning\" | line_format `{{ .rule }}  {{ .ip }}  {{ .text }}`",
+          "queryType": "range"
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending",
+        "enableLogDetails": true,
+        "dedupStrategy": "none",
+        "prettifyLogMessage": false,
+        "showLabels": false
+      }
+    },
+    {
+      "type": "row",
+      "id": 14,
+      "title": "Odd activity inside watched pods (Tetragon: vaultwarden and quick-app sandboxes)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "type": "table",
+      "id": 15,
+      "title": "Processes started",
+      "description": "Every program that started in a watched pod. Anything other than the app's own binary at start-up is worth a look.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 25,
+        "w": 8,
+        "h": 10
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "A",
+          "expr": "topk(20, sum by (ns, bin, parent) (count_over_time({k8s_namespace_name=\"kube-system\", k8s_container_name=\"export-stdout\"} |= \"process_exec\" | json ns=\"process_exec.process.pod.namespace\", bin=\"process_exec.process.binary\", parent=\"process_exec.parent.binary\" [$__range])))",
+          "queryType": "instant"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "ns": "Namespace",
+              "bin": "Program",
+              "parent": "Started by",
+              "Value": "Count"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Count",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Nothing in this range",
+          "custom": {
+            "align": "auto",
+            "filterable": true
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "type": "table",
+      "id": 16,
+      "title": "Outbound connections",
+      "description": "Where watched pods connect to. Internal 10.x addresses are cluster services; unknown public addresses deserve a look.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 25,
+        "w": 8,
+        "h": 10
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "A",
+          "expr": "topk(20, sum by (ns, dest) (count_over_time({k8s_namespace_name=\"kube-system\", k8s_container_name=\"export-stdout\"} |= \"process_kprobe\" |~ `\"function_name\":\"(tcp_connect|security_socket_connect)\"` | json ns=\"process_kprobe.process.pod.namespace\" | regexp `\"(daddr|addr)\":\"(?P<dest>[^\"]+)\"` [$__range])))",
+          "queryType": "instant"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "ns": "Namespace",
+              "dest": "Destination",
+              "Value": "Count"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Count",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Nothing in this range",
+          "custom": {
+            "align": "auto",
+            "filterable": true
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "type": "table",
+      "id": 17,
+      "title": "Sensitive files touched",
+      "description": "Reads of the vault database, keys or service-account token. Only the app binary itself should appear here.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 25,
+        "w": 8,
+        "h": 10
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "A",
+          "expr": "topk(20, sum by (ns, bin, file) (count_over_time({k8s_namespace_name=\"kube-system\", k8s_container_name=\"export-stdout\"} |= \"process_kprobe\" |~ `\"function_name\":\"security_(file_permission|file_open|mmap_file)\"` | json ns=\"process_kprobe.process.pod.namespace\", bin=\"process_kprobe.process.binary\" | regexp `\"path\":\"(?P<file>[^\"]+)\"` [$__range])))",
+          "queryType": "instant"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "ns": "Namespace",
+              "bin": "Program",
+              "file": "File",
+              "Value": "Count"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Count",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Nothing in this range",
+          "custom": {
+            "align": "auto",
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Count"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "transparent",
+                      "value": null
+                    },
+                    {
+                      "color": "red",
+                      "value": 1
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "row",
+      "id": 18,
+      "title": "Vaultwarden logins",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 35,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "type": "timeseries",
+      "id": 19,
+      "title": "Logins over time",
+      "description": "A wall of failed logins means someone is guessing passwords.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 36,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "A",
+          "expr": "sum(count_over_time({k8s_namespace_name=\"vaultwarden\"} |= \"logged in successfully\" [$__interval]))",
+          "queryType": "range",
+          "legendFormat": "Successful"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "B",
+          "expr": "sum(count_over_time({k8s_namespace_name=\"vaultwarden\"} |~ `Username or password is incorrect|Invalid TOTP code` [$__interval]))",
+          "queryType": "range",
+          "legendFormat": "Failed"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "C",
+          "expr": "sum(count_over_time({k8s_namespace_name=\"vaultwarden\"} |= \"Invalid admin token\" [$__interval]))",
+          "queryType": "range",
+          "legendFormat": "Admin token failed"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "stacking": {
+              "mode": "normal"
+            },
+            "lineWidth": 1,
+            "showPoints": "never"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Successful"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Failed"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Admin token failed"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "logs",
+      "id": 20,
+      "title": "Login events",
+      "description": "Raw Vaultwarden login lines with user and IP. Check that every successful login was you or someone you know.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 36,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "A",
+          "expr": "{k8s_namespace_name=\"vaultwarden\"} |~ `logged in successfully|Username or password is incorrect|Invalid TOTP code|Invalid admin token`",
+          "queryType": "range"
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending",
+        "enableLogDetails": true,
+        "dedupStrategy": "none",
+        "prettifyLogMessage": false,
+        "showLabels": false
+      }
+    },
+    {
+      "type": "row",
+      "id": 21,
+      "title": "Web traffic and scans (Traefik)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 44,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "type": "timeseries",
+      "id": 22,
+      "title": "Requests by result",
+      "description": "Mostly green is normal. Spikes of 4xx are scanners; spikes of 5xx are broken or overloaded apps.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 45,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "A",
+          "expr": "sum by (class) (count_over_time({k8s_namespace_name=\"kube-system\", k8s_container_name=\"traefik\"} |= \"RequestHost\" | json status=\"DownstreamStatus\" | label_format class=`{{ if ge (atoi .status) 500 }}5xx error{{ else if ge (atoi .status) 400 }}4xx refused{{ else if ge (atoi .status) 300 }}3xx redirect{{ else }}2xx ok{{ end }}` [$__interval]))",
+          "queryType": "range",
+          "legendFormat": "{{class}}"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "stacking": {
+              "mode": "normal"
+            },
+            "lineWidth": 1,
+            "showPoints": "never"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "2xx ok"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "3xx redirect"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "4xx refused"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "5xx error"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "timeseries",
+      "id": 23,
+      "title": "Server errors (5xx) by site",
+      "description": "Which site is failing.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 45,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "A",
+          "expr": "sum by (host) (count_over_time({k8s_namespace_name=\"kube-system\", k8s_container_name=\"traefik\"} |= \"RequestHost\" | json host=\"RequestHost\", status=\"DownstreamStatus\" | status >= 500 [$__interval]))",
+          "queryType": "range",
+          "legendFormat": "{{host}}"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "stacking": {
+              "mode": "normal"
+            },
+            "lineWidth": 1,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "type": "table",
+      "id": 24,
+      "title": "Top refused visitors (4xx)",
+      "description": "Addresses getting the most refusals: scanners and password guessers.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 53,
+        "w": 8,
+        "h": 10
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "A",
+          "expr": "topk(15, sum by (ip, country) (count_over_time({k8s_namespace_name=\"kube-system\", k8s_container_name=\"traefik\"} |= \"RequestHost\" | json host=\"RequestHost\", path=\"RequestPath\", status=\"DownstreamStatus\", client=\"ClientHost\", router=\"RouterName\" | regexp `(?i)\"request_cf-connecting-ip\":\"(?P<cfip>[^\"]+)\"` | regexp `(?i)\"request_cf-ipcountry\":\"(?P<country>[^\"]+)\"` | label_format ip=`{{ if .cfip }}{{ .cfip }}{{ else }}{{ .client }}{{ end }}` | status >= 400 | status < 500 [$__range])))",
+          "queryType": "instant"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "ip": "IP",
+              "country": "Country",
+              "Value": "Count"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Count",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Nothing in this range",
+          "custom": {
+            "align": "auto",
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Count"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "transparent",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 1
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "table",
+      "id": 25,
+      "title": "Probe paths hit",
+      "description": "Requests for files attackers look for (.env, .git, wp-login, phpmyadmin...). Harmless if refused, but shows who is scanning.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 53,
+        "w": 8,
+        "h": 10
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "A",
+          "expr": "topk(15, sum by (host, path, ip) (count_over_time({k8s_namespace_name=\"kube-system\", k8s_container_name=\"traefik\"} |= \"RequestHost\" | json host=\"RequestHost\", path=\"RequestPath\", status=\"DownstreamStatus\", client=\"ClientHost\", router=\"RouterName\" | regexp `(?i)\"request_cf-connecting-ip\":\"(?P<cfip>[^\"]+)\"` | regexp `(?i)\"request_cf-ipcountry\":\"(?P<country>[^\"]+)\"` | label_format ip=`{{ if .cfip }}{{ .cfip }}{{ else }}{{ .client }}{{ end }}` | path=~`(/\\.env|/\\.git|/wp-login|/wp-admin|/xmlrpc|/phpmyadmin|/actuator|/server-status|/\\.aws|/cgi-bin|/boaform|/vendor/phpunit).*` [$__range])))",
+          "queryType": "instant"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "host": "Site",
+              "path": "Path",
+              "ip": "IP",
+              "Value": "Count"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Count",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Nothing in this range",
+          "custom": {
+            "align": "auto",
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Count"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "transparent",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 1
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "table",
+      "id": 26,
+      "title": "Visitors by country",
+      "description": "From Cloudflare's country header. Unexpected countries on the vault are worth a look.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 53,
+        "w": 8,
+        "h": 10
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "A",
+          "expr": "topk(15, sum by (country) (count_over_time({k8s_namespace_name=\"kube-system\", k8s_container_name=\"traefik\"} |= \"RequestHost\" | json host=\"RequestHost\", path=\"RequestPath\", status=\"DownstreamStatus\", client=\"ClientHost\", router=\"RouterName\" | regexp `(?i)\"request_cf-connecting-ip\":\"(?P<cfip>[^\"]+)\"` | regexp `(?i)\"request_cf-ipcountry\":\"(?P<country>[^\"]+)\"` | label_format ip=`{{ if .cfip }}{{ .cfip }}{{ else }}{{ .client }}{{ end }}` | country!=\"\" [$__range])))",
+          "queryType": "instant"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "country": "Country",
+              "Value": "Count"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Count",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Nothing in this range",
+          "custom": {
+            "align": "auto",
+            "filterable": true
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "type": "row",
+      "id": 27,
+      "title": "Errors and issues",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 63,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "type": "table",
+      "id": 28,
+      "title": "Pods that restarted",
+      "description": "Restarts in the selected range. A pod that keeps restarting is broken or running out of memory.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 64,
+        "w": 8,
+        "h": 9
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "sort_desc(sum by (namespace, pod) (increase(kube_pod_container_status_restarts_total[$__range])) > 0)",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "namespace": "Namespace",
+              "pod": "Pod",
+              "Value": "Count"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Count",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Nothing in this range",
+          "custom": {
+            "align": "auto",
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Count"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "transparent",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 1
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "table",
+      "id": 29,
+      "title": "Pods in trouble now",
+      "description": "Containers stuck waiting (CrashLoopBackOff, ImagePullBackOff...) or whose last exit was out-of-memory or an error.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 64,
+        "w": 8,
+        "h": 9
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "sum by (namespace, pod, reason) (kube_pod_container_status_waiting_reason{reason!=\"ContainerCreating\"}) > 0 or sum by (namespace, pod, reason) (kube_pod_container_status_last_terminated_reason{reason=~\"OOMKilled|Error\"}) > 0",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "namespace": "Namespace",
+              "pod": "Pod",
+              "reason": "Reason",
+              "Value": "Count"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Count",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Nothing in this range",
+          "custom": {
+            "align": "auto",
+            "filterable": true
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Count"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "transparent",
+                      "value": null
+                    },
+                    {
+                      "color": "red",
+                      "value": 1
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "timeseries",
+      "id": 30,
+      "title": "Error lines by namespace",
+      "description": "Log lines that mention an error, failure or refusal, in the namespaces whose logs are collected (vaultwarden, cloudflare, security, quick apps).",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 64,
+        "w": 8,
+        "h": 9
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "A",
+          "expr": "sum by (k8s_namespace_name) (count_over_time({k8s_namespace_name=~\"vaultwarden|cloudflare|security|qa-.+\"} |~ `(?i)\\b(error|err|panic|fatal|exception|failed|denied|refused)\\b` != `\"level\":\"alert\"` != `\"level\":\"info\"` [$__interval]))",
+          "queryType": "range",
+          "legendFormat": "{{k8s_namespace_name}}"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "stacking": {
+              "mode": "normal"
+            },
+            "lineWidth": 1,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "type": "logs",
+      "id": 31,
+      "title": "Error lines",
+      "description": "The lines behind the chart above, newest first.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 73,
+        "w": 24,
+        "h": 9
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "A",
+          "expr": "{k8s_namespace_name=~\"vaultwarden|cloudflare|security|qa-.+\"} |~ `(?i)\\b(error|err|panic|fatal|exception|failed|denied|refused)\\b` != `\"level\":\"alert\"` != `\"level\":\"info\"`",
+          "queryType": "range"
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending",
+        "enableLogDetails": true,
+        "dedupStrategy": "none",
+        "prettifyLogMessage": false,
+        "showLabels": false
+      }
+    },
+    {
+      "type": "row",
+      "id": 32,
+      "title": "Is the watcher working?",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 82,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "type": "timeseries",
+      "id": 33,
+      "title": "Log lines coming in",
+      "description": "What sec-sentinel reads. A source that drops to zero means it's blind to that source.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 83,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "A",
+          "expr": "sum(count_over_time({k8s_namespace_name=\"kube-system\", k8s_container_name=\"export-stdout\"} [$__interval]))",
+          "queryType": "range",
+          "legendFormat": "Tetragon (processes, connections, files)"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "B",
+          "expr": "sum(count_over_time({k8s_namespace_name=\"kube-system\", k8s_container_name=\"traefik\"} |= \"RequestHost\" [$__interval]))",
+          "queryType": "range",
+          "legendFormat": "Traefik (web requests)"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "C",
+          "expr": "sum(count_over_time({k8s_namespace_name=\"vaultwarden\"} [$__interval]))",
+          "queryType": "range",
+          "legendFormat": "Vaultwarden"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 15,
+            "stacking": {
+              "mode": "normal"
+            },
+            "lineWidth": 1,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "type": "logs",
+      "id": 34,
+      "title": "Watcher warnings, errors and actions",
+      "description": "Loki or Hermes problems, plus every quarantine, release, emergency stop and resume.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 83,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "A",
+          "expr": "{k8s_namespace_name=\"security\", k8s_container_name=\"sec-sentinel\"} |~ `\"level\":\"(warn|error|quarantine|release|emergency-stop|resume)\"` | json | line_format `{{ .level | upper }}  {{ .msg }}{{ .namespace }}{{ .app }} {{ .workload }} {{ .source }}`",
+          "queryType": "range"
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending",
+        "enableLogDetails": true,
+        "dedupStrategy": "none",
+        "prettifyLogMessage": false,
+        "showLabels": false
+      }
+    },
+    {
+      "type": "row",
+      "id": 35,
+      "title": "Search all collected logs",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 91,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "type": "logs",
+      "id": 36,
+      "title": "Logs: namespace $namespace, containing \"$search\"",
+      "description": "Pick namespaces and type a word at the top of the dashboard (an IP, a user, a path).",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 92,
+        "w": 24,
+        "h": 14
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "A",
+          "expr": "{k8s_namespace_name=~\"$namespace\"} |~ `(?i)$search`",
+          "queryType": "range"
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending",
+        "enableLogDetails": true,
+        "dedupStrategy": "none",
+        "prettifyLogMessage": false,
+        "showLabels": false
       }
     }
   ]
