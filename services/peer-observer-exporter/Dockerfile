@@ -10,7 +10,7 @@
 # general C toolchain for shared's other dependencies - no clang/libelf/BPF
 # toolchain needed here, since peers-api doesn't touch extractors/ebpf.
 
-FROM rust:1-bookworm AS builder
+FROM rust:1-bookworm@sha256:e8e9a26557403bec5a37ba8b0c3f57ec0992f984ade7dee820071ab418a86b85 AS builder
 RUN apt-get update && apt-get install -y --no-install-recommends \
     protobuf-compiler \
     cmake \
@@ -23,7 +23,7 @@ WORKDIR /src
 COPY . .
 RUN cargo build --release
 
-FROM debian:bookworm-slim
+FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
 # ca-certificates matters here now: reqwest's rustls-tls needs root certs
 # available to verify any https:// connection (e.g. if ip-api.com ever
 # redirects us to https).

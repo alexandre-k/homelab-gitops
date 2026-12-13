@@ -13,7 +13,7 @@ spec:
       type: RuntimeDefault
   containers:
     - name: signal-cli
-      image: registry.gitlab.com/packaging/signal-cli/signal-cli-native:latest
+      image: registry.gitlab.com/packaging/signal-cli/signal-cli-native:latest@sha256:4e6c4210a85a67dda75b4402f87804296852add6052976c121c6eb65a472e338
       securityContext:
         allowPrivilegeEscalation: false
         capabilities:

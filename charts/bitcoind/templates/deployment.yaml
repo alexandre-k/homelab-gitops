@@ -45,7 +45,7 @@ spec:
       # accessible. The folders are owned by 1000, so no root is needed to fix modes.
       # The tor-data volume (app-data) is created owned by 1000:1000, mode 0700.
       - name: tor-permissions
-        image: docker.io/library/busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec
+        image: docker.io/library/busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
         command:
           - sh
           - -c
@@ -90,7 +90,7 @@ spec:
 
         # ── Tor sidecar ──
         - name: tor
-          image: "lncm/tor:0.4.7.9"
+          image: "lncm/tor:0.4.7.13@sha256:5a3cfb478d978feb1426ce6dca8e10906bbdd72cff94d7c0c589339f717b2503"
           imagePullPolicy: IfNotPresent
           securityContext:
             {{- include "bitcoind.containerSecurityContext" . | nindent 12 }}
