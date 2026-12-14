@@ -21,6 +21,8 @@ spec:
     remediation:
       retries: 3
   values:
+    fulcrum:
+      existingConfigSecret: fulcrum-fulcrum-conf
     persistence:
       # /external/app-data/fulcrum/data/fulcrum on the node (StorageClass app-data)
       path: fulcrum/data/fulcrum

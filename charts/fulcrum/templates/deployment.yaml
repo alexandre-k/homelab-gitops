@@ -17,9 +17,11 @@ spec:
       labels:
         {{- include "fulcrum.selectorLabels" . | nindent 8 }}
       annotations:
+        {{- if not .Values.fulcrum.existingConfigSecret }}
         # Forces a rollout whenever fulcrum.conf changes, since Fulcrum won't
         # pick up a changed subPath-mounted file without a pod restart.
         checksum/config: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+        {{- end }}
     spec:
       {{- with .Values.nodeSelector }}
       nodeSelector:
@@ -69,4 +71,4 @@ spec:
             claimName: {{ include "fulcrum.fullname" . }}-appdata
         - name: conf
           secret:
-            secretName: {{ include "fulcrum.fullname" . }}-conf
+            secretName: {{ .Values.fulcrum.existingConfigSecret | default (printf "%s-conf" (include "fulcrum.fullname" .)) }}

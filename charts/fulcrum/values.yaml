@@ -15,6 +15,7 @@ bitcoind:
   rpcPassword: ""
 
 fulcrum:
+  existingConfigSecret: ""
   tcpPort: 50001     # Electrum protocol (plaintext TCP)
   adminPort: 8000     # Fulcrum's admin RPC interface — keep internal, don't expose publicly
   peering: false
