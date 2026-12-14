@@ -1,14 +1,14 @@
 {
   "uid": "sec-sentinel",
-  "title": "Security: sec-sentinel",
+  "title": "Security: sec-sentinel (v6)",
   "tags": [
     "security",
     "sec-sentinel"
   ],
-  "description": "Quick security & traffic overview: anything wrong, suspicious traffic notifications, Trivy vulnerabilities, bitcoind peers (who/how/why), billing customers, trailgraph & attest-gate users/completion/latency, Vaultwarden, Traefik patterns, and Tetragon.",
+  "description": "[v6 | 71 panels] Quick security & traffic overview: anything wrong, suspicious traffic notifications, Trivy vulnerabilities, bitcoind peers (who/how/why), billing customers, trailgraph & attest-gate users/completion/latency, Vaultwarden, Traefik patterns, and Tetragon.",
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 5,
+  "version": 6,
   "editable": true,
   "graphTooltip": 1,
   "refresh": "1m",
