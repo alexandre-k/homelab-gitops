@@ -36,6 +36,8 @@ WORKDIR /src/liana/web
 # Network of the node this app talks to (apps/bitcoind is mainnet); build.sh writes it into
 # index.html's liana-network meta tag.
 ENV LIANA_NETWORK=bitcoin
+# Backup file to iCloud Drive or Proton Drive (share sheet / save dialog): every browser.
+ENV LIANA_ICLOUD_BACKUP=on
 # Google Drive backup: the OAuth client ID (public, written into index.html) comes from
 # services/liana-web/google-client-id. Empty: the feature is hidden in the app.
 COPY google-client-id /tmp/google-client-id
