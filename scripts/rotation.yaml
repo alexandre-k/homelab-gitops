@@ -170,6 +170,15 @@ groups:
     targets:
       - {file: apps/matrix/postmoogle-secret.sops.yaml, key: data-secret}
 
+  mautrix-telegram-api:
+    description: >-
+      Telegram API app hash of the mautrix-telegram bridge (my.telegram.org/apps). Telegram
+      offers no way to roll it, so a new value means a new app; existing logins stay valid.
+    auto: false
+    generator: {type: manual}
+    targets:
+      - {file: apps/matrix/mautrix-telegram-secrets.sops.yaml, key: api_hash}
+
   firebase-sa:
     description: attest-gate Google service-account JSON key (create a new key in GCP IAM, then delete the old one)
     auto: false
@@ -464,6 +473,7 @@ groups:
 
 # Keys stored in SOPS files that are configuration, not credentials.
 not_secret:
+  - {file: apps/matrix/mautrix-telegram-secrets.sops.yaml, keys: [api_id]}
   - {file: apps/forgejo/secret.sops.yaml, keys: [username, email]}
   - {file: apps/hermes-agent/secret.sops.yaml, keys: [HERMES_DASHBOARD_BASIC_AUTH_USERNAME]}
   - {file: apps/hermes-agent/matrix-secret.sops.yaml, keys: [MATRIX_HOMESERVER, MATRIX_USER_ID, MATRIX_ALLOWED_USERS]}

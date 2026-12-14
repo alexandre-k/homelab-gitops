@@ -111,6 +111,7 @@ sudo stat -c '%u:%g %a %n' \
   /external/app-data/matrix/matrix-signal            `# 1337` \
   /external/app-data/matrix/matrix-whatsapp          `# 1337:1337` \
   /external/app-data/matrix/matrix-linkedin          `# 1337:1337` \
+  /external/app-data/matrix/matrix-telegram          `# 1337:1337` \
   /external/app-data/matrix/matrix-email             `# 10001` \
   /external/app-data/bitcoin/data/tor                `# 1000:1000, mode 700` \
   /var/lib/rancher/k3s/storage/*_monitoring_*grafana* `# 472:472`
