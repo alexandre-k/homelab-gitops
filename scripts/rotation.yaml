@@ -366,11 +366,19 @@ groups:
       - {file: apps/ai-bridge/llm-gateway-secrets.sops.yaml, key: UPSTREAM_SYNC_TOKEN}
 
   llm-upstream-api-key:
-    description: Bearer key llm-gateway sends to llama-swap, if llama-swap is configured to require one
+    description: Bearer key shared between llm-gateway and LiteLLM (both ends rotate together)
+    auto: true
+    generator: {type: random, length: 48, charset: urlsafe}
+    targets:
+      - {file: apps/ai-bridge/llm-gateway-secrets.sops.yaml, key: LLM_UPSTREAM_API_KEY}
+      - {file: apps/litellm/litellm-secrets.sops.yaml, key: LITELLM_MASTER_KEY}
+
+  litellm-openrouter-api-key:
+    description: OpenRouter API key used by LiteLLM (apps/litellm) for internet models
     auto: false
     generator: {type: manual}
     targets:
-      - {file: apps/ai-bridge/llm-gateway-secrets.sops.yaml, key: LLM_UPSTREAM_API_KEY}
+      - {file: apps/litellm/litellm-secrets.sops.yaml, key: OPENROUTER_API_KEY}
 
   # ── shared billing service (apps/billing, docs/08-billing.md) ──────────────
   billing-db:

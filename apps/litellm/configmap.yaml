@@ -1,0 +1,37 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: litellm-config
+  namespace: ai
+data:
+  config.yaml: |
+    # LiteLLM Proxy configuration: routes local/LAN models and internet providers
+    # (e.g. OpenRouter) behind one OpenAI-compatible endpoint.
+    #
+    # - LAN workstation (llama-swap via ai-bridge):
+    #     api_base: http://llama-swap-upstream.ai-bridge.svc.cluster.local:8080/v1
+    # - Internet (OpenRouter):
+    #     model: openrouter/<provider>/<model>
+    #     api_key: os.environ/OPENROUTER_API_KEY
+    model_list:
+      - model_name: lan/default
+        litellm_params:
+          model: openai/qwen3-8b
+          api_base: http://llama-swap-upstream.ai-bridge.svc.cluster.local:8080/v1
+          api_key: "none"
+
+      - model_name: openrouter/free
+        litellm_params:
+          model: openrouter/openrouter/free
+          api_key: os.environ/OPENROUTER_API_KEY
+
+    litellm_settings:
+      # OTEL v2 (LITELLM_OTEL_V2=true) sends traces/metrics/logs to otel-collector
+      # in monitoring -> Tempo / Prometheus / Loki.
+      # Prometheus callback exposes /metrics for kube-prometheus-stack ServiceMonitor.
+      callbacks: ["otel", "prometheus"]
+      require_auth_for_metrics_endpoint: false
+      drop_params: true
+
+    general_settings:
+      master_key: os.environ/LITELLM_MASTER_KEY

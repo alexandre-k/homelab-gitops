@@ -13,7 +13,7 @@ resources:
   - immich
   - karakeep
   - liana-web
-  - llama-swap
+  - litellm
   # - martin
   - matrix
   - monitoring

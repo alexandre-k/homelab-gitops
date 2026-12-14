@@ -4,7 +4,8 @@ namespace: ai
 resources:
   - namespace.yaml
   - configmap.yaml
-  - storage.yaml
+  - litellm-secrets.sops.yaml
   - deployment.yaml
   - service.yaml
+  - servicemonitor.yaml
   - networkpolicy.yaml

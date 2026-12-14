@@ -1,0 +1,56 @@
+# LiteLLM is not exposed publicly directly: the way in is the billing-gated
+# llm-gateway (apps/ai-bridge), plus Prometheus scraping /metrics.
+# For debugging use `kubectl -n ai port-forward svc/litellm 4000:4000`.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: litellm
+  namespace: ai
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ai-bridge
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: llm-gateway
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+      ports:
+        - {protocol: TCP, port: 4000}
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    # OpenTelemetry collector (OTLP gRPC / HTTP -> Tempo, Prometheus, Loki)
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+      ports:
+        - {protocol: TCP, port: 4317}
+        - {protocol: TCP, port: 4318}
+    # LAN llama-swap on the workstation (post-DNAT address of llama-swap-upstream.ai-bridge)
+    - to:
+        - ipBlock:
+            cidr: 192.168.8.0/24
+      ports:
+        - {protocol: TCP, port: 8080}
+    # Internet LLM providers (OpenRouter, OpenAI, Anthropic, etc.)
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, 127.0.0.0/8]
+      ports:
+        - {protocol: TCP, port: 443}

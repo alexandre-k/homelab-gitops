@@ -8,6 +8,7 @@ configMapGenerator:
       - security-overview.json
       - sec-sentinel.json
       - fulcrum.json
+      - litellm.json
 generatorOptions:
   disableNameSuffixHash: true
   labels:
