@@ -388,6 +388,13 @@ groups:
       - {file: apps/postgresql/litellm-db-role.sops.yaml, key: password}
       - {file: apps/litellm/litellm-secrets.sops.yaml, key: DATABASE_URL, pattern: '(postgres(?:ql)?://[^:/@]+:)[^@]*(?=@)'}
 
+  litellm-ui-password:
+    description: Dedicated Admin UI password for LiteLLM (apps/litellm)
+    auto: true
+    generator: {type: random, length: 32, charset: alnum}
+    targets:
+      - {file: apps/litellm/litellm-secrets.sops.yaml, key: UI_PASSWORD}
+
   # ── shared billing service (apps/billing, docs/08-billing.md) ──────────────
   billing-db:
     description: Postgres password of the billing role (CNPG applies it to the role)

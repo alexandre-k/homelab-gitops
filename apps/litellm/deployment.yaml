@@ -50,6 +50,8 @@ spec:
               value: /tmp/.cache
             - name: PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING
               value: "1"
+            - name: UI_USERNAME
+              value: admin
           envFrom:
             - secretRef:
                 name: litellm-secrets
