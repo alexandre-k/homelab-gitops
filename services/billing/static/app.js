@@ -5,7 +5,41 @@
 const $ = (id) => document.getElementById(id);
 const show = (id) => { for (const s of ["welcome", "created", "dashboard"]) $(s).hidden = s !== id; };
 const usd = (micros) => (micros / 1e6).toLocaleString(undefined, { style: "currency", currency: "USD" });
-let config = { payments: null, presets_cents: [], min_cents: 100, max_cents: 50000 };
+let config = { payments: null, presets_cents: [], min_cents: 100, max_cents: 50000, oauth: false, connect_allowed_origins: [] };
+let lastBalanceMicros = 0;
+let connectReq = null;
+
+function loadConnectParams() {
+  const qs = new URLSearchParams(window.location.search);
+  const app = (qs.get("connect") || "").trim();
+  const origin = (qs.get("origin") || "").trim().replace(/\/+$/, "");
+  const services = (qs.get("services") || "").split(",").map((s) => s.trim()).filter(Boolean);
+  if (app && origin) {
+    const req = { app, origin, services };
+    try { sessionStorage.setItem("billing_connect", JSON.stringify(req)); } catch (_) {}
+    return req;
+  }
+  try {
+    const raw = sessionStorage.getItem("billing_connect");
+    return raw ? JSON.parse(raw) : null;
+  } catch (_) { return null; }
+}
+
+function clearConnectParams() {
+  connectReq = null;
+  try { sessionStorage.removeItem("billing_connect"); } catch (_) {}
+  $("connect-card").hidden = true;
+}
+
+function renderConnectCard() {
+  const allowed = connectReq && config.connect_allowed_origins.includes(connectReq.origin);
+  $("connect-card").hidden = !allowed;
+  if (!allowed) return;
+  const scopeText = connectReq.services.length ? connectReq.services.join(", ") : "all services";
+  $("connect-title").textContent = "Connect " + connectReq.app;
+  $("connect-desc").textContent = "Create a key scoped to " + scopeText + " and send it back to " + connectReq.origin + ".";
+  $("connect-confirm").textContent = "Connect & return to " + connectReq.app;
+}
 
 function flash(msg, kind) {
   const f = $("flash");
@@ -39,7 +73,9 @@ function el(tag, text, attrs) {
 
 async function loadDashboard() {
   const me = await api("GET", "/api/v1/me");
+  lastBalanceMicros = me.balance_micros;
   $("balance").textContent = usd(me.balance_micros);
+  renderConnectCard();
 
   const services = $("key-services");
   services.replaceChildren(el("legend", "Allowed services (none checked = all)"));
@@ -167,11 +203,38 @@ function setup() {
       show("welcome");
     } catch (e) { flash(e.message, "err"); }
   });
+  $("connect-confirm").addEventListener("click", async () => {
+    if (!connectReq) return;
+    try {
+      const k = await api("POST", "/api/v1/keys", { label: connectReq.app, services: connectReq.services });
+      const payload = { type: "billing:connected", app: connectReq.app, api_key: k.api_key, balance_micros: lastBalanceMicros };
+      const origin = connectReq.origin;
+      clearConnectParams();
+      if (window.opener) {
+        window.opener.postMessage(payload, origin);
+        window.close();
+      } else {
+        $("key-once").textContent = "Copy this key now, it is shown only once: " + k.api_key;
+        $("key-once").hidden = false;
+        loadDashboard();
+      }
+    } catch (e) { flash(e.message, "err"); }
+  });
+  $("connect-cancel").addEventListener("click", () => {
+    clearConnectParams();
+    if (window.location.search) history.replaceState(null, "", "/");
+  });
 }
 
 async function init() {
   setup();
+  connectReq = loadConnectParams();
   try { config = await api("GET", "/api/v1/config"); } catch (_) { /* keep defaults */ }
+  $("oauth-card").hidden = !config.oauth;
+  if (config.oauth && connectReq && config.connect_allowed_origins.includes(connectReq.origin)) {
+    const next = window.location.pathname + window.location.search;
+    $("oauth-login").href = "/api/v1/login/oauth?next=" + encodeURIComponent(next);
+  }
   $("pay-off").hidden = !!config.payments;
   $("pay-on").hidden = !config.payments;
   const presets = $("presets");

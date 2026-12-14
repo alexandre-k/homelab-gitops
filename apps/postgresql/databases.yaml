@@ -46,3 +46,14 @@ spec:
     name: postgres
   name: billing
   owner: billing
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: litellm
+  namespace: postgresql
+spec:
+  cluster:
+    name: postgres
+  name: litellm
+  owner: litellm

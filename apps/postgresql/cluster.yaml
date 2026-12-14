@@ -86,6 +86,11 @@ spec:
         login: true
         passwordSecret:
           name: billing-db-role
+      - name: litellm
+        ensure: present
+        login: true
+        passwordSecret:
+          name: litellm-db-role
 
   resources:
     requests:

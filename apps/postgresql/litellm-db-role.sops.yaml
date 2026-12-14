@@ -1,0 +1,26 @@
+apiVersion: v1
+kind: Secret
+metadata:
+    name: litellm-db-role
+    namespace: postgresql
+    labels:
+        cnpg.io/reload: "true"
+type: kubernetes.io/basic-auth
+stringData:
+    username: ENC[AES256_GCM,data:f4xi7UhUNw==,iv:rDhJdDiIc47GcqUGldaFHQLTOiTVJtjMVmljqfjadhY=,tag:rTG/7AzzkDgvJOtrR1GTrQ==,type:str]
+    password: ENC[AES256_GCM,data:lYqScMdpNYtxCAiHHe+bxMfazpocMWh9u88j6tmoIXlr2Ym+nTb3zA==,iv:eEbRjbzY9u6LqMrPWZWPZuXru0LHk+/MUArOkg43jec=,tag:7zVRrEWMYVhkgVBqdKBSeA==,type:str]
+sops:
+    age:
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBHZGlEY3djckxkYllacnNp
+            aU9oSFg1aUpwMTM4VWl0V2pVSXkvNm5tTG1VClhFNHEyYmJqazFzSThCTU5kSHpz
+            SnJUWmszSjI2OHJDM0VaS0N5elNDR0UKLS0tIExEMTZmMWFQblI1akEzT0JoWm5L
+            bnowOXVhdTVzTFF0RXNRaUN3QmlWQ1kKWbR5GGF0v8qb9pNtIQ5RG5iK/GryGQgo
+            02wspV2IkA+4WfaTSpwbZC79U7dHVtcLB21THnKbfwY4V2XXkM51jg==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age1fkr2l5egy2f6k7yn84vs7p3uyej3pfcjf4uk0xw95xra0t9pndpsrhary4
+    encrypted_regex: ^(data|stringData)$
+    lastmodified: "2026-12-14T15:40:39Z"
+    mac: ENC[AES256_GCM,data:CPllRqQvJ0pzCbJQymQBjg49Q4AFqBgcuIXJBPr/glzRW/7qw1/aiAhHk1wDq+QSLSORDNDyLpii1CsENDoQaz18S93ULtqP1wR6f2fEOmpyi6FhYMNu7/z3AO8AHC8junEPD3Ks10ULryLyCGKu/VQhAXYQqVAieZuzVLLwFFY=,iv:REALucPMR1veK5/xG5tQMpPV0xmYGG40HMqZLfVd58c=,tag:YnZPrtj2AaqXEE6H6M13ew==,type:str]
+    version: 3.13.3

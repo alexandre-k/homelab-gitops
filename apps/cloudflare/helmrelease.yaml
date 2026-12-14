@@ -101,3 +101,9 @@ spec:
       # - hostname: research.packetwraith.site
       #   edge: true   # via Traefik: access logs feed sec-sentinel
       #   service: http://product-research.product-research.svc.cluster.local:80
+      # TinyAuth OAuth login gateway (apps/tinyauth). Fill in OAuth credentials in
+      # apps/tinyauth/tinyauth-secrets.sops.yaml and set OAUTH_ENABLED: "true" in
+      # apps/billing/configmap.yaml before uncommenting.
+      # - hostname: auth.packetwraith.site
+      #   edge: true   # via Traefik: access logs feed sec-sentinel
+      #   service: http://tinyauth.tinyauth.svc.cluster.local:3000

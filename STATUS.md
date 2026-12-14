@@ -1,12 +1,13 @@
 # Status
 
-_Last updated: 2026-12-14_
+_Last updated: 2026-12-15_
 
 ## Shared billing ([docs/08](docs/08-billing.md))
 
 | Component | State | Needs from you |
 |---|---|---|
-| `billing` service (`services/billing`, `apps/billing`) | ✅ deployed (digest-pinned `0.1.0-ad0ba3a2`, CNPG `billing` DB, mTLS to `llm-gateway`) | — |
+| `billing` service (`services/billing`, `apps/billing`) | ✅ deployed (CNPG `billing` DB, mTLS to `llm-gateway`, Connect popup flow + optional OAuth endpoint) | Rebuild/push `billing` image (`build-billing.yaml`); set `OAUTH_ENABLED: "true"` once TinyAuth is configured |
+| `tinyauth` OAuth gateway (`apps/tinyauth`) | ⏳ manifests deployed (`auth.home.arpa`), `auth.packetwraith.site` commented out | Set OAuth client IDs/secrets (`just rotate-secret tinyauth-oauth --manual`) and uncomment `auth.packetwraith.site` in `apps/cloudflare/helmrelease.yaml` |
 | Public & LAN routes (`pay.packetwraith.site`, `llm.packetwraith.site`, `billing.home.arpa`, `pay.home.arpa`) | ✅ enabled | — |
 | BTCPay backend (`PAYMENT_BACKEND=btcpay`) | 🟡 currently pointed at `https://testnet.demo.btcpayserver.org` | For mainnet: set `BTCPAY_URL` + `BTCPAY_STORE_ID` in `apps/billing/configmap.yaml`, `just rotate-secret billing-btcpay-key --manual`, and configure the store webhook |
 
@@ -17,7 +18,7 @@ Known limitations:
 
 | Component | State | Needs from you |
 |---|---|---|
-| `apps/litellm` (replaced `apps/llama-swap`) | ✅ configured (`LITELLM_RUST_FIRST=true`, `LITELLM_OTEL_V2=true`, `litellm.home.arpa`) | Customize `model_list` in `apps/litellm/configmap.yaml` and `LLM_PRICES` in `apps/ai-bridge/gateway.yaml` |
+| `apps/litellm` (replaced `apps/llama-swap`) | ✅ configured (`LITELLM_RUST_FIRST=true`, `LITELLM_OTEL_V2=true`, `STORE_MODEL_IN_DB=True`, CNPG `litellm` DB, `litellm.home.arpa`) | Manage models in `/ui` (`litellm.home.arpa/ui`) or `apps/litellm/configmap.yaml`, and tune `LLM_PRICES` in `apps/ai-bridge/gateway.yaml` |
 | Shared `llm-gateway` ↔ `litellm` key & OpenRouter key | ⏳ secrets registered in `scripts/rotation.yaml` (`OPENROUTER_API_KEY` is `REPLACE_ME`) | Run `just rotate-secret llm-upstream-api-key` and `just rotate-secret litellm-openrouter-api-key --manual` |
 | Grafana / OTel observability (`ServiceMonitor`, OTLP HTTP → Tempo/Prometheus/Loki, `LiteLLM Proxy` dashboard) | ✅ wired in `apps/litellm` and `apps/monitoring/dashboards/litellm.json` | — |
 | Workstation heartbeat (`scripts/sync-llm-endpoint.sh`) | ✅ script ready | Ensure systemd user timer runs on `192.168.8.176` with `UPSTREAM_SYNC_TOKEN` |

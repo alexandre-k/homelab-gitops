@@ -44,7 +44,8 @@ Everything is `prune: true`: deleting a manifest from Git deletes the resource f
 
 | App | Local LAN URL (`*.home.arpa`) | Notes |
 |---|---|---|
-| `litellm` (ns `ai`) | `http://litellm.home.arpa` | Master-key protected; public callers only reach it via billing-gated `llm-gateway` |
+| `litellm` (ns `ai`) | `http://litellm.home.arpa` | Master-key protected; backed by CNPG `litellm` DB (`STORE_MODEL_IN_DB=True` for `/ui`); public callers only reach it via `llm-gateway` |
+| `tinyauth` | `http://auth.home.arpa` | Optional OAuth ForwardAuth gateway (`auth.packetwraith.site` commented out until OAuth credentials are set) |
 | `karakeep` | `http://karakeep.home.arpa` | Opt-in `karakeep.packetwraith.site` is commented out until admin user exists and `DISABLE_SIGNUPS: "true"` |
 | `product-research` | `http://product-research.home.arpa` | `/ui/` returns 404 on tunnel traffic unless `ENABLE_PUBLIC_UI=true`; opt-in `research.packetwraith.site` commented out until `PAYMENT_BACKEND` is set |
 | `bitcoind` | `http://bitcoind.home.arpa` | Authenticated JSON-RPC and read-only `/rest/...` (`:8332`, `rpcallowip=10.42.0.0/16`) |
@@ -72,9 +73,9 @@ OpenAI client ─► llm.packetwraith.site ────┼── mTLS (:8081 aut
                                       └── Internet: OpenRouter / external APIs (:443)
 ```
 
-- **billing** ([apps/billing](apps/billing/kustomization.yaml), [docs/08-billing.md](docs/08-billing.md)): anonymous 16-digit accounts (Argon2id + `ACCOUNT_PEPPER`), micro-USD double-entry ledger on shared CNPG Postgres, `bk_` scoped API keys, and BTCPay webhooks/poller.
+- **billing** ([apps/billing](apps/billing/kustomization.yaml), [docs/08-billing.md](docs/08-billing.md)): anonymous 16-digit accounts (Argon2id + `ACCOUNT_PEPPER`), optional TinyAuth OAuth login (`/api/v1/login/oauth`), popup Connect flow (`CONNECT_ALLOWED_ORIGINS`), micro-USD double-entry ledger on shared CNPG Postgres, `bk_` scoped API keys, and BTCPay webhooks/poller.
 - **ai-bridge (`llm-gateway`)** ([apps/ai-bridge](apps/ai-bridge/kustomization.yaml)): meters public/LAN requests against `billing` via mTLS, blocks `/internal/*` on `PUBLIC_HOST_SUFFIXES`, and tracks workstation IP updates via `scripts/sync-llm-endpoint.sh`.
-- **litellm** ([apps/litellm](apps/litellm/kustomization.yaml)): replaces the in-cluster `llama-swap` deployment; runs with `LITELLM_RUST_FIRST=true` and `LITELLM_OTEL_V2=true`, routing between LAN `llama-swap` and OpenRouter while exporting OTLP telemetry (`Tempo`, `Loki`, `Prometheus`) and `/metrics` (`ServiceMonitor`).
+- **litellm** ([apps/litellm](apps/litellm/kustomization.yaml)): replaces the in-cluster `llama-swap` deployment; backed by CNPG `litellm` DB (`STORE_MODEL_IN_DB=True` for `/ui`), routing between LAN `llama-swap` and OpenRouter while exporting OTLP telemetry (`Tempo`, `Loki`, `Prometheus`) and `/metrics` (`ServiceMonitor`).
 - **product-research** ([apps/product-research](apps/product-research/kustomization.yaml), [docs/07-product-research-mcp-and-billing.md](docs/07-product-research-mcp-and-billing.md)) and **hermes-agent** ([apps/hermes-agent](apps/hermes-agent/kustomization.yaml)): MCP research service (still on its own SQLite ledger) and chat agent consuming `sec-sentinel` and `product-research` MCP tools.
 
 ## Security architecture & good-to-know

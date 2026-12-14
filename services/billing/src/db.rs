@@ -122,6 +122,14 @@ CREATE TABLE webhook_events (
     received_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     PRIMARY KEY (provider, event_id)
 );
+"#,
+r#"
+CREATE TABLE oauth_links (
+    subject_hash BYTEA PRIMARY KEY,
+    account_id   TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+    created_on   DATE NOT NULL DEFAULT CURRENT_DATE
+);
+CREATE INDEX oauth_links_account ON oauth_links(account_id);
 "#];
 
 #[derive(Clone)]
@@ -380,6 +388,51 @@ impl Db {
         Ok(c.query_opt("SELECT 1 FROM accounts WHERE id = $1", &[&id])
             .await?
             .is_some())
+    }
+
+    /// Look up or create the billing account linked to an external OAuth subject.
+    /// Returns `(account_id, created)`. Only `HMAC(pepper, "oauth:" + subject)` is stored.
+    pub async fn account_for_oauth(&self, subject: &str) -> Result<(String, bool)> {
+        let subject_hash = ids::hmac_bytes(&self.pepper, &[b"oauth:", subject.as_bytes()]);
+        let c = self.pool.get().await?;
+        if let Some(row) = c
+            .query_opt(
+                "SELECT account_id FROM oauth_links WHERE subject_hash = $1",
+                &[&subject_hash],
+            )
+            .await?
+        {
+            let id: String = row.get(0);
+            c.execute(
+                "UPDATE accounts SET active_on = CURRENT_DATE WHERE id = $1 AND active_on <> CURRENT_DATE",
+                &[&id],
+            )
+            .await?;
+            return Ok((id, false));
+        }
+
+        let (id, _) = self.create_account().await?;
+        let n = c
+            .execute(
+                "INSERT INTO oauth_links (subject_hash, account_id) VALUES ($1, $2) ON CONFLICT (subject_hash) DO NOTHING",
+                &[&subject_hash, &id],
+            )
+            .await?;
+        if n == 1 {
+            return Ok((id, true));
+        }
+        // Concurrent first login for the same OAuth subject won the race.
+        let existing: String = c
+            .query_one(
+                "SELECT account_id FROM oauth_links WHERE subject_hash = $1",
+                &[&subject_hash],
+            )
+            .await?
+            .get(0);
+        let _ = c
+            .execute("DELETE FROM accounts WHERE id = $1", &[&id])
+            .await;
+        Ok((existing, false))
     }
 
     /// Resolve a credential for `service`. API keys must be scoped for it (or unscoped).

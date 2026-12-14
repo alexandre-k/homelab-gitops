@@ -28,3 +28,8 @@ data:
   INACTIVE_PURGE_DAYS: "365"
   ACCOUNTS_PER_IP_PER_HOUR: "5"
   ACCOUNTS_GLOBAL_PER_HOUR: "120"
+  # Origins allowed to receive scoped bk_ keys via the popup Connect flow.
+  CONNECT_ALLOWED_ORIGINS: "https://trailgraph.packetwraith.site,http://trailgraph.home.arpa"
+  # Optional TinyAuth ForwardAuth login (/api/v1/login/oauth). Enable once OAuth
+  # credentials are set in apps/tinyauth/tinyauth-secrets.sops.yaml and auth.packetwraith.site is routed.
+  OAUTH_ENABLED: "false"

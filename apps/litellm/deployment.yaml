@@ -44,6 +44,12 @@ spec:
               value: litellm
             - name: HOME
               value: /tmp
+            - name: STORE_MODEL_IN_DB
+              value: "True"
+            - name: XDG_CACHE_HOME
+              value: /tmp/.cache
+            - name: PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING
+              value: "1"
           envFrom:
             - secretRef:
                 name: litellm-secrets
@@ -96,4 +102,4 @@ spec:
             name: litellm-config
         - name: tmp
           emptyDir:
-            sizeLimit: 256Mi
+            sizeLimit: 512Mi

@@ -42,6 +42,12 @@ pub struct Config {
     /// Never mark the session cookie Secure (local testing only). Otherwise it is
     /// Secure whenever the request arrived over HTTPS.
     pub insecure_cookies: bool,
+    /// Origins allowed to receive a scoped API key via the Connect popup flow.
+    pub connect_allowed_origins: Vec<String>,
+    /// Enable Traefik ForwardAuth (TinyAuth) login via GET /api/v1/login/oauth.
+    pub oauth_enabled: bool,
+    /// Header name forwarded by ForwardAuth carrying the unique OAuth subject.
+    pub oauth_user_header: String,
 }
 
 fn opt(k: &str) -> Option<String> {
@@ -115,6 +121,13 @@ impl Config {
             accounts_per_ip_per_hour: n("ACCOUNTS_PER_IP_PER_HOUR", 5),
             accounts_global_per_hour: n("ACCOUNTS_GLOBAL_PER_HOUR", 120),
             insecure_cookies: b("INSECURE_COOKIES", false),
+            connect_allowed_origins: s("CONNECT_ALLOWED_ORIGINS", "")
+                .split(',')
+                .map(|o| o.trim().trim_end_matches('/').to_string())
+                .filter(|o| !o.is_empty())
+                .collect(),
+            oauth_enabled: b("OAUTH_ENABLED", false),
+            oauth_user_header: s("OAUTH_USER_HEADER", "remote-user").to_ascii_lowercase(),
         };
         if cfg.payment_backend == "fake" && cfg.public_url.starts_with("https://") {
             eprintln!(

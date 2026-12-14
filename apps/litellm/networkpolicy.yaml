@@ -54,6 +54,13 @@ spec:
       ports:
         - {protocol: TCP, port: 4317}
         - {protocol: TCP, port: 4318}
+    # Shared PostgreSQL (litellm UI / STORE_MODEL_IN_DB)
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: postgresql
+      ports:
+        - {protocol: TCP, port: 5432}
     # LAN llama-swap on the workstation (post-DNAT address of llama-swap-upstream.ai-bridge)
     - to:
         - ipBlock:

@@ -10,3 +10,5 @@ resources:
 - certificate.yaml
 - networkpolicy.yaml
 - ingress-lan.yaml
+- middleware-tinyauth.yaml
+- ingress-oauth.yaml

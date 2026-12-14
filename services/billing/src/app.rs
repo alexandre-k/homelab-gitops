@@ -31,7 +31,7 @@ use crate::ids::{self, Credential};
 use crate::pay::{PayStatus, Provider};
 use crate::ratelimit::Limiter;
 use axum::body::Bytes;
-use axum::extract::{ConnectInfo, Path, State};
+use axum::extract::{ConnectInfo, Path, Query, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{delete, get, post};
@@ -264,6 +264,7 @@ pub fn public_router(app: Arc<App>) -> Router {
         .route("/api/v1/config", get(public_config))
         .route("/api/v1/accounts", post(create_account))
         .route("/api/v1/login", post(login))
+        .route("/api/v1/login/oauth", get(oauth_login))
         .route("/api/v1/logout", post(logout))
         .route("/api/v1/me", get(me).delete(delete_me))
         .route("/api/v1/keys", post(create_key))
@@ -329,6 +330,8 @@ async fn public_config(State(app): St) -> Json<Value> {
         "min_cents": app.cfg.topup_min_cents,
         "max_cents": app.cfg.topup_max_cents,
         "currency": "USD",
+        "oauth": app.cfg.oauth_enabled,
+        "connect_allowed_origins": app.cfg.connect_allowed_origins,
     }))
 }
 
@@ -395,6 +398,53 @@ async fn logout() -> Response {
         Json(json!({"ok": true})),
     )
         .into_response()
+}
+
+#[derive(Deserialize)]
+struct OAuthQuery {
+    next: Option<String>,
+}
+
+fn sanitize_next(next: Option<&str>) -> &str {
+    match next {
+        Some(p) if p.starts_with('/') && !p.starts_with("//") && !p.contains('\r') && !p.contains('\n') => p,
+        _ => "/",
+    }
+}
+
+async fn oauth_login(
+    State(app): St,
+    Query(q): Query<OAuthQuery>,
+    h: HeaderMap,
+) -> R<Response> {
+    if !app.cfg.oauth_enabled {
+        return Err(err(StatusCode::NOT_FOUND, "not found"));
+    }
+    let subject = h
+        .get(app.cfg.oauth_user_header.as_str())
+        .and_then(|v| v.to_str().ok())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .ok_or(err(
+            StatusCode::UNAUTHORIZED,
+            "missing oauth identity header",
+        ))?;
+    let (id, created) = app.db.account_for_oauth(subject).await.map_err(dbe(&app))?;
+    if created {
+        app.metrics.accounts_created.fetch_add(1, Ordering::Relaxed);
+    }
+    let target = sanitize_next(q.next.as_deref());
+    Ok((
+        StatusCode::SEE_OTHER,
+        [
+            (header::SET_COOKIE, session_cookie(&app, &h, &id)),
+            (
+                header::LOCATION,
+                HeaderValue::from_str(target).unwrap_or_else(|_| HeaderValue::from_static("/")),
+            ),
+        ],
+    )
+        .into_response())
 }
 
 async fn me(State(app): St, h: HeaderMap) -> R<Json<Value>> {
@@ -782,5 +832,14 @@ mod tests {
         assert_eq!(client_key(&h, peer), "10.0.0.1");
         h.insert("x-forwarded-for", "1.2.3.4, 10.0.0.2".parse().unwrap());
         assert_eq!(client_key(&h, peer), "1.2.3.4");
+    }
+
+    #[test]
+    fn oauth_next_sanitization() {
+        assert_eq!(sanitize_next(None), "/");
+        assert_eq!(sanitize_next(Some("/?connect=trailgraph")), "/?connect=trailgraph");
+        assert_eq!(sanitize_next(Some("https://evil.example")), "/");
+        assert_eq!(sanitize_next(Some("//evil.example")), "/");
+        assert_eq!(sanitize_next(Some("/bad\r\nheader")), "/");
     }
 }

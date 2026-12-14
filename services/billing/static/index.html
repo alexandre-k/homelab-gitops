@@ -29,6 +29,11 @@
         <button class="big" type="submit">Sign in</button>
       </form>
     </div>
+    <div id="oauth-card" class="card" hidden>
+      <h2>Sign in with OAuth</h2>
+      <p class="hint">Links your OAuth login to an anonymous wallet without storing your email or name.</p>
+      <a id="oauth-login" class="big btn-link" href="/api/v1/login/oauth">Continue with OAuth</a>
+    </div>
   </section>
 
   <section id="created" hidden>
@@ -44,6 +49,13 @@
   </section>
 
   <section id="dashboard" hidden>
+    <div id="connect-card" class="card" hidden>
+      <h2 id="connect-title">Connect app</h2>
+      <p id="connect-desc" class="hint"></p>
+      <button id="connect-confirm" class="big">Connect &amp; return</button>
+      <button id="connect-cancel" class="secondary">Cancel</button>
+    </div>
+
     <div class="card balance">
       <p class="label">Balance</p>
       <p class="amount" id="balance">–</p>

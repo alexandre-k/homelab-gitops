@@ -94,12 +94,16 @@ pub fn ct_eq(a: &[u8], b: &[u8]) -> bool {
     a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }
 
-pub fn hmac_hex(key: &[u8], parts: &[&[u8]]) -> String {
+pub fn hmac_bytes(key: &[u8], parts: &[&[u8]]) -> Vec<u8> {
     let mut m = Hmac::<Sha256>::new_from_slice(key).expect("hmac key");
     for p in parts {
         m.update(p);
     }
-    hex::encode(m.finalize().into_bytes())
+    m.finalize().into_bytes().to_vec()
+}
+
+pub fn hmac_hex(key: &[u8], parts: &[&[u8]]) -> String {
+    hex::encode(hmac_bytes(key, parts))
 }
 
 /// What a caller presented: an account number (all services) or an API key.

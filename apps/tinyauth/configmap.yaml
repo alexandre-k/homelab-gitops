@@ -1,0 +1,9 @@
+# TinyAuth configuration. OAuth credentials live in tinyauth-secrets.sops.yaml.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: tinyauth-config
+  namespace: tinyauth
+data:
+  APP_URL: https://auth.packetwraith.site
+  DISABLE_CONTINUE: "true"

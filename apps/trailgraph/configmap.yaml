@@ -15,9 +15,10 @@ data:
   STATIC_DIR: /app/web
   # VLM (POI labels, map frame) through the pay-as-you-go llm-gateway (apps/ai-bridge,
   # docs/08-billing.md). The proxy forwards the visitor's own API key or account number
-  # and refuses requests without one, so scans are billed to the visitor. The model must
-  # be served by the workstation's llama-swap.
+  # and refuses requests without one, so scans are billed to the visitor.
   VLM_URL: http://llm-gateway.ai-bridge.svc.cluster.local/v1/chat/completions
-  VLM_MODEL: gemma-3-12b-it-Q4_K_M
-  # Shown next to the "VLM API key" field: where visitors get a key.
+  VLM_MODELS_URL: http://llm-gateway.ai-bridge.svc.cluster.local/v1/models
+  VLM_MODEL: vlm/default
+  # Shown next to the "VLM API key" field: where visitors get a key or connect via popup.
   BILLING_PORTAL_URL: https://pay.packetwraith.site
+  BILLING_CONNECT_URL: https://pay.packetwraith.site/?connect=trailgraph&origin=https://trailgraph.packetwraith.site&services=llm
