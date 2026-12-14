@@ -33,13 +33,14 @@ spec:
         drop: ["ALL"]
     serviceMonitor:
       enabled: true
-      labels:
-        release: monitoring
-      interval: 30s
-      scrapeTimeout: 10s
-      params:
-        target:
-          - http://fulcrum-fulcrum.fulcrum.svc.cluster.local:8081/stats
+      defaults:
+        interval: 30s
+        scrapeTimeout: 10s
+        labels:
+          release: monitoring
+      targets:
+        - name: fulcrum
+          url: http://fulcrum-fulcrum.fulcrum.svc.cluster.local:8081/stats
     configuration:
       config: |
         modules:
