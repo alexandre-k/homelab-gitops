@@ -1,0 +1,19 @@
+# LAN access to bitcoind JSON-RPC (Basic auth) and read-only REST (/rest/...).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: bitcoind-lan
+  namespace: bitcoind
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: bitcoind.home.arpa
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: bitcoind-bitcoind
+                port:
+                  number: 8332

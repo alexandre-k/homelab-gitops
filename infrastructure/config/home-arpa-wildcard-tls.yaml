@@ -1,0 +1,33 @@
+# Wildcard certificate for all *.home.arpa LAN ingresses, set as Traefik's
+# default TLS certificate. Any Ingress without its own `tls:` block receives
+# this cert instead of Traefik's built-in self-signed fallback.
+# Clients only need to trust home-arpa-ca once:
+#   kubectl -n cert-manager get secret home-arpa-ca-secret -o jsonpath='{.data.ca\.crt}' \
+#     | base64 -d > home-arpa-ca.crt
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: home-arpa-wildcard
+  namespace: kube-system
+spec:
+  secretName: home-arpa-wildcard-tls
+  duration: 2160h       # 90 days; cert-manager renews automatically at 60 days
+  renewBefore: 720h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  dnsNames:
+    - "*.home.arpa"
+    - home.arpa
+  issuerRef:
+    name: home-arpa-ca-issuer
+    kind: ClusterIssuer
+---
+apiVersion: traefik.io/v1alpha1
+kind: TLSStore
+metadata:
+  name: default
+  namespace: kube-system
+spec:
+  defaultCertificate:
+    secretName: home-arpa-wildcard-tls

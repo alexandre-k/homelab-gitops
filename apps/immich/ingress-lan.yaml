@@ -3,9 +3,8 @@ kind: Ingress
 metadata:
   name: immich-lan
   namespace: immich
-  # Uncomment the annotation below ONLY if you installed cert-manager:
-  # annotations:
-  #   cert-manager.io/cluster-issuer: home-arpa-ca-issuer
+  annotations:
+    cert-manager.io/cluster-issuer: home-arpa-ca-issuer
 spec:
   ingressClassName: traefik
   tls:

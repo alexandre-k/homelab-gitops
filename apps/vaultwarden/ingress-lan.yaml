@@ -1,0 +1,38 @@
+# LAN access: https://vault.home.arpa (or https://vaultwarden.home.arpa), signed by home-arpa-ca-issuer.
+# WebCrypto requires HTTPS in browsers, so HTTP redirects to HTTPS (middleware.yaml).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: vaultwarden-lan
+  namespace: vaultwarden
+  annotations:
+    cert-manager.io/cluster-issuer: home-arpa-ca-issuer
+    traefik.ingress.kubernetes.io/router.middlewares: vaultwarden-redirect-https@kubernetescrd
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - vault.home.arpa
+        - vaultwarden.home.arpa
+      secretName: vaultwarden-home-arpa-tls
+  rules:
+    - host: vault.home.arpa
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: vaultwarden
+                port:
+                  number: 80
+    - host: vaultwarden.home.arpa
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: vaultwarden
+                port:
+                  number: 80

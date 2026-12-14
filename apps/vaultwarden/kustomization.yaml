@@ -8,3 +8,5 @@ resources:
 - vaultwarden-secrets.sops.yaml
 - networkpolicy.yaml
 - tracingpolicy.yaml
+- middleware.yaml
+- ingress-lan.yaml

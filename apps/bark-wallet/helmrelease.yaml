@@ -62,7 +62,7 @@ spec:
         pullPolicy: IfNotPresent
 
     service:
-      type: NodePort
+      type: ClusterIP
 
       web:
         port: 4004
@@ -88,15 +88,7 @@ spec:
         BARKD_TOKEN: "" # ◀── Overridden via spec.valuesFrom in apps/bark-wallet/helmrelease.yaml
 
     ingress:
-      enabled: true
-      className: ""
-      annotations: {}
-      hosts:
-        - host: bark.home.arpa
-          paths:
-            - path: /
-              pathType: Prefix
-      tls: []
+      enabled: false   # Managed by apps/bark-wallet/ingress-lan.yaml
 
     resources: {}
 

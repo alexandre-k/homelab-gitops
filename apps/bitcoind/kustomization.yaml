@@ -4,3 +4,4 @@ resources:
 - bitcoind-secrets.sops.yaml
 - helmrelease.yaml
 - namespace.yaml
+- ingress-lan.yaml

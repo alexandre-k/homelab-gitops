@@ -1,0 +1,19 @@
+# LAN access to LiteLLM proxy: http://litellm.home.arpa/v1 (Authorization: Bearer <LITELLM_MASTER_KEY>)
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: litellm-lan
+  namespace: ai
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: litellm.home.arpa
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: litellm
+                port:
+                  number: 4000

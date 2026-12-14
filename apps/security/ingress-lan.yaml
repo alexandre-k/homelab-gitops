@@ -1,0 +1,19 @@
+# LAN access to sec-sentinel HTTP API & MCP (/mcp, /api/* require Bearer SENTINEL_API_TOKEN).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: sec-sentinel-lan
+  namespace: security
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: sec-sentinel.home.arpa
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: sec-sentinel
+                port:
+                  number: 8080

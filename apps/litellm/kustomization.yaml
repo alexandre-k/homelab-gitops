@@ -9,3 +9,4 @@ resources:
   - service.yaml
   - servicemonitor.yaml
   - networkpolicy.yaml
+  - ingress-lan.yaml

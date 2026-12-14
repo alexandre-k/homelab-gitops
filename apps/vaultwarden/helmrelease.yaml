@@ -63,7 +63,7 @@ spec:
 
     image:
       # renovate: datasource=docker depName=vaultwarden/server versioning=docker
-tag: "1.37.5-alpine@sha256:bbe684a02d6b0db54256ff88eac9754f4519284a7b26314afc241fd7d0918191"
+      tag: "1.37.5-alpine@sha256:bbe684a02d6b0db54256ff88eac9754f4519284a7b26314afc241fd7d0918191"
 
     storage:
       enabled: true
@@ -71,12 +71,4 @@ tag: "1.37.5-alpine@sha256:bbe684a02d6b0db54256ff88eac9754f4519284a7b26314afc241
         claimName: vaultwarden-appdata    # apps/vaultwarden/storage.yaml
 
     ingress:
-      enabled: true
-      class: "nginx"
-      hostname: "vault.packetwraith.site"
-      tlsSecret: "vaultwarden-tls"    # cert-manager will create this
-      additionalAnnotations:
-        cert-manager.io/cluster-issuer: "homelab-ca-issuer"   # triggers auto cert creation
-        nginx.ingress.kubernetes.io/configuration-snippet: |
-          proxy_set_header Upgrade $http_upgrade;
-          proxy_set_header Connection "Upgrade";
+      enabled: false   # Public route: apps/cloudflare; LAN route: apps/vaultwarden/ingress-lan.yaml

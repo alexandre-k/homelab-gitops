@@ -44,7 +44,7 @@ spec:
         enabled: false
 
       service:
-        type: NodePort
+        type: ClusterIP
 
       additionalDataSources:
         - name: Tempo

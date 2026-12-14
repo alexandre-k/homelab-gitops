@@ -5,3 +5,4 @@ kind: Kustomization
 # `infrastructure`, so a fresh cluster never dry-runs them before the CRDs exist.
 resources:
 - cluster-issuers.yaml
+- home-arpa-wildcard-tls.yaml
