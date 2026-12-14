@@ -1,14 +1,14 @@
 {
   "uid": "sec-sentinel",
-  "title": "Security: sec-sentinel (v6)",
+  "title": "Security: sec-sentinel (v7)",
   "tags": [
     "security",
     "sec-sentinel"
   ],
-  "description": "[v6 | 71 panels] Quick security & traffic overview: anything wrong, suspicious traffic notifications, Trivy vulnerabilities, bitcoind peers (who/how/why), billing customers, trailgraph & attest-gate users/completion/latency, Vaultwarden, Traefik patterns, and Tetragon.",
+  "description": "[v7 | 71 panels] Quick security & traffic overview: anything wrong, suspicious traffic notifications, Trivy vulnerabilities, bitcoind peers (who/how/why), billing customers, trailgraph & attest-gate users/completion/latency, Vaultwarden, Traefik patterns, and Tetragon.",
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 6,
+  "version": 7,
   "editable": true,
   "graphTooltip": 1,
   "refresh": "1m",
@@ -1589,7 +1589,7 @@
       "description": "Live peers from peer-observer peers-api: addr (who), inbound/connection_type/network (how), subversion/servicesnames/permissions (why & capabilities), GeoIP org & country.",
       "datasource": {
         "type": "yesoreyeram-infinity-datasource",
-        "uid": "${infinity_datasource}"
+        "uid": "infinity"
       },
       "gridPos": {
         "x": 8,
@@ -1601,7 +1601,7 @@
         {
           "datasource": {
             "type": "yesoreyeram-infinity-datasource",
-            "uid": "${infinity_datasource}"
+            "uid": "infinity"
           },
           "refId": "A",
           "type": "json",
@@ -2073,7 +2073,7 @@
             "uid": "loki"
           },
           "refId": "A",
-          "expr": "topk(20, sum by (host, method, path, status, ip, country) (count_over_time({k8s_namespace_name=\"kube-system\", k8s_container_name=\"traefik\"} |= \"RequestHost\" | json host=\"RequestHost\", path=\"RequestPath\", method=\"RequestMethod\", status=\"DownstreamStatus\", client=\"ClientHost\" | regexp `(?i)\"request_cf-connecting-ip\":\"(?P<cfip>[^\"]+)\"` | regexp `(?i)\"request_cf-ipcountry\":\"(?P<country>[^\"]+)\"` | label_format ip=`{{ if .cfip }}{{ .cfip }}{{ else }}{{ .client }}{{ end }}` | host=~\"liana\\.packetwraith\\.site|llm\\.packetwraith\\.site|attest-gate\\.packetwraith\\.site\" [$__range])))",
+          "expr": "topk(20, sum by (host, method, path, status, ip, country) (count_over_time({k8s_namespace_name=\"kube-system\", k8s_container_name=\"traefik\"} |= \"RequestHost\" | json host=\"RequestHost\", path=\"RequestPath\", method=\"RequestMethod\", status=\"DownstreamStatus\", client=\"ClientHost\" | regexp `(?i)\"request_cf-connecting-ip\":\"(?P<cfip>[^\"]+)\"` | regexp `(?i)\"request_cf-ipcountry\":\"(?P<country>[^\"]+)\"` | label_format ip=`{{ if .cfip }}{{ .cfip }}{{ else }}{{ .client }}{{ end }}` | host=~`liana\\.packetwraith\\.site|llm\\.packetwraith\\.site` [$__range])))",
           "queryType": "instant"
         }
       ],
@@ -2211,7 +2211,7 @@
           },
           "refId": "A",
           "legendFormat": "{{step}} \u2014 {{result}}",
-          "expr": "sum by (step, result) (count_over_time({k8s_namespace_name=\"kube-system\", k8s_container_name=\"traefik\"} |= \"RequestHost\" | json host=\"RequestHost\", path=\"RequestPath\", method=\"RequestMethod\", status=\"DownstreamStatus\", client=\"ClientHost\", duration=\"Duration\" | host=\"attest-gate.packetwraith.site\" | regexp `(?i)\"request_cf-connecting-ip\":\"(?P<cfip>[^\"]+)\"` | regexp `(?i)\"request_cf-ipcountry\":\"(?P<country>[^\"]+)\"` | regexp `(?i)\"request_user-agent\":\"(?P<ua>[^\"]*)\"` | label_format ip=`{{ if .cfip }}{{ .cfip }}{{ else }}{{ .client }}{{ end }}` | label_format step=`{{ if contains \"challenge\" .path }}/v1/challenge{{ else if contains \"attest\" .path }}/v1/attest{{ else }}{{ .path }}{{ end }}` | label_format result=`{{ if ge (atoi .status) 500 }}5xx error{{ else if ge (atoi .status) 400 }}4xx rejected{{ else }}2xx ok{{ end }}` [$__interval]))"
+          "expr": "sum by (step, result) (count_over_time({k8s_namespace_name=\"kube-system\", k8s_container_name=\"traefik\"} |= \"RequestHost\" | json host=\"RequestHost\", path=\"RequestPath\", method=\"RequestMethod\", status=\"DownstreamStatus\", client=\"ClientHost\", duration=\"Duration\" | host=\"attest-gate.packetwraith.site\" | regexp `(?i)\"request_cf-connecting-ip\":\"(?P<cfip>[^\"]+)\"` | regexp `(?i)\"request_cf-ipcountry\":\"(?P<country>[^\"]+)\"` | regexp `(?i)\"request_user-agent\":\"(?P<ua>[^\"]*)\"` | label_format ip=`{{ if .cfip }}{{ .cfip }}{{ else }}{{ .client }}{{ end }}` | label_format step=`{{ if contains \"challenge\" .path }}/v1/challenge{{ else if contains \"attest\" .path }}/v1/attest{{ else }}{{ .path }}{{ end }}` | label_format result=`{{ if hasPrefix \"5\" .status }}5xx error{{ else if hasPrefix \"4\" .status }}4xx rejected{{ else }}2xx ok{{ end }}` [$__interval]))"
         }
       ],
       "options": {
@@ -2741,7 +2741,7 @@
             "uid": "loki"
           },
           "refId": "A",
-          "expr": "sum by (class) (count_over_time({k8s_namespace_name=\"kube-system\", k8s_container_name=\"traefik\"} |= \"RequestHost\" | json status=\"DownstreamStatus\" | label_format class=`{{ if ge (atoi .status) 500 }}5xx error{{ else if ge (atoi .status) 400 }}4xx refused{{ else if ge (atoi .status) 300 }}3xx redirect{{ else }}2xx ok{{ end }}` [$__interval]))",
+          "expr": "sum by (class) (count_over_time({k8s_namespace_name=\"kube-system\", k8s_container_name=\"traefik\"} |= \"RequestHost\" | json status=\"DownstreamStatus\" | label_format class=`{{ if hasPrefix \"5\" .status }}5xx error{{ else if hasPrefix \"4\" .status }}4xx refused{{ else if hasPrefix \"3\" .status }}3xx redirect{{ else }}2xx ok{{ end }}` [$__interval]))",
           "queryType": "range",
           "legendFormat": "{{class}}"
         }

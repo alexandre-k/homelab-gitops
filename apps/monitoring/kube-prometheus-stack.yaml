@@ -74,6 +74,10 @@ spec:
                 matcherRegex: trace_id
                 url: "$${__value.raw}"
                 datasourceUid: tempo
+        - name: Infinity
+          type: yesoreyeram-infinity-datasource
+          uid: infinity
+          access: proxy
 
     prometheus:
       enabled: true

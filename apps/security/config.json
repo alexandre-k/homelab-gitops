@@ -26,7 +26,13 @@
     "window_seconds": 300,
     "threshold": 20
   },
-  "exec_allow": [],
+  "exec_allow": [
+    {
+      "namespace": "ai",
+      "binary": "/app/.venv/bin/python3",
+      "parent": "/app/.venv/bin/litellm"
+    }
+  ],
   "allowed_destinations": {},
   "cloudflare_namespace": "cloudflare",
   "namespace": "security",

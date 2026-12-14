@@ -1,6 +1,6 @@
 # homelab-gitops
 
-> Architecture: [ARCHITECTURE.md](ARCHITECTURE.md) · Operations: [OPERATIONS.md](OPERATIONS.md) · Product research / MCP: [docs/07](docs/07-product-research-mcp-and-billing.md) · Shared billing: [docs/08](docs/08-billing.md) · Non-root pods: [docs/09](docs/09-non-root-pods.md)
+> Architecture: [ARCHITECTURE.md](ARCHITECTURE.md) · Status: [STATUS.md](STATUS.md) · Operations: [OPERATIONS.md](OPERATIONS.md) · Product research / MCP: [docs/07](docs/07-product-research-mcp-and-billing.md) · Shared billing: [docs/08](docs/08-billing.md) · Non-root pods: [docs/09](docs/09-non-root-pods.md)
 
 GitOps repository for a single-node k3s homelab. [Flux](https://fluxcd.io) watches this repo and reconciles the cluster to match it: change a manifest, push to `main`, and the cluster follows.
 
@@ -12,10 +12,10 @@ The stack is mostly self-hosted Bitcoin and Lightning infrastructure, plus photo
 |---|---|
 | Bitcoin | `bitcoind`, `fulcrum` (Electrum server), `liana-web` (Liana wallet in the browser, test build), `peer-observer` (+ `peer-observer-exporter`) |
 | Lightning & trading | `cln` (Core Lightning), `bark-wallet`, `bisq2`, `robosats` |
-| Personal services | `photoprism` (+ MariaDB), `vaultwarden`, `forgejo`, `matrix`, `attest-gate`, `karakeep` (bookmarks), `trailgraph` (map scans → GPS routing; public, maps stay in each visitor's browser) |
-| AI | `product-research` (MCP research engine + billable API), `ai-bridge` (pay-as-you-go route to `llama-swap` on the LLM workstation), `hermes-agent`, `llama-swap` |
+| Personal services | `immich` (+ `postgresql` CNPG), `vaultwarden`, `matrix`, `attest-gate`, `karakeep` (bookmarks), `trailgraph` (map scans → GPS routing; public, maps stay in each visitor's browser) |
+| AI | `litellm` (Rust-first + OTel v2 proxy for LAN `llama-swap` & OpenRouter), `ai-bridge` (billing-metered `llm-gateway` + workstation EndpointSlice), `product-research` (MCP research engine + API), `hermes-agent` |
 | Billing | `billing` (one anonymous prepaid wallet for every service: account numbers, BTCPay top-ups) |
-| Observability | `kube-prometheus-stack` (Prometheus, Grafana, Alertmanager), `loki`, `tempo`, `otel-collector` |
+| Observability & security | `kube-prometheus-stack` (Prometheus, Grafana, Alertmanager), `loki`, `tempo`, `otel-collector`, `sec-sentinel`, `tetragon` |
 | Ingress | Traefik (bundled with k3s) for LAN access, `cloudflared` tunnel for selected public services |
 
 ## Repository layout
@@ -91,6 +91,51 @@ App data lives under `/external/app-data` on the node, on the `app-data` Storage
   kubectl describe helmrelease <name> -n <namespace>
   ```
 
+### Force deploy, update apps, or reconcile the cluster with Flux
+
+Flux polls Git every minute and reconciles `apps` every 10 minutes. Run these after `git push` (or when picking up chart/image updates) to apply changes immediately:
+
+- **Force-reconcile the entire cluster (all sources, Kustomizations, and HelmReleases):**
+  ```bash
+  just reconcile   # runs scripts/flux-force-reconcile.sh
+  ```
+  Refreshes Git/Helm/OCI sources, reconciles `flux-system` → `app-data-storage` → `infrastructure` → `infrastructure-config` → `apps` / `billing` / `ai-bridge` / `product-research` in order, and sets `forceAt` on every `HelmRelease`.
+
+- **Force-deploy a specific Kustomization layer after `git push`:**
+  ```bash
+  # Shared apps layer (apps/kustomization.yaml)
+  flux reconcile kustomization apps --with-source
+
+  # Standalone app layers or cluster infrastructure
+  flux reconcile kustomization billing --with-source
+  flux reconcile kustomization ai-bridge --with-source
+  flux reconcile kustomization product-research --with-source
+  flux reconcile kustomization infrastructure --with-source
+  ```
+
+- **Force-update a single `HelmRelease` (chart upgrade, values change, or mutable image tag):**
+  ```bash
+  # Optional: refresh an upstream Helm or OCI chart source first
+  flux reconcile source helm <repo-name> -n <namespace>
+  flux reconcile source oci immich -n immich
+
+  # Re-apply the HelmRelease (--force runs an upgrade even if the chart version is unchanged)
+  flux reconcile helmrelease <name> -n <namespace> --with-source --force
+  ```
+
+- **Restart a plain `Deployment` immediately** (to re-pull a mutable tag; Secret/ConfigMap edits already auto-roll via Reloader):
+  ```bash
+  kubectl -n <namespace> rollout restart deploy/<name>
+  kubectl -n <namespace> rollout status deploy/<name>
+  ```
+
+- **Verify convergence and cluster health:**
+  ```bash
+  flux get kustomizations
+  flux get helmreleases -A
+  just health 300   # waits up to 300s for all Flux objects and pods to be healthy
+  ```
+
 ## Accessing services
 
 ### On the LAN
@@ -115,7 +160,7 @@ Ingress backends must match the real Service names. For `kube-prometheus-stack` 
 
 ### From the internet
 
-`apps/cloudflare/` runs a `cloudflared` tunnel. Public hostnames are mapped to in-cluster Services in `apps/cloudflare/config-http.yaml`, and the tunnel credentials are SOPS-encrypted. Nothing is exposed except what is listed there.
+`apps/cloudflare/` runs a `cloudflared` tunnel. Public hostnames are mapped to in-cluster Services in `apps/cloudflare/helmrelease.yaml` (`spec.values.routes`), DNS records are synced automatically by `external-dns`, and the tunnel credentials are SOPS-encrypted. Nothing is exposed except what is listed there.
 
 ## Automation
 

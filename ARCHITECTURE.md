@@ -7,73 +7,86 @@ Day-to-day procedures: [OPERATIONS.md](OPERATIONS.md). Current state: [STATUS.md
 
 ```
 flux-system (GitRepository main, 1 min)
- ├─ infrastructure          controllers + CRDs: cert-manager, CNPG, external-dns, Reloader, Tetragon, Traefik config
- │   └─ infrastructure-config   ClusterIssuers (needs layer-1 CRDs)
- │       ├─ apps                 ./apps (apps/kustomization.yaml), wait: true, prune: true
- │       ├─ ai-bridge            ./apps/ai-bridge        own health check (llm-gateway)
- │       ├─ product-research     ./apps/product-research own health check
- │       └─ tailscale            ./infrastructure/tailscale  Tailscale operator (needs hand-made OAuth Secret)
- │           └─ tailnet          ./apps/tailnet          bitcoind + Fulcrum on the tailnet (also after apps)
+ ├─ app-data-storage            Layer 0: `app-data` StorageClass (local-path at home, PD on GKE)
+ └─ infrastructure              Layer 1: cert-manager, CNPG, external-dns, Reloader, Tetragon, Traefik config
+     └─ infrastructure-config   Layer 2: ClusterIssuers (home-arpa-ca-issuer, internal-services-ca-issuer)
+         ├─ apps                Layer 3: ./apps (apps/kustomization.yaml), wait: true, prune: true
+         ├─ billing             Layer 3b: ./apps/billing (own health check)
+         ├─ ai-bridge           Layer 3b: ./apps/ai-bridge (own health check on llm-gateway)
+         ├─ product-research    Layer 3b: ./apps/product-research (own health check)
+         └─ tailscale           (in clusters/disabled/) Tailscale operator (needs OAuth Secret)
+             └─ tailnet         ./apps/tailnet (bitcoind + Fulcrum on the tailnet)
 ```
 
-Everything is `prune: true`: deleting a manifest deletes the object. Workloads with
-self-built images that may not exist yet (`product-research`, `ai-bridge`) get their
-own Flux Kustomization, so a failed rollout cannot block the shared `apps` layer.
+Everything is `prune: true`: deleting a manifest from Git deletes the resource from the cluster. Workloads with self-built images or independent rollouts (`billing`, `ai-bridge`, `product-research`) have separate Flux `Kustomization`s so a failing rollout cannot block the shared `apps` layer.
 
-## Ingress
+## Service exposure overview
 
-| Path | How | Declared in |
+- **Public internet (`*.packetwraith.site`)**: **Only** routes listed in [apps/cloudflare/helmrelease.yaml](apps/cloudflare/helmrelease.yaml) (`spec.values.routes`) are exposed through the `cloudflared` tunnel, with `external-dns` (`policy: sync`) managing the proxied CNAME and TXT ownership records automatically.
+- **Local LAN (`*.home.arpa`)**: Every active HTTP/API service is reachable on standard ports `80`/`443` via Traefik (`ClusterIP` services only; zero `NodePort`s). AdGuard Home on the router answers `*.home.arpa` with the node's LAN IP.
+
+### Exposed publicly (Cloudflare Tunnel) + locally (`*.home.arpa`)
+
+| App | Public URL (`*.packetwraith.site`) | Local LAN URL (`*.home.arpa`) | Notes |
+|---|---|---|---|
+| `vaultwarden` | `https://vault.packetwraith.site` (`edge: true`) | `https://vault.home.arpa`, `https://vaultwarden.home.arpa` | LAN uses `home-arpa-ca-issuer` TLS + HTTP→HTTPS redirect (WebCrypto requires HTTPS) |
+| `immich` | `https://immich.packetwraith.site` | `https://immich.home.arpa` | LAN uses `home-arpa-ca-issuer` TLS (`immich-home-arpa-tls`) |
+| `fulcrum` | `https://fulcrum.packetwraith.site` (HTTP stats) & `tcp://electrum.packetwraith.site:50001` | `http://fulcrum.home.arpa` (HTTP stats) | Electrum TCP remains on `:50001` |
+| `attest-gate` (ns `firebase`) | `https://attest-gate.packetwraith.site` (`edge: true`) | `http://attest-gate.home.arpa` | Android/GrapheneOS attestation gateway |
+| `matrix` (Continuwuity) | `https://matrix.packetwraith.site` | `http://matrix.home.arpa` | Matrix homeserver (`:8008`) |
+| `hermes-agent` | `https://hermes.packetwraith.site` | `http://hermes.home.arpa` | Public `:8008`; LAN dashboard `:9119` |
+| `billing` | `https://pay.packetwraith.site` (`edge: true`) | `http://billing.home.arpa`, `http://pay.home.arpa` | Portal `:80` only; `:8081` service API is never exposed |
+| `ai-bridge` (`llm-gateway`) | `https://llm.packetwraith.site` (`edge: true`) | `http://llm.home.arpa`, `http://llm-bridge.home.arpa` | Metered via `billing`; `/internal/*` blocked on public hosts |
+| `trailgraph` | `https://trailgraph.packetwraith.site` (`edge: true`) | `http://trailgraph.home.arpa` | Browser-storage mode; VLM scans billed to visitor's key |
+| `liana-web` | `https://liana.packetwraith.site` (`edge: true`) | `https://liana.home.arpa` | Put behind Cloudflare Access; GET-only `/node/rest/*` + `sendrawtransaction`-only RPC user |
+
+### Local LAN only (`*.home.arpa`, not in Cloudflare Tunnel)
+
+| App | Local LAN URL (`*.home.arpa`) | Notes |
 |---|---|---|
-| LAN | Traefik (k3s) on the node IP, `*.home.arpa` wildcard in AdGuard | `apps/*/ingress-lan.yaml` |
-| Internet | `cloudflared` tunnel → Service, or → Traefik when `edge: true` (access logs feed sec-sentinel) | **only** `apps/cloudflare/helmrelease.yaml` `values.routes` (DNS records follow via external-dns) |
+| `litellm` (ns `ai`) | `http://litellm.home.arpa` | Master-key protected; public callers only reach it via billing-gated `llm-gateway` |
+| `karakeep` | `http://karakeep.home.arpa` | Opt-in `karakeep.packetwraith.site` is commented out until admin user exists and `DISABLE_SIGNUPS: "true"` |
+| `product-research` | `http://product-research.home.arpa` | `/ui/` returns 404 on tunnel traffic unless `ENABLE_PUBLIC_UI=true`; opt-in `research.packetwraith.site` commented out until `PAYMENT_BACKEND` is set |
+| `bitcoind` | `http://bitcoind.home.arpa` | Authenticated JSON-RPC and read-only `/rest/...` (`:8332`, `rpcallowip=10.42.0.0/16`) |
+| `bark-wallet` | `http://bark.home.arpa` (UI), `http://bark-api.home.arpa` (API) | Web UI (`:4004`) and REST API (`:4001`) |
+| `monitoring` | `http://grafana.home.arpa`, `http://prometheus.home.arpa`, `http://alertmanager.home.arpa`, `http://loki.home.arpa`, `http://tempo.home.arpa`, `http://otel.home.arpa` | `otel.home.arpa` targets `otel-collector:4318` (OTLP HTTP) |
+| `security` (`sec-sentinel`) | `http://sec-sentinel.home.arpa` | `/mcp` and `/api/*` require `Authorization: Bearer <SENTINEL_API_TOKEN>` |
 
-Nothing is public unless it is listed in that one route list. Opt-in entries for
-`research.<zone>` and `llm.<zone>` are kept there commented out.
+### Cluster-internal only & disabled apps
 
-## Secrets
+- **Cluster-internal only:** `postgresql` (`postgres-rw.postgresql.svc.cluster.local:5432`, shared CloudNativePG cluster) and `billing` internal service API (`https://billing.billing.svc.cluster.local:8081`, mTLS + `SERVICE_TOKEN_*`).
+- **Disabled / not in active reconcile:** `bisq2`, `cln`, `forgejo`, `martin`, `peer-observer-exporter`, `robosats` (commented out in [apps/kustomization.yaml](apps/kustomization.yaml)), and `tailscale` (in [clusters/disabled/tailscale.yaml](clusters/disabled/tailscale.yaml)).
 
-SOPS + age (`.sops.yaml`). Flux decrypts with the `sops-age` Secret. Every key of every
-`*.sops.yaml` is registered in `scripts/rotation.yaml` (CI enforces it).
-`just rotate-secrets` rotates the `auto` groups, commits, pushes and waits for Reloader
-rollouts; `just rotate-secret <group>` handles the rest.
-
-## Security baseline
-
-- **quick-app-sandbox** (`templates/quick-app-sandbox`): non-root, read-only rootfs,
-  `capabilities.drop: [ALL]`, no privilege escalation, no SA token, RuntimeDefault
-  seccomp, PSS `restricted` namespace, default-deny NetworkPolicy with explicit allows,
-  and a Tetragon TracingPolicy for connect/file telemetry.
-- **sec-sentinel** (`apps/security`, `services/sec-sentinel`): Loki + Tetragon detections,
-  alerts to Hermes, MCP triage tools, quarantine and emergency stop.
-- CI: manifest validation, gitleaks, Trivy guardrail for quick apps, Renovate config validation.
-
-## AI stack
+## AI, LLM & shared billing stack
 
 ```
-                   ┌───────────── k3s node (192.168.8.189) ─────────────┐
- LAN / Hermes ───► │ product-research  (Rust, ~4 MB RSS)                 │
- tunnel (opt-in) ─►│   /ui (LAN only) · /api/v1 + /mcp (billable)        │
-                   │   SQLite ledger (app-data PVC) · search connectors      │
-                   │        │                                            │
-                   │        ▼                                            │
-                   │ llama-swap-upstream.ai-bridge (selectorless Service) │
-                   │        │ EndpointSlice, repointed by llm-gateway    │
-                   └────────┼────────────────────────────────────────────┘
-                            ▼
-              LLM workstation 192.168.8.176 (DHCP) : llama-swap → llama-server
-              scripts/sync-llm-endpoint.sh heartbeat → llm-gateway /internal/update-upstream
+customer ──► pay.packetwraith.site ──► billing :8080 ──► BTCPay checkout (Lightning / BTC / USDT)
+                                           ▲
+OpenAI client ─► llm.packetwraith.site ────┼── mTLS (:8081 authorize/capture)
+                                           │
+                                    llm-gateway (ai-bridge)
+                                           │
+                                           ▼
+                                    litellm (ai :4000) ──► OTel v2 (:4318) ──► otel-collector (Tempo/Prom/Loki)
+                                      ├── LAN: llama-swap-upstream.ai-bridge ──► 192.168.8.176:8080
+                                      └── Internet: OpenRouter / external APIs (:443)
 ```
 
-- **product-research** (`services/product-research`, `apps/product-research`): one
-  research pipeline (plan → search → read → synthesize) shared by the web UI, the REST
-  API and the MCP tools `research_product`, `compare_products` and
-  `list_available_models`. It is billed through a `BillingProvider` trait and a
-  double-entry SQLite ledger. L402 and prepaid keys work today via CLN, BTCPay or LNbits;
-  Stripe and PayPay adapters sit behind flags.
-- **ai-bridge** (`apps/ai-bridge`): the stable name for the workstation's llama-swap,
-  plus `llm-gateway` (same image, `gateway` mode). It runs the Bearer-authenticated
-  proxy for `llm.<zone>`, the signed heartbeat webhook and the LAN probe fallback.
-- **llama-swap** (`apps/llama-swap`): an optional in-cluster instance (`ai` namespace) for small models.
-- **Hermes** (`apps/hermes-agent`): the chat agent; it consumes MCP servers (sec-sentinel, product-research).
+- **billing** ([apps/billing](apps/billing/kustomization.yaml), [docs/08-billing.md](docs/08-billing.md)): anonymous 16-digit accounts (Argon2id + `ACCOUNT_PEPPER`), micro-USD double-entry ledger on shared CNPG Postgres, `bk_` scoped API keys, and BTCPay webhooks/poller.
+- **ai-bridge (`llm-gateway`)** ([apps/ai-bridge](apps/ai-bridge/kustomization.yaml)): meters public/LAN requests against `billing` via mTLS, blocks `/internal/*` on `PUBLIC_HOST_SUFFIXES`, and tracks workstation IP updates via `scripts/sync-llm-endpoint.sh`.
+- **litellm** ([apps/litellm](apps/litellm/kustomization.yaml)): replaces the in-cluster `llama-swap` deployment; runs with `LITELLM_RUST_FIRST=true` and `LITELLM_OTEL_V2=true`, routing between LAN `llama-swap` and OpenRouter while exporting OTLP telemetry (`Tempo`, `Loki`, `Prometheus`) and `/metrics` (`ServiceMonitor`).
+- **product-research** ([apps/product-research](apps/product-research/kustomization.yaml), [docs/07-product-research-mcp-and-billing.md](docs/07-product-research-mcp-and-billing.md)) and **hermes-agent** ([apps/hermes-agent](apps/hermes-agent/kustomization.yaml)): MCP research service (still on its own SQLite ledger) and chat agent consuming `sec-sentinel` and `product-research` MCP tools.
 
-Details: [docs/07-product-research-mcp-and-billing.md](docs/07-product-research-mcp-and-billing.md).
+## Security architecture & good-to-know
+
+1. **Single public choke point & sanitized edge logs (`edge: true`):** Nothing is reachable from the internet unless listed in [apps/cloudflare/helmrelease.yaml](apps/cloudflare/helmrelease.yaml). Setting `edge: true` routes tunnel traffic through Traefik so [infrastructure/traefik/helmchartconfig.yaml](infrastructure/traefik/helmchartconfig.yaml) writes JSON access logs keeping `CF-Connecting-IP`, `CF-IPCountry`, and `User-Agent` for `sec-sentinel`, while dropping `Authorization`, `Cookie`, and all other headers.
+2. **Pod Security `restricted` & non-root enforcement:** App namespaces enforce `pod-security.kubernetes.io/enforce: restricted` (`runAsNonRoot: true`, `allowPrivilegeEscalation: false`, `capabilities.drop: ["ALL"]`, `RuntimeDefault` seccomp, and `readOnlyRootFilesystem: true` on sandboxed apps). Exceptions are tightly scoped and tracked in [policy/pod-security-exceptions.yaml](policy/pod-security-exceptions.yaml) (verified by `scripts/check-pod-security.py` in CI).
+3. **Zero-trust `NetworkPolicy` & SSRF protection:** Namespaces default-deny ingress and egress, whitelisting only required peers and ports. Pods allowed to reach internet `:443`/`:80` (`billing`, `litellm`, `karakeep`, `liana-web`, `product-research`) explicitly block RFC1918, CGNAT, link-local, and loopback CIDRs (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `100.64.0.0/10`, `169.254.0.0/16`, `127.0.0.0/8`) so SSRF cannot pivot to the LAN, other pods, or the k3s apiserver.
+4. **Split Certificate Authorities ([infrastructure/config/cluster-issuers.yaml](infrastructure/config/cluster-issuers.yaml)):** `home-arpa-ca-issuer` signs LAN browser TLS (`vault.home.arpa`, `liana.home.arpa`, `immich.home.arpa`), whereas `internal-services-ca-issuer` is isolated for service-to-service **mTLS** (`llm-gateway` ↔ `billing:8081`). Trusting the LAN CA on a device never grants mTLS access to internal APIs.
+5. **Secrets, SOPS rotation & `never`-rotate keys:** Every Git secret is a single-document `*.sops.yaml` encrypted with `age`, checked by Gitleaks, and registered in [scripts/rotation.yaml](scripts/rotation.yaml) (enforced by CI). Stakater Reloader rolls pods when Secrets/ConfigMaps change. **Never rotate** `billing-account-pepper` (`ACCOUNT_PEPPER`) or `postmoogle-data-secret` (`generator: {type: never}`): rotating `ACCOUNT_PEPPER` permanently locks out every existing anonymous billing account number.
+6. **Least-privilege external credentials & app guardrails:**
+   - **BTCPay API key:** Grant only `btcpay.store.cancreateinvoice` and `btcpay.store.canviewinvoices` scoped to the billing store — never `canmodifyinvoices`, store settings, or payout permissions.
+   - **Liana Web:** Uses a `sendrawtransaction`-only `bitcoind` RPC user (`liana-broadcast` via `rpcwhitelist`) and a GET-only `/node/rest/*` nginx allowlist; protect `liana.packetwraith.site` with Cloudflare Access.
+   - **Karakeep:** Never uncomment `karakeep.packetwraith.site` until your admin account is created on `http://karakeep.home.arpa` and `DISABLE_SIGNUPS: "true"` is committed in the same change.
+   - **llm-gateway:** Refuses plain HTTP to `billing:8081` and returns 404 for `/internal/*` on public hosts.
+7. **Runtime detection & emergency stop:** Tetragon eBPF `TracingPolicy` events and Loki logs feed `sec-sentinel` ([apps/security](apps/security/kustomization.yaml)), which alerts Hermes and can quarantine workloads (drop-all `NetworkPolicy` + `kustomize.toolkit.fluxcd.io/reconcile=disabled`) or trigger `just emergency-stop` / `!emergency-stop` (suspends Flux and sets GitHub `EMERGENCY_FREEZE=true`).

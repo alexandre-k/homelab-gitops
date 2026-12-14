@@ -27,7 +27,7 @@ for r in helmrepositories.source.toolkit.fluxcd.io ocirepositories.source.toolki
 done
 
 echo "▶ kustomizations (in dependency order)"
-for ks in flux-system app-data-storage infrastructure infrastructure-config apps; do
+for ks in flux-system app-data-storage infrastructure infrastructure-config apps billing ai-bridge product-research; do
   flux reconcile kustomization "$ks" -n flux-system --timeout=15m
 done
 
