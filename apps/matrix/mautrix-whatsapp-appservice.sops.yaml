@@ -1,0 +1,24 @@
+apiVersion: v1
+kind: Secret
+metadata:
+    name: mautrix-whatsapp-appservice
+    namespace: matrix
+type: Opaque
+stringData:
+    as_token: ENC[AES256_GCM,data:YSWtEtQNQ6ETAqOiMYyHt/H2FhY26IU5L5MDktG9jmDrkvWIEiW0JlrgBx9sXtEYUUWzQLjZDqCEOGAIh/tEkQ==,iv:ysjYQOvoxAn2hNmdMJe2Z0OJ1Bs3td9tu+yPiLsdYYU=,tag:N7Joie6FLuYIovXYWHXOoQ==,type:str]
+    hs_token: ENC[AES256_GCM,data:bglPiA6nj4aFj7BayLI6KvbpnNuSDGmHE90Zb464Zqr0flCfBvAfg8OwBv9lYaYSZW37AreZFhiAGvE8G9iAmg==,iv:+2Bb+h6Hu7YyptASlCCByArfaKl/KfaTCKgmCNZO00E=,tag:H8oXIth2WIlktdJkevnm+A==,type:str]
+sops:
+    age:
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBlS08zRFVrWUlhTmRaYmFO
+            ZzJLbVQ1YStZbXJBRnYvczYxcnpxK2dTZUZnCi90dWlURUtJMC84TStwenBDNnBK
+            NVU4bGk4a2cwS2dvOHcwK3RQQ2VhWXcKLS0tIHpDMVEybEE1V05NWFpSQmE3Rzd6
+            eXlDdFE5cXd0RjBzZkZsQ3JOVk9ER2MKbZL2FlzphpF26CFhGSDpZ9ZqYfjbsPm2
+            N8NK8PwKZR4ElaYlLQpiy7f3t59GIiiQzxUVTIIea4k0qOITs9X6Vw==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age1fkr2l5egy2f6k7yn84vs7p3uyej3pfcjf4uk0xw95xra0t9pndpsrhary4
+    encrypted_regex: ^(data|stringData)$
+    lastmodified: "2026-12-14T23:50:43Z"
+    mac: ENC[AES256_GCM,data:IBUg1zQURPXB8SymHR4AUtVCZNZcH5XEl+NpY/QUzxNkZwV4TB1egIXYKWEuGOf20fcQ6/JctiABIl/SBWGlQ/rn3X21CivwEPt8U+noc+WmMJ8RsXfjpVESkK0pzLt3/gWInOPyY/Z1qg0KsJJ6wT0F1+63j7DfKjadiLd9Kdc=,iv:etiYZhY6m7S5OXcSoB8zB7gDiUWCmwOLrvK3KBTJUUM=,tag:D6zhwkP/XvVwsnFOty7qSw==,type:str]
+    version: 3.13.3

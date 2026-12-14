@@ -1,0 +1,24 @@
+apiVersion: v1
+kind: Secret
+metadata:
+    name: mautrix-telegram-appservice
+    namespace: matrix
+type: Opaque
+stringData:
+    as_token: ENC[AES256_GCM,data:UKjqwknOpmZj9Uq7g3wwke/95cGGMMtHP/zkukaoEAf9jAeyWuKPSTxmFfboRbr2z9hPhaizg7yn/rcDoTgx+A==,iv:xyZ+gX8voFgCmY7KPhcACQjclEB2zL7GiBOQo2pFSKc=,tag:iZfPLnMcll5sFds/eEqF7w==,type:str]
+    hs_token: ENC[AES256_GCM,data:YgCZ8jW/YyBHJDf5DjtsPLPMpRjOyluUIdy7FHc4xKQPaRr1pE/G/zFX3O1+5xrKdZQqb22+TI7KGe6Fr5bsEg==,iv:he6pi650F7BFUghl4Kf7Bv9rra5JOXD6wtQlAuq67hw=,tag:fa9OwR7ap5gdlLHteZM5nA==,type:str]
+sops:
+    age:
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBsZjMxbHcwL1MwbGl6OFhX
+            a0tyYkg5SStJTWY5MnpBQ0FITlRxaE5pZUNVClNWREZlUktRSy9RenppcSsya0ow
+            ajFydU5Eakp5dnpLRnBhbFl4UGx5aHcKLS0tIDkza0ZMWEMwS2hVWUQ2eitXMlV6
+            R0c5S0tZcnZKL3JOT0ZzNWxZc3dRQXcKKvH3gPB3XQ0yWFd8MWxIFG2Xoo0jnXQI
+            YGLODhwX+kyTNPCubqocrwBR4x19kVxU1iMbubtDV0LOQ7M4ozktCQ==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age1fkr2l5egy2f6k7yn84vs7p3uyej3pfcjf4uk0xw95xra0t9pndpsrhary4
+    encrypted_regex: ^(data|stringData)$
+    lastmodified: "2026-12-14T23:50:43Z"
+    mac: ENC[AES256_GCM,data:ItQuEhoORnbP4pJcAL0woQN2btWTta2WRXkAg5cr59bge2DaFY/ReoIzzvXuAvAu6TAWHkJ0kR5ahx9doaCBbR3ikPI+9MeRXKbGQBjFyYjFP/qjKXuT4/gjNCK5yhQIQ55ETb4mhhbF6n1JGTqyuDWIO/vQzhT1eYp9rdU2fhk=,iv:ZfmPP8ZeIHN8k0fJqcToCHvY2M7sMYm6liG8pKUD47I=,tag:PmgG6nW7yyDhZ3BY01VG+g==,type:str]
+    version: 3.13.3

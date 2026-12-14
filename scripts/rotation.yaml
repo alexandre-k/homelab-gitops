@@ -170,6 +170,88 @@ groups:
     targets:
       - {file: apps/matrix/postmoogle-secret.sops.yaml, key: data-secret}
 
+  mautrix-whatsapp-as-token:
+    description: >-
+      mautrix-whatsapp appservice as_token (bridge -> homeserver). Reloader restarts the bridge, whose
+      sync-appservice init step re-registers it with continuwuity (apps/matrix/bridge-init.yaml).
+    auto: true
+    generator: {type: random, length: 64, charset: alnum}
+    targets:
+      - {file: apps/matrix/mautrix-whatsapp-appservice.sops.yaml, key: as_token}
+
+  mautrix-whatsapp-hs-token:
+    description: >-
+      mautrix-whatsapp appservice hs_token (homeserver -> bridge). Reloader restarts the bridge, whose
+      sync-appservice init step re-registers it with continuwuity (apps/matrix/bridge-init.yaml).
+    auto: true
+    generator: {type: random, length: 64, charset: alnum}
+    targets:
+      - {file: apps/matrix/mautrix-whatsapp-appservice.sops.yaml, key: hs_token}
+
+  mautrix-linkedin-as-token:
+    description: >-
+      mautrix-linkedin appservice as_token (bridge -> homeserver). Reloader restarts the bridge, whose
+      sync-appservice init step re-registers it with continuwuity (apps/matrix/bridge-init.yaml).
+    auto: true
+    generator: {type: random, length: 64, charset: alnum}
+    targets:
+      - {file: apps/matrix/mautrix-linkedin-appservice.sops.yaml, key: as_token}
+
+  mautrix-linkedin-hs-token:
+    description: >-
+      mautrix-linkedin appservice hs_token (homeserver -> bridge). Reloader restarts the bridge, whose
+      sync-appservice init step re-registers it with continuwuity (apps/matrix/bridge-init.yaml).
+    auto: true
+    generator: {type: random, length: 64, charset: alnum}
+    targets:
+      - {file: apps/matrix/mautrix-linkedin-appservice.sops.yaml, key: hs_token}
+
+  mautrix-signal-as-token:
+    description: >-
+      mautrix-signal appservice as_token (bridge -> homeserver). Reloader restarts the bridge, whose
+      sync-appservice init step re-registers it with continuwuity (apps/matrix/bridge-init.yaml).
+    auto: true
+    generator: {type: random, length: 64, charset: alnum}
+    targets:
+      - {file: apps/matrix/mautrix-signal-appservice.sops.yaml, key: as_token}
+
+  mautrix-signal-hs-token:
+    description: >-
+      mautrix-signal appservice hs_token (homeserver -> bridge). Reloader restarts the bridge, whose
+      sync-appservice init step re-registers it with continuwuity (apps/matrix/bridge-init.yaml).
+    auto: true
+    generator: {type: random, length: 64, charset: alnum}
+    targets:
+      - {file: apps/matrix/mautrix-signal-appservice.sops.yaml, key: hs_token}
+
+  mautrix-telegram-as-token:
+    description: >-
+      mautrix-telegram appservice as_token (bridge -> homeserver). Reloader restarts the bridge, whose
+      sync-appservice init step re-registers it with continuwuity (apps/matrix/bridge-init.yaml).
+    auto: true
+    generator: {type: random, length: 64, charset: alnum}
+    targets:
+      - {file: apps/matrix/mautrix-telegram-appservice.sops.yaml, key: as_token}
+
+  mautrix-telegram-hs-token:
+    description: >-
+      mautrix-telegram appservice hs_token (homeserver -> bridge). Reloader restarts the bridge, whose
+      sync-appservice init step re-registers it with continuwuity (apps/matrix/bridge-init.yaml).
+    auto: true
+    generator: {type: random, length: 64, charset: alnum}
+    targets:
+      - {file: apps/matrix/mautrix-telegram-appservice.sops.yaml, key: hs_token}
+
+  matrix-bridge-registrar:
+    description: >-
+      Password of @bridge-registrar, the admin bot the bridges use to register themselves.
+      Change it on the homeserver first (`!admin users reset-password bridge-registrar <new>` in
+      #admins), then put the same value here.
+    auto: false
+    generator: {type: manual}
+    targets:
+      - {file: apps/matrix/matrix-bridge-registrar.sops.yaml, key: password}
+
   mautrix-telegram-api:
     description: >-
       Telegram API app hash of the mautrix-telegram bridge (my.telegram.org/apps). Telegram
@@ -473,6 +555,7 @@ groups:
 
 # Keys stored in SOPS files that are configuration, not credentials.
 not_secret:
+  - {file: apps/matrix/matrix-bridge-registrar.sops.yaml, keys: [username]}
   - {file: apps/matrix/mautrix-telegram-secrets.sops.yaml, keys: [api_id]}
   - {file: apps/forgejo/secret.sops.yaml, keys: [username, email]}
   - {file: apps/hermes-agent/secret.sops.yaml, keys: [HERMES_DASHBOARD_BASIC_AUTH_USERNAME]}
