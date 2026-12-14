@@ -49,10 +49,9 @@ spec:
         service: http://vaultwarden.vaultwarden.svc.cluster.local:80
       - hostname: immich.packetwraith.site
         service: http://immich-server.immich.svc.cluster.local:2283
-      - hostname: fulcrum.packetwraith.site
-        service: http://fulcrum-fulcrum.fulcrum.svc.cluster.local:8080
-      - hostname: electrum.packetwraith.site
-        service: tcp://fulcrum-fulcrum.fulcrum.svc.cluster.local:50001
+      # fulcrum.packetwraith.site (stats) and electrum.packetwraith.site (Electrum TCP) were
+      # removed: Fulcrum is a private backend. Its stats stay on http://fulcrum.home.arpa and
+      # apps/fulcrum/networkpolicy.yaml refuses the tunnel. Never route the admin port 8000.
       - hostname: attest-gate.packetwraith.site
         edge: true   # via Traefik: access logs feed sec-sentinel
         service: http://attest-gate.firebase.svc.cluster.local:80

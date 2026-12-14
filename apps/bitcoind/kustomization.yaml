@@ -5,3 +5,4 @@ resources:
 - helmrelease.yaml
 - namespace.yaml
 - ingress-lan.yaml
+- networkpolicy.yaml

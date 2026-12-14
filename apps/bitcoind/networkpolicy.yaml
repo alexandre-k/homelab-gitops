@@ -1,0 +1,82 @@
+# Zero-trust: deny all, then allow
+#   ingress  :8332 RPC + REST from Fulcrum, liana-web, BTCPay's NBXplorer and Traefik
+#            (bitcoind.home.arpa, ingress-lan.yaml) only. REST has no auth and the shared `bitcoin` RPC user is
+#            unrestricted, so no other pod may reach it;
+#            :3000 metrics from monitoring (Prometheus).
+#            :8333 P2P from NBXplorer only (it follows new blocks over P2P). The Tor sidecar
+#            reaches it on localhost, which NetworkPolicy does not filter. If apps/tailnet
+#            comes back, allow its proxy here.
+#   egress   DNS; any public address, any port (clearnet peers on 8333 and Tor relays,
+#            whose ports vary). Nothing in the cluster or on the LAN.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  namespace: bitcoind
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: bitcoind
+  namespace: bitcoind
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: bitcoind
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: fulcrum
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: fulcrum
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: liana-web
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: liana-web
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+      ports:
+        - {protocol: TCP, port: 8332}
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: btcpay
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: nbxplorer
+      ports:
+        - {protocol: TCP, port: 8332}
+        - {protocol: TCP, port: 8333}
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+      ports:
+        - {protocol: TCP, port: 3000}
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16]
