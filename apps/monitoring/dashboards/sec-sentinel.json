@@ -5,10 +5,10 @@
     "security",
     "sec-sentinel"
   ],
-  "description": "Quick security overview: verdict, who/when/what for Vaultwarden and web access, hacker/scanner patterns, Tetragon pod activity, errors, and raw logs.",
+  "description": "Quick security & traffic overview: anything wrong, suspicious traffic notifications, Trivy vulnerabilities, bitcoind peers (who/how/why), billing customers, trailgraph & public app users, Vaultwarden, Traefik patterns, and Tetragon.",
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 3,
+  "version": 4,
   "editable": true,
   "graphTooltip": 1,
   "refresh": "1m",
@@ -59,6 +59,17 @@
           "value": ""
         },
         "options": []
+      },
+      {
+        "type": "datasource",
+        "name": "infinity_datasource",
+        "label": "Bitcoind peers API",
+        "query": "yesoreyeram-infinity-datasource",
+        "refresh": 1,
+        "hide": 0,
+        "includeAll": false,
+        "multi": false,
+        "options": []
       }
     ]
   },
@@ -98,6 +109,30 @@
         "name": "Quarantines and emergency stops",
         "expr": "{k8s_namespace_name=\"security\", k8s_container_name=\"sec-sentinel\"} |~ `\"level\":\"(quarantine|emergency-stop)\"`",
         "titleFormat": "sec-sentinel action"
+      },
+      {
+        "datasource": {
+          "type": "loki",
+          "uid": "loki"
+        },
+        "enable": true,
+        "iconColor": "orange",
+        "name": "Web probe / scanner hits",
+        "expr": "{k8s_namespace_name=\"kube-system\", k8s_container_name=\"traefik\"} |= \"RequestHost\" | json host=\"RequestHost\", path=\"RequestPath\", method=\"RequestMethod\", status=\"DownstreamStatus\", client=\"ClientHost\" | regexp `(?i)\"request_cf-connecting-ip\":\"(?P<cfip>[^\"]+)\"` | regexp `(?i)\"request_cf-ipcountry\":\"(?P<country>[^\"]+)\"` | label_format ip=`{{ if .cfip }}{{ .cfip }}{{ else }}{{ .client }}{{ end }}` | path=~`(/\\.env|/\\.git|/wp-login|/wp-admin|/xmlrpc|/phpmyadmin|/actuator|/server-status|/\\.aws|/cgi-bin|/boaform|/vendor/phpunit|/config\\.|/backup|\\.\\.).*`",
+        "textFormat": "{{ip}} ({{country}}) -> {{host}}{{path}}",
+        "titleFormat": "Scanner / probe"
+      },
+      {
+        "datasource": {
+          "type": "loki",
+          "uid": "loki"
+        },
+        "enable": true,
+        "iconColor": "yellow",
+        "name": "5xx traffic spike",
+        "expr": "{k8s_namespace_name=\"kube-system\", k8s_container_name=\"traefik\"} |= \"RequestHost\" | json host=\"RequestHost\", path=\"RequestPath\", method=\"RequestMethod\", status=\"DownstreamStatus\", client=\"ClientHost\" | regexp `(?i)\"request_cf-connecting-ip\":\"(?P<cfip>[^\"]+)\"` | regexp `(?i)\"request_cf-ipcountry\":\"(?P<country>[^\"]+)\"` | label_format ip=`{{ if .cfip }}{{ .cfip }}{{ else }}{{ .client }}{{ end }}` | status >= 500",
+        "textFormat": "{{status}} {{host}}{{path}} ({{ip}})",
+        "titleFormat": "5xx error"
       }
     ]
   },
@@ -105,7 +140,7 @@
     {
       "type": "row",
       "id": 1,
-      "title": "At a glance (selected time range)",
+      "title": "At a glance \u2014 anything wrong? (selected time range)",
       "collapsed": false,
       "gridPos": {
         "x": 0,
@@ -127,7 +162,7 @@
       "gridPos": {
         "x": 0,
         "y": 1,
-        "w": 6,
+        "w": 5,
         "h": 4
       },
       "targets": [
@@ -202,6 +237,91 @@
     },
     {
       "type": "stat",
+      "id": 51,
+      "title": "Traffic status",
+      "description": "SUSPICIOUS when probe/scanner hits > 0 or 5xx errors >= 10. Normal when 0 probes and low 5xx.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 5,
+        "y": 1,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "A",
+          "expr": "(sum(count_over_time({k8s_namespace_name=\"kube-system\", k8s_container_name=\"traefik\"} |= \"RequestHost\" | json host=\"RequestHost\", path=\"RequestPath\", method=\"RequestMethod\", status=\"DownstreamStatus\", client=\"ClientHost\" | regexp `(?i)\"request_cf-connecting-ip\":\"(?P<cfip>[^\"]+)\"` | regexp `(?i)\"request_cf-ipcountry\":\"(?P<country>[^\"]+)\"` | label_format ip=`{{ if .cfip }}{{ .cfip }}{{ else }}{{ .client }}{{ end }}` | path=~`(/\\.env|/\\.git|/wp-login|/wp-admin|/xmlrpc|/phpmyadmin|/actuator|/server-status|/\\.aws|/cgi-bin|/boaform|/vendor/phpunit|/config\\.|/backup|\\.\\.).*` [$__range])) or vector(0)) + ((sum(count_over_time({k8s_namespace_name=\"kube-system\", k8s_container_name=\"traefik\"} |= \"RequestHost\" | json host=\"RequestHost\", path=\"RequestPath\", method=\"RequestMethod\", status=\"DownstreamStatus\", client=\"ClientHost\" | regexp `(?i)\"request_cf-connecting-ip\":\"(?P<cfip>[^\"]+)\"` | regexp `(?i)\"request_cf-ipcountry\":\"(?P<country>[^\"]+)\"` | label_format ip=`{{ if .cfip }}{{ .cfip }}{{ else }}{{ .client }}{{ end }}` | status >= 500 [$__range])) or vector(0)) >= bool 10)",
+          "queryType": "instant"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "0",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Normal",
+                  "color": "green"
+                }
+              }
+            },
+            {
+              "type": "range",
+              "options": {
+                "from": 1,
+                "to": 1000000000.0,
+                "result": {
+                  "text": "SUSPICIOUS",
+                  "color": "red"
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "type": "stat",
       "id": 3,
       "title": "Critical alerts",
       "description": "Shell in an app, unexpected outbound connection, sensitive file read, Vaultwarden admin access. Sent to your phone.",
@@ -210,7 +330,7 @@
         "uid": "loki"
       },
       "gridPos": {
-        "x": 6,
+        "x": 9,
         "y": 1,
         "w": 3,
         "h": 4
@@ -274,7 +394,7 @@
         "uid": "loki"
       },
       "gridPos": {
-        "x": 9,
+        "x": 12,
         "y": 1,
         "w": 3,
         "h": 4
@@ -330,73 +450,9 @@
     },
     {
       "type": "stat",
-      "id": 5,
-      "title": "Warnings",
-      "description": "Path scans and 5xx spikes. Not sent to your phone.",
-      "datasource": {
-        "type": "loki",
-        "uid": "loki"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 1,
-        "w": 3,
-        "h": 4
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "loki",
-            "uid": "loki"
-          },
-          "refId": "A",
-          "expr": "sum(count_over_time({k8s_namespace_name=\"security\", k8s_container_name=\"sec-sentinel\"} |= `\"level\":\"alert\"` | json | severity=\"warning\" [$__range]))",
-          "queryType": "instant"
-        }
-      ],
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "colorMode": "background",
-        "graphMode": "none",
-        "textMode": "value",
-        "justifyMode": "center"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "none",
-          "noValue": "0",
-          "mappings": [],
-          "color": {
-            "mode": "thresholds"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              },
-              {
-                "color": "yellow",
-                "value": 1
-              }
-            ]
-          }
-        },
-        "overrides": []
-      }
-    },
-    {
-      "type": "stat",
-      "id": 7,
-      "title": "Pod restarts",
-      "description": "Container restarts across the cluster. Details in Errors and issues.",
+      "id": 52,
+      "title": "Critical CVEs",
+      "description": "Total Critical CVEs across cluster container images (Trivy Operator).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -414,9 +470,8 @@
             "uid": "prometheus"
           },
           "refId": "A",
-          "expr": "sum(increase(kube_pod_container_status_restarts_total[$__range])) or vector(0)",
-          "instant": true,
-          "range": false
+          "expr": "sum(trivy_image_vulnerabilities{severity=\"Critical\"}) or vector(0)",
+          "instant": true
         }
       ],
       "options": {
@@ -450,6 +505,10 @@
               {
                 "color": "orange",
                 "value": 1
+              },
+              {
+                "color": "red",
+                "value": 10
               }
             ]
           }
@@ -459,12 +518,12 @@
     },
     {
       "type": "stat",
-      "id": 8,
-      "title": "Watcher errors",
-      "description": "sec-sentinel's own problems: Loki unreachable, alert delivery failed. While these happen, it may miss attacks.",
+      "id": 7,
+      "title": "Pod restarts",
+      "description": "Container restarts across the cluster. Details in Errors and issues.",
       "datasource": {
-        "type": "loki",
-        "uid": "loki"
+        "type": "prometheus",
+        "uid": "prometheus"
       },
       "gridPos": {
         "x": 18,
@@ -475,12 +534,13 @@
       "targets": [
         {
           "datasource": {
-            "type": "loki",
-            "uid": "loki"
+            "type": "prometheus",
+            "uid": "prometheus"
           },
           "refId": "A",
-          "expr": "sum(count_over_time({k8s_namespace_name=\"security\", k8s_container_name=\"sec-sentinel\"} |~ `\"level\":\"(warn|error)\"` [$__range]))",
-          "queryType": "instant"
+          "expr": "sum(increase(kube_pod_container_status_restarts_total[$__range])) or vector(0)",
+          "instant": true,
+          "range": false
         }
       ],
       "options": {
@@ -984,7 +1044,7 @@
     {
       "type": "row",
       "id": 9,
-      "title": "Possible attacks (sec-sentinel alerts)",
+      "title": "Possible attacks & suspicious traffic alerts (sec-sentinel)",
       "collapsed": false,
       "gridPos": {
         "x": 0,
@@ -1007,7 +1067,7 @@
         "x": 0,
         "y": 10,
         "w": 16,
-        "h": 10
+        "h": 9
       },
       "targets": [
         {
@@ -1043,7 +1103,7 @@
         "x": 16,
         "y": 10,
         "w": 8,
-        "h": 10
+        "h": 9
       },
       "targets": [
         {
@@ -1149,7 +1209,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 20,
+        "y": 19,
         "w": 16,
         "h": 7
       },
@@ -1202,7 +1262,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 20,
+        "y": 19,
         "w": 8,
         "h": 7
       },
@@ -1229,12 +1289,849 @@
     },
     {
       "type": "row",
+      "id": 53,
+      "title": "What may be vulnerable (Trivy CVEs, misconfigurations & risky RBAC)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 26,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "type": "table",
+      "id": 54,
+      "title": "Most vulnerable images (Critical & High CVEs)",
+      "description": "Images currently running in the cluster with Critical or High vulnerabilities.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 27,
+        "w": 10,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "topk(20, sum by (namespace, image_repository, image_tag, severity) (trivy_image_vulnerabilities{severity=~\"Critical|High\"}) > 0)",
+          "format": "table",
+          "instant": true
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "namespace": "Namespace",
+              "image_repository": "Image",
+              "image_tag": "Tag",
+              "severity": "Severity",
+              "Value": "CVEs"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "CVEs",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "inspect": false
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "type": "table",
+      "id": 55,
+      "title": "Config audit & risky RBAC findings",
+      "description": "Critical & High Kubernetes misconfigurations and RBAC permissions.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 10,
+        "y": 27,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "topk(20, sum by (namespace, name, severity) (trivy_resource_configaudits{severity=~\"Critical|High\"} > 0 or trivy_role_rbacassessments{severity=~\"Critical|High\"} > 0))",
+          "format": "table",
+          "instant": true
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "namespace": "Namespace",
+              "name": "Resource",
+              "severity": "Severity",
+              "Value": "Findings"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Findings",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "inspect": false
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "type": "timeseries",
+      "id": 56,
+      "title": "Cluster CVEs by severity over time",
+      "description": "Trend of Critical, High, Medium, and Low CVEs across deployed images.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 27,
+        "w": 6,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "legendFormat": "{{severity}}",
+          "expr": "sum by (severity) (trivy_image_vulnerabilities)"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 15,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "showPoints": "never"
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "type": "row",
+      "id": 57,
+      "title": "bitcoind \u2014 Who connected, how & why (peer-observer)",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 35,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "type": "timeseries",
+      "id": 58,
+      "title": "Bitcoin P2P connections (in / out / total)",
+      "description": "Inbound = peers connecting to you; Outbound = peers your node chose.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 36,
+        "w": 8,
+        "h": 9
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "legendFormat": "Total",
+          "expr": "peerobserver_rpc_networkinfo_connections"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "B",
+          "legendFormat": "Inbound (who found you)",
+          "expr": "peerobserver_rpc_networkinfo_connections_in"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "C",
+          "legendFormat": "Outbound (chosen)",
+          "expr": "peerobserver_rpc_networkinfo_connections_out"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 15,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "showPoints": "never"
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "type": "table",
+      "id": 59,
+      "title": "Connected peers \u2014 who, how & why",
+      "description": "Live peers from peer-observer peers-api: addr (who), inbound/connection_type/network (how), subversion/servicesnames/permissions (why & capabilities), GeoIP org & country.",
+      "datasource": {
+        "type": "yesoreyeram-infinity-datasource",
+        "uid": "${infinity_datasource}"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 36,
+        "w": 16,
+        "h": 9
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "${infinity_datasource}"
+          },
+          "refId": "A",
+          "type": "json",
+          "source": "url",
+          "format": "table",
+          "parser": "backend",
+          "root_selector": "",
+          "url": "http://peer-observer-peer-observer-peers-api.bitcoind.svc.cluster.local:8080/peers.json",
+          "url_options": {
+            "method": "GET",
+            "data": ""
+          },
+          "columns": [],
+          "filters": []
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "addr_processed": true,
+              "addr_rate_limited": true,
+              "addr_relay_enabled": true,
+              "bip152_highbandwidth_from": true,
+              "bip152_highbandwidth_to": true,
+              "last_block": true,
+              "last_send": true,
+              "last_recv": true,
+              "last_transaction": true,
+              "minfeefilter": true,
+              "startingheight": true,
+              "synced_blocks": true,
+              "synced_headers": true,
+              "addr_local": true,
+              "services": true,
+              "geo_city": true,
+              "geo_isp": true,
+              "geo_lat": true,
+              "geo_lon": true
+            },
+            "renameByName": {
+              "addr": "Peer (Who)",
+              "inbound": "Inbound?",
+              "connection_type": "How (Type)",
+              "network": "Network",
+              "subversion": "Client",
+              "servicesnames": "Why (Services)",
+              "geo_country": "Country",
+              "geo_org": "Org / ISP",
+              "bytesrecv": "Recv (B)",
+              "bytessent": "Sent (B)"
+            },
+            "indexByName": {}
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Recv (B)",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "inspect": false
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "type": "row",
+      "id": 60,
+      "title": "billing (pay.packetwraith.site) \u2014 Customers, what they do & why",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 45,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "type": "timeseries",
+      "id": 61,
+      "title": "Billing customer actions over time",
+      "description": "Signups, logins, API key creation, top-ups, and BTCPay webhooks on pay.packetwraith.site.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 46,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "A",
+          "legendFormat": "{{action}}",
+          "expr": "sum by (action) (count_over_time({k8s_namespace_name=\"kube-system\", k8s_container_name=\"traefik\"} |= \"RequestHost\" | json host=\"RequestHost\", path=\"RequestPath\", method=\"RequestMethod\", status=\"DownstreamStatus\", client=\"ClientHost\" | regexp `(?i)\"request_cf-connecting-ip\":\"(?P<cfip>[^\"]+)\"` | regexp `(?i)\"request_cf-ipcountry\":\"(?P<country>[^\"]+)\"` | label_format ip=`{{ if .cfip }}{{ .cfip }}{{ else }}{{ .client }}{{ end }}` | host=\"pay.packetwraith.site\" | label_format action=`{{ if contains \"/accounts\" .path }}Signup{{ else if contains \"/login\" .path }}Login{{ else if contains \"/keys\" .path }}API Keys{{ else if contains \"/topups\" .path }}Top-ups{{ else if contains \"/webhooks/btcpay\" .path }}BTCPay Webhook{{ else if contains \"/me\" .path }}Account View/Delete{{ else }}Portal / Static{{ end }}` [$__interval]))"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 70,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            },
+            "showPoints": "never"
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "type": "table",
+      "id": 62,
+      "title": "Billing customers \u2014 who, what & status",
+      "description": "Customer IPs, countries, endpoints called, and HTTP status on pay.packetwraith.site.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 46,
+        "w": 10,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "A",
+          "expr": "topk(20, sum by (ip, country, method, path, status) (count_over_time({k8s_namespace_name=\"kube-system\", k8s_container_name=\"traefik\"} |= \"RequestHost\" | json host=\"RequestHost\", path=\"RequestPath\", method=\"RequestMethod\", status=\"DownstreamStatus\", client=\"ClientHost\" | regexp `(?i)\"request_cf-connecting-ip\":\"(?P<cfip>[^\"]+)\"` | regexp `(?i)\"request_cf-ipcountry\":\"(?P<country>[^\"]+)\"` | label_format ip=`{{ if .cfip }}{{ .cfip }}{{ else }}{{ .client }}{{ end }}` | host=\"pay.packetwraith.site\" | path!~\"^/(assets|static|favicon).*\" [$__range])))",
+          "queryType": "instant"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "ip": "Customer IP",
+              "country": "Country",
+              "method": "Method",
+              "path": "Endpoint (What)",
+              "status": "Status",
+              "Value": "Count"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Count",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "inspect": false
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "type": "table",
+      "id": 63,
+      "title": "Billing refused / suspicious calls (4xx/5xx)",
+      "description": "Failed logins, unauthorized API calls, or probing against pay.packetwraith.site.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 46,
+        "w": 6,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "A",
+          "expr": "topk(15, sum by (ip, country, path, status) (count_over_time({k8s_namespace_name=\"kube-system\", k8s_container_name=\"traefik\"} |= \"RequestHost\" | json host=\"RequestHost\", path=\"RequestPath\", method=\"RequestMethod\", status=\"DownstreamStatus\", client=\"ClientHost\" | regexp `(?i)\"request_cf-connecting-ip\":\"(?P<cfip>[^\"]+)\"` | regexp `(?i)\"request_cf-ipcountry\":\"(?P<country>[^\"]+)\"` | label_format ip=`{{ if .cfip }}{{ .cfip }}{{ else }}{{ .client }}{{ end }}` | host=\"pay.packetwraith.site\" | status >= 400 [$__range])))",
+          "queryType": "instant"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "ip": "IP",
+              "country": "Country",
+              "path": "Path",
+              "status": "Status",
+              "Value": "Count"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Count",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "inspect": false
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "type": "row",
+      "id": 64,
+      "title": "trailgraph & public apps (liana, llm-gateway, attest-gate) \u2014 Users & what they used",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 54,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "type": "table",
+      "id": 65,
+      "title": "trailgraph \u2014 Users (who & User-Agent)",
+      "description": "Visitors to trailgraph.packetwraith.site by IP, country, and browser/tool.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 55,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "A",
+          "expr": "topk(15, sum by (ip, country, ua) (count_over_time({k8s_namespace_name=\"kube-system\", k8s_container_name=\"traefik\"} |= \"RequestHost\" | json host=\"RequestHost\", path=\"RequestPath\", method=\"RequestMethod\", status=\"DownstreamStatus\", client=\"ClientHost\" | regexp `(?i)\"request_cf-connecting-ip\":\"(?P<cfip>[^\"]+)\"` | regexp `(?i)\"request_cf-ipcountry\":\"(?P<country>[^\"]+)\"` | label_format ip=`{{ if .cfip }}{{ .cfip }}{{ else }}{{ .client }}{{ end }}` | host=\"trailgraph.packetwraith.site\" | regexp `(?i)\"request_user-agent\":\"(?P<ua>[^\"]*)\"` [$__range])))",
+          "queryType": "instant"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "ip": "User IP",
+              "country": "Country",
+              "ua": "User-Agent",
+              "Value": "Requests"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Requests",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "inspect": false
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "type": "table",
+      "id": 66,
+      "title": "trailgraph \u2014 What they used (endpoints)",
+      "description": "Endpoints and HTTP status codes called on trailgraph.packetwraith.site.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 55,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "A",
+          "expr": "topk(15, sum by (method, path, status, ip) (count_over_time({k8s_namespace_name=\"kube-system\", k8s_container_name=\"traefik\"} |= \"RequestHost\" | json host=\"RequestHost\", path=\"RequestPath\", method=\"RequestMethod\", status=\"DownstreamStatus\", client=\"ClientHost\" | regexp `(?i)\"request_cf-connecting-ip\":\"(?P<cfip>[^\"]+)\"` | regexp `(?i)\"request_cf-ipcountry\":\"(?P<country>[^\"]+)\"` | label_format ip=`{{ if .cfip }}{{ .cfip }}{{ else }}{{ .client }}{{ end }}` | host=\"trailgraph.packetwraith.site\" [$__range])))",
+          "queryType": "instant"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "method": "Method",
+              "path": "Path (What)",
+              "status": "Status",
+              "ip": "User IP",
+              "Value": "Count"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Count",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "inspect": false
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "type": "table",
+      "id": 67,
+      "title": "Other public apps (liana, llm, attest-gate) \u2014 Who & what",
+      "description": "Access across liana.packetwraith.site, llm.packetwraith.site, and attest-gate.packetwraith.site.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 55,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "A",
+          "expr": "topk(20, sum by (host, method, path, status, ip, country) (count_over_time({k8s_namespace_name=\"kube-system\", k8s_container_name=\"traefik\"} |= \"RequestHost\" | json host=\"RequestHost\", path=\"RequestPath\", method=\"RequestMethod\", status=\"DownstreamStatus\", client=\"ClientHost\" | regexp `(?i)\"request_cf-connecting-ip\":\"(?P<cfip>[^\"]+)\"` | regexp `(?i)\"request_cf-ipcountry\":\"(?P<country>[^\"]+)\"` | label_format ip=`{{ if .cfip }}{{ .cfip }}{{ else }}{{ .client }}{{ end }}` | host=~\"liana\\.packetwraith\\.site|llm\\.packetwraith\\.site|attest-gate\\.packetwraith\\.site\" [$__range])))",
+          "queryType": "instant"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "host": "App",
+              "method": "Method",
+              "path": "Path",
+              "status": "Status",
+              "ip": "IP",
+              "country": "Country",
+              "Value": "Count"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Count",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "inspect": false
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "type": "row",
       "id": 18,
       "title": "Vaultwarden access (who & when)",
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 27,
+        "y": 63,
         "w": 24,
         "h": 1
       },
@@ -1251,7 +2148,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 28,
+        "y": 64,
         "w": 12,
         "h": 8
       },
@@ -1370,7 +2267,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 28,
+        "y": 64,
         "w": 6,
         "h": 8
       },
@@ -1439,7 +2336,7 @@
       },
       "gridPos": {
         "x": 18,
-        "y": 28,
+        "y": 64,
         "w": 6,
         "h": 8
       },
@@ -1507,9 +2404,9 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 36,
+        "y": 72,
         "w": 24,
-        "h": 8
+        "h": 7
       },
       "targets": [
         {
@@ -1535,11 +2432,11 @@
     {
       "type": "row",
       "id": 21,
-      "title": "Web access, who/what & hacker patterns (Traefik)",
+      "title": "All web traffic, issues & hacker patterns (Traefik)",
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 44,
+        "y": 79,
         "w": 24,
         "h": 1
       },
@@ -1556,7 +2453,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 45,
+        "y": 80,
         "w": 8,
         "h": 8
       },
@@ -1670,7 +2567,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 45,
+        "y": 80,
         "w": 8,
         "h": 8
       },
@@ -1724,7 +2621,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 45,
+        "y": 80,
         "w": 8,
         "h": 8
       },
@@ -1787,7 +2684,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 53,
+        "y": 88,
         "w": 8,
         "h": 9
       },
@@ -1857,7 +2754,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 53,
+        "y": 88,
         "w": 8,
         "h": 9
       },
@@ -1966,7 +2863,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 53,
+        "y": 88,
         "w": 8,
         "h": 9
       },
@@ -2035,7 +2932,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 62,
+        "y": 97,
         "w": 8,
         "h": 9
       },
@@ -2145,7 +3042,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 62,
+        "y": 97,
         "w": 8,
         "h": 9
       },
@@ -2217,7 +3114,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 62,
+        "y": 97,
         "w": 8,
         "h": 9
       },
@@ -2288,7 +3185,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 71,
+        "y": 106,
         "w": 8,
         "h": 9
       },
@@ -2341,7 +3238,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 71,
+        "y": 106,
         "w": 16,
         "h": 9
       },
@@ -2374,7 +3271,7 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 80,
+        "y": 115,
         "w": 24,
         "h": 1
       },
@@ -2391,9 +3288,9 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 81,
+        "y": 116,
         "w": 8,
-        "h": 10
+        "h": 9
       },
       "targets": [
         {
@@ -2462,9 +3359,9 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 81,
+        "y": 116,
         "w": 8,
-        "h": 10
+        "h": 9
       },
       "targets": [
         {
@@ -2532,9 +3429,9 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 81,
+        "y": 116,
         "w": 8,
-        "h": 10
+        "h": 9
       },
       "targets": [
         {
@@ -2633,11 +3530,11 @@
     {
       "type": "row",
       "id": 27,
-      "title": "Errors and issues",
+      "title": "Cluster errors and pod issues",
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 91,
+        "y": 125,
         "w": 24,
         "h": 1
       },
@@ -2654,9 +3551,9 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 92,
+        "y": 126,
         "w": 8,
-        "h": 9
+        "h": 8
       },
       "targets": [
         {
@@ -2764,9 +3661,9 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 92,
+        "y": 126,
         "w": 8,
-        "h": 9
+        "h": 8
       },
       "targets": [
         {
@@ -2875,9 +3772,9 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 92,
+        "y": 126,
         "w": 8,
-        "h": 9
+        "h": 8
       },
       "targets": [
         {
@@ -2928,9 +3825,9 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 101,
+        "y": 134,
         "w": 24,
-        "h": 9
+        "h": 8
       },
       "targets": [
         {
@@ -2956,11 +3853,11 @@
     {
       "type": "row",
       "id": 32,
-      "title": "Is the watcher working?",
+      "title": "Is sec-sentinel working?",
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 110,
+        "y": 142,
         "w": 24,
         "h": 1
       },
@@ -2977,9 +3874,9 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 111,
+        "y": 143,
         "w": 12,
-        "h": 8
+        "h": 7
       },
       "targets": [
         {
@@ -3050,9 +3947,9 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 111,
+        "y": 143,
         "w": 12,
-        "h": 8
+        "h": 7
       },
       "targets": [
         {
@@ -3078,51 +3975,52 @@
     {
       "type": "row",
       "id": 35,
-      "title": "Search all collected logs",
-      "collapsed": false,
+      "title": "Search all collected logs (expand to query)",
+      "collapsed": true,
       "gridPos": {
         "x": 0,
-        "y": 119,
+        "y": 150,
         "w": 24,
         "h": 1
       },
-      "panels": []
-    },
-    {
-      "type": "logs",
-      "id": 36,
-      "title": "Logs: namespace $namespace, containing \"$search\"",
-      "description": "Pick namespaces and type a word at the top of the dashboard (an IP, a user, a path).",
-      "datasource": {
-        "type": "loki",
-        "uid": "loki"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 120,
-        "w": 24,
-        "h": 14
-      },
-      "targets": [
+      "panels": [
         {
+          "type": "logs",
+          "id": 36,
+          "title": "Logs: namespace $namespace, containing \"$search\"",
+          "description": "Pick namespaces and type a word at the top of the dashboard (an IP, a user, a path).",
           "datasource": {
             "type": "loki",
             "uid": "loki"
           },
-          "refId": "A",
-          "expr": "{k8s_namespace_name=~\"$namespace\"} |~ `(?i)$search`",
-          "queryType": "range"
+          "gridPos": {
+            "x": 0,
+            "y": 151,
+            "w": 24,
+            "h": 14
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "loki",
+                "uid": "loki"
+              },
+              "refId": "A",
+              "expr": "{k8s_namespace_name=~\"$namespace\"} |~ `(?i)$search`",
+              "queryType": "range"
+            }
+          ],
+          "options": {
+            "showTime": true,
+            "wrapLogMessage": true,
+            "sortOrder": "Descending",
+            "enableLogDetails": true,
+            "dedupStrategy": "none",
+            "prettifyLogMessage": false,
+            "showLabels": false
+          }
         }
-      ],
-      "options": {
-        "showTime": true,
-        "wrapLogMessage": true,
-        "sortOrder": "Descending",
-        "enableLogDetails": true,
-        "dedupStrategy": "none",
-        "prettifyLogMessage": false,
-        "showLabels": false
-      }
+      ]
     }
   ]
 }
