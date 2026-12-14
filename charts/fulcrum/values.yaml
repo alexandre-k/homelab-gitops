@@ -26,7 +26,7 @@ fulcrum:
     # Fulcrum as of writing this chart, so this needs a bit of manual setup
     # once we know the real field names it returns.
     enabled: true
-    port: 8081
+    port: 8080
   # Extra raw lines appended to fulcrum.conf, e.g.:
   # extraConfig:
   #   - "worker_threads=4"

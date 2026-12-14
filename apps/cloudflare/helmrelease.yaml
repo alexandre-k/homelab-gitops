@@ -50,7 +50,7 @@ spec:
       - hostname: immich.packetwraith.site
         service: http://immich-server.immich.svc.cluster.local:2283
       - hostname: fulcrum.packetwraith.site
-        service: http://fulcrum-fulcrum.fulcrum.svc.cluster.local:8081
+        service: http://fulcrum-fulcrum.fulcrum.svc.cluster.local:8080
       - hostname: electrum.packetwraith.site
         service: tcp://fulcrum-fulcrum.fulcrum.svc.cluster.local:50001
       - hostname: attest-gate.packetwraith.site

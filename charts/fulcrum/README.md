@@ -44,8 +44,8 @@ Unlike bitcoind, **there's no maintained Prometheus exporter for Fulcrum**. This
 **To finish the metrics wiring**, apply the upgrade, then inspect what stats actually returns:
 ```bash
 helm upgrade --install fulcrum ./fulcrum -n fulcrum -f values.yaml
-kubectl port-forward deploy/fulcrum-fulcrum -n fulcrum 8081:8081
-curl -s http://localhost:8081/stats | head -100
+kubectl port-forward deploy/fulcrum-fulcrum -n fulcrum 8080:8080
+curl -s http://localhost:8080/stats | head -100
 ```
 Paste that output back and I'll build an accurate `json_exporter` sidecar + `ServiceMonitor` + a hand-built Grafana dashboard from the real field names, rather than guessing at a schema.
 

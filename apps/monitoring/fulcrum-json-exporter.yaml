@@ -40,7 +40,7 @@ spec:
           release: monitoring
       targets:
         - name: fulcrum
-          url: http://fulcrum-fulcrum.fulcrum.svc.cluster.local:8081/stats
+          url: http://fulcrum-fulcrum.fulcrum.svc.cluster.local:8080/stats
     configuration:
       config: |
         modules:
