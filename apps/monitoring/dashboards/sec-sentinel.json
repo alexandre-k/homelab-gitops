@@ -5,10 +5,10 @@
     "security",
     "sec-sentinel"
   ],
-  "description": "Quick security & traffic overview: anything wrong, suspicious traffic notifications, Trivy vulnerabilities, bitcoind peers (who/how/why), billing customers, trailgraph & public app users, Vaultwarden, Traefik patterns, and Tetragon.",
+  "description": "Quick security & traffic overview: anything wrong, suspicious traffic notifications, Trivy vulnerabilities, bitcoind peers (who/how/why), billing customers, trailgraph & attest-gate users/completion/latency, Vaultwarden, Traefik patterns, and Tetragon.",
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 4,
+  "version": 5,
   "editable": true,
   "graphTooltip": 1,
   "refresh": "1m",
@@ -2054,8 +2054,8 @@
     {
       "type": "table",
       "id": 67,
-      "title": "Other public apps (liana, llm, attest-gate) \u2014 Who & what",
-      "description": "Access across liana.packetwraith.site, llm.packetwraith.site, and attest-gate.packetwraith.site.",
+      "title": "Other public apps (liana, llm-gateway) \u2014 Who & what",
+      "description": "Access across liana.packetwraith.site and llm.packetwraith.site.",
       "datasource": {
         "type": "loki",
         "uid": "loki"
@@ -2126,12 +2126,289 @@
     },
     {
       "type": "row",
+      "id": 68,
+      "title": "attest-gate (attest-gate.packetwraith.site) \u2014 Users, call completion & latency",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 63,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "type": "timeseries",
+      "id": 69,
+      "title": "Unique users per day (attest-gate)",
+      "description": "Distinct client IPs calling attest-gate.packetwraith.site per 24h window.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 64,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "A",
+          "legendFormat": "Unique users / day",
+          "expr": "count(count by (ip) (count_over_time({k8s_namespace_name=\"kube-system\", k8s_container_name=\"traefik\"} |= \"RequestHost\" | json host=\"RequestHost\", path=\"RequestPath\", method=\"RequestMethod\", status=\"DownstreamStatus\", client=\"ClientHost\", duration=\"Duration\" | host=\"attest-gate.packetwraith.site\" | regexp `(?i)\"request_cf-connecting-ip\":\"(?P<cfip>[^\"]+)\"` | regexp `(?i)\"request_cf-ipcountry\":\"(?P<country>[^\"]+)\"` | regexp `(?i)\"request_user-agent\":\"(?P<ua>[^\"]*)\"` | label_format ip=`{{ if .cfip }}{{ .cfip }}{{ else }}{{ .client }}{{ end }}` [1d])))"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 70,
+            "showPoints": "never"
+          },
+          "unit": "short",
+          "decimals": 0
+        },
+        "overrides": []
+      }
+    },
+    {
+      "type": "timeseries",
+      "id": 70,
+      "title": "Call completion by step & status",
+      "description": "Whether /v1/challenge and /v1/attest finished properly (2xx ok) vs rejected (4xx) or failed (5xx).",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 64,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "A",
+          "legendFormat": "{{step}} \u2014 {{result}}",
+          "expr": "sum by (step, result) (count_over_time({k8s_namespace_name=\"kube-system\", k8s_container_name=\"traefik\"} |= \"RequestHost\" | json host=\"RequestHost\", path=\"RequestPath\", method=\"RequestMethod\", status=\"DownstreamStatus\", client=\"ClientHost\", duration=\"Duration\" | host=\"attest-gate.packetwraith.site\" | regexp `(?i)\"request_cf-connecting-ip\":\"(?P<cfip>[^\"]+)\"` | regexp `(?i)\"request_cf-ipcountry\":\"(?P<country>[^\"]+)\"` | regexp `(?i)\"request_user-agent\":\"(?P<ua>[^\"]*)\"` | label_format ip=`{{ if .cfip }}{{ .cfip }}{{ else }}{{ .client }}{{ end }}` | label_format step=`{{ if contains \"challenge\" .path }}/v1/challenge{{ else if contains \"attest\" .path }}/v1/attest{{ else }}{{ .path }}{{ end }}` | label_format result=`{{ if ge (atoi .status) 500 }}5xx error{{ else if ge (atoi .status) 400 }}4xx rejected{{ else }}2xx ok{{ end }}` [$__interval]))"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 75,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            },
+            "showPoints": "never"
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "type": "timeseries",
+      "id": 71,
+      "title": "Attestation latency (P95 ms)",
+      "description": "P95 request duration in milliseconds by endpoint (slow spikes may indicate Google/GrapheneOS upstream delays).",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 64,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "A",
+          "legendFormat": "{{path}} (p95)",
+          "expr": "quantile_over_time(0.95, {k8s_namespace_name=\"kube-system\", k8s_container_name=\"traefik\"} |= \"RequestHost\" | json host=\"RequestHost\", path=\"RequestPath\", method=\"RequestMethod\", status=\"DownstreamStatus\", client=\"ClientHost\", duration=\"Duration\" | host=\"attest-gate.packetwraith.site\" | regexp `(?i)\"request_cf-connecting-ip\":\"(?P<cfip>[^\"]+)\"` | regexp `(?i)\"request_cf-ipcountry\":\"(?P<country>[^\"]+)\"` | regexp `(?i)\"request_user-agent\":\"(?P<ua>[^\"]*)\"` | label_format ip=`{{ if .cfip }}{{ .cfip }}{{ else }}{{ .client }}{{ end }}` | unwrap duration [$__interval]) by (path) / 1000000"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 15,
+            "showPoints": "never"
+          },
+          "unit": "ms"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "type": "table",
+      "id": 72,
+      "title": "Who accessed attest-gate (IP, country, UA, endpoint, status)",
+      "description": "All clients hitting attest-gate.packetwraith.site, what endpoint they called, and whether it succeeded.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 72,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "A",
+          "queryType": "instant",
+          "expr": "topk(25, sum by (ip, country, ua, path, status) (count_over_time({k8s_namespace_name=\"kube-system\", k8s_container_name=\"traefik\"} |= \"RequestHost\" | json host=\"RequestHost\", path=\"RequestPath\", method=\"RequestMethod\", status=\"DownstreamStatus\", client=\"ClientHost\", duration=\"Duration\" | host=\"attest-gate.packetwraith.site\" | regexp `(?i)\"request_cf-connecting-ip\":\"(?P<cfip>[^\"]+)\"` | regexp `(?i)\"request_cf-ipcountry\":\"(?P<country>[^\"]+)\"` | regexp `(?i)\"request_user-agent\":\"(?P<ua>[^\"]*)\"` | label_format ip=`{{ if .cfip }}{{ .cfip }}{{ else }}{{ .client }}{{ end }}` [$__range])))"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "ip": "User IP",
+              "country": "Country",
+              "ua": "User-Agent",
+              "path": "Endpoint",
+              "status": "Status",
+              "Value": "Calls"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Calls",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "inspect": false
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "type": "logs",
+      "id": 73,
+      "title": "attest-gate errors, rejections & unexpected paths (live)",
+      "description": "Any 4xx/5xx or non-/v1/challenge|/v1/attest requests to attest-gate.packetwraith.site.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 72,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "A",
+          "queryType": "range",
+          "expr": "{k8s_namespace_name=\"kube-system\", k8s_container_name=\"traefik\"} |= \"RequestHost\" | json host=\"RequestHost\", path=\"RequestPath\", method=\"RequestMethod\", status=\"DownstreamStatus\", client=\"ClientHost\", duration=\"Duration\" | host=\"attest-gate.packetwraith.site\" | regexp `(?i)\"request_cf-connecting-ip\":\"(?P<cfip>[^\"]+)\"` | regexp `(?i)\"request_cf-ipcountry\":\"(?P<country>[^\"]+)\"` | regexp `(?i)\"request_user-agent\":\"(?P<ua>[^\"]*)\"` | label_format ip=`{{ if .cfip }}{{ .cfip }}{{ else }}{{ .client }}{{ end }}` | status >= 400 or path !~ \"^/v1/(challenge|attest)$\" | line_format `{{ .status }} {{ .method }} {{ .path }}  |  {{ .ip }} ({{ .country }})  |  {{ .ua }}`"
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "showLabels": false,
+        "showCommonLabels": false,
+        "wrapLogMessage": true,
+        "prettifyLogMessage": false,
+        "enableLogDetails": true,
+        "dedupStrategy": "none",
+        "sortOrder": "Descending"
+      }
+    },
+    {
+      "type": "row",
       "id": 18,
       "title": "Vaultwarden access (who & when)",
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 63,
+        "y": 81,
         "w": 24,
         "h": 1
       },
@@ -2148,7 +2425,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 64,
+        "y": 82,
         "w": 12,
         "h": 8
       },
@@ -2267,7 +2544,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 64,
+        "y": 82,
         "w": 6,
         "h": 8
       },
@@ -2336,7 +2613,7 @@
       },
       "gridPos": {
         "x": 18,
-        "y": 64,
+        "y": 82,
         "w": 6,
         "h": 8
       },
@@ -2404,7 +2681,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 72,
+        "y": 90,
         "w": 24,
         "h": 7
       },
@@ -2436,7 +2713,7 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 79,
+        "y": 97,
         "w": 24,
         "h": 1
       },
@@ -2453,7 +2730,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 80,
+        "y": 98,
         "w": 8,
         "h": 8
       },
@@ -2567,7 +2844,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 80,
+        "y": 98,
         "w": 8,
         "h": 8
       },
@@ -2621,7 +2898,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 80,
+        "y": 98,
         "w": 8,
         "h": 8
       },
@@ -2684,7 +2961,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 88,
+        "y": 106,
         "w": 8,
         "h": 9
       },
@@ -2754,7 +3031,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 88,
+        "y": 106,
         "w": 8,
         "h": 9
       },
@@ -2863,7 +3140,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 88,
+        "y": 106,
         "w": 8,
         "h": 9
       },
@@ -2932,7 +3209,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 97,
+        "y": 115,
         "w": 8,
         "h": 9
       },
@@ -3042,7 +3319,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 97,
+        "y": 115,
         "w": 8,
         "h": 9
       },
@@ -3114,7 +3391,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 97,
+        "y": 115,
         "w": 8,
         "h": 9
       },
@@ -3185,7 +3462,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 106,
+        "y": 124,
         "w": 8,
         "h": 9
       },
@@ -3238,7 +3515,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 106,
+        "y": 124,
         "w": 16,
         "h": 9
       },
@@ -3271,7 +3548,7 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 115,
+        "y": 133,
         "w": 24,
         "h": 1
       },
@@ -3288,7 +3565,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 116,
+        "y": 134,
         "w": 8,
         "h": 9
       },
@@ -3359,7 +3636,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 116,
+        "y": 134,
         "w": 8,
         "h": 9
       },
@@ -3429,7 +3706,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 116,
+        "y": 134,
         "w": 8,
         "h": 9
       },
@@ -3534,7 +3811,7 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 125,
+        "y": 143,
         "w": 24,
         "h": 1
       },
@@ -3551,7 +3828,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 126,
+        "y": 144,
         "w": 8,
         "h": 8
       },
@@ -3661,7 +3938,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 126,
+        "y": 144,
         "w": 8,
         "h": 8
       },
@@ -3772,7 +4049,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 126,
+        "y": 144,
         "w": 8,
         "h": 8
       },
@@ -3825,7 +4102,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 134,
+        "y": 152,
         "w": 24,
         "h": 8
       },
@@ -3857,7 +4134,7 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 142,
+        "y": 160,
         "w": 24,
         "h": 1
       },
@@ -3874,7 +4151,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 143,
+        "y": 161,
         "w": 12,
         "h": 7
       },
@@ -3947,7 +4224,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 143,
+        "y": 161,
         "w": 12,
         "h": 7
       },
@@ -3979,7 +4256,7 @@
       "collapsed": true,
       "gridPos": {
         "x": 0,
-        "y": 150,
+        "y": 168,
         "w": 24,
         "h": 1
       },
@@ -3995,7 +4272,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 151,
+            "y": 169,
             "w": 24,
             "h": 14
           },
