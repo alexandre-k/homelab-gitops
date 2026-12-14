@@ -206,13 +206,30 @@ And in values: `matrix: { enabled: true }`.
 |---|---|
 | `InvalidUrlClientError: /host/_matrix/...` | `MATRIX_HOMESERVER` has no scheme, or a stale `.env` value wins |
 | `Invalid token` / `M_UNKNOWN_TOKEN` | dead or client-copied token, mint a new one via `/login` |
-| `dropping encrypted messages ... no E2EE decryptor` | the room is encrypted and the stock image can't decrypt |
+| `dropping encrypted messages ... no E2EE decryptor` | the room is encrypted and `MATRIX_E2EE_MODE` is `off` (the default); set it to `optional` |
 
-### Encrypted rooms don't work (stock image)
+### Encrypted rooms
 
-Element-family clients create encrypted DMs by default. Hermes then reports "connected" but never replies. E2EE needs `mautrix[encryption]`, `asyncpg`, `aiosqlite` and the `libolm` C library, which the stock image doesn't appear to have. Setting `MATRIX_E2EE_MODE=optional` only helps if those dependencies exist **(unverified)**.
+Element-family clients create encrypted DMs by default. With E2EE off (the adapter's default), Hermes reports "connected" but drops every message in those rooms with `no E2EE decryptor`.
 
-Use an unencrypted room:
+The stock image already ships everything E2EE needs: `mautrix[encryption]`, `python-olm`, `asyncpg`, `aiosqlite` and `libolm` (checked in upstream's Dockerfile and `pyproject.toml`, both the 2026.9 releases and v1.0.x). So it only has to be switched on, which `apps/hermes-agent/helmrelease.yaml` does through `extraEnv`:
+
+```yaml
+extraEnv:
+  - name: MATRIX_E2EE_MODE                 # off | optional | required
+    value: optional
+  - name: MATRIX_RECOVERY_KEY_OUTPUT_FILE  # where a bootstrapped recovery key is written once (0600)
+    value: /opt/data/matrix-recovery-key
+```
+
+- The Olm/Megolm keys live in `/opt/data/platforms/matrix/store`. Back it up with the rest of `/opt/data`; losing it means a new device and messages sent before that can't be decrypted.
+- The device is the one bound to `MATRIX_ACCESS_TOKEN`. Mint a new token and you get a new device. Never run two pods with the same token.
+- If Hermes logs `bootstrapped cross-signing ... written to /opt/data/matrix-recovery-key`, copy that key into the `hermes-agent-matrix` Secret as `MATRIX_RECOVERY_KEY` and delete the file.
+- Your client may show Hermes's session as unverified. Verify it from Element (or turn off "never send encrypted messages to unverified sessions") so your client shares room keys with it.
+- Messages sent before Hermes's device joined the room stay undecryptable. Send a new message after the pod restarts.
+- Check: `kubectl -n hermes-agent logs deploy/hermes-agent -c hermes-agent | grep -i -E 'e2ee|olm|crypto'`.
+
+If E2EE still won't start, fall back to an unencrypted room:
 
 - **SchildiChat Next / Element X can't create unencrypted private rooms.** Create the room with the bot's token via the API (a plain `createRoom` has no encryption event):
 

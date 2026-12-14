@@ -331,6 +331,21 @@ spec:
             says "force".
           Report the tool's summary verbatim.
 
+    extraEnv:
+      # Matrix end-to-end encryption. The stock image already ships mautrix[encryption],
+      # python-olm and libolm; the adapter just defaults to E2EE off, so messages in
+      # encrypted rooms (Element DMs are encrypted by default) were dropped.
+      # optional: decrypt encrypted rooms, still connect if the crypto setup fails.
+      # Olm keys live in /opt/data/platforms/matrix/store (PVC): back it up, and never
+      # point two pods at the same access token's device.
+      - name: MATRIX_E2EE_MODE
+        value: optional
+      # If Hermes bootstraps cross-signing, it writes the new recovery key here once
+      # (mode 0600, never overwritten) instead of dropping it. Move it into the
+      # hermes-agent-matrix Secret as MATRIX_RECOVERY_KEY, then delete the file.
+      - name: MATRIX_RECOVERY_KEY_OUTPUT_FILE
+        value: /opt/data/matrix-recovery-key
+
     extraEnvFrom:
       - secretRef:
           name: hermes-agent-telegram
