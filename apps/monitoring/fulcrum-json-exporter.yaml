@@ -42,59 +42,57 @@ spec:
         - name: fulcrum
           url: http://fulcrum-fulcrum.fulcrum.svc.cluster.local:8080/stats
     configuration:
+      # Paths follow Fulcrum's /stats JSON (v2.1.x): top-level keys such as "Controller",
+      # "Server Manager", "SubsMgr", "Bitcoin Daemon" and "Memory Usage". Keys with spaces
+      # or dots are escaped with a backslash: json_exporter uses Kubernetes JSONPath, where
+      # ["key"] is not valid (only ['key'], and a space inside it still ends the key).
+      # /stats has no mempool figures and gives "UTXO set bytes" as text ("1234.5 MB"),
+      # so neither is exported.
       config: |
         modules:
           default:
             metrics:
               - name: fulcrum_header_count
-                path: '{ .Controller["Header count"] }'
+                path: '{ .Controller.Header\ count }'
                 help: Current blockchain header count in Fulcrum
-                type: value
               - name: fulcrum_tx_num
                 path: '{ .Controller.TxNum }'
                 help: Total indexed transactions in Fulcrum
-                type: value
               - name: fulcrum_utxo_set_count
-                path: '{ .Controller["UTXO set"] }'
+                path: '{ .Controller.UTXO\ set }'
                 help: Number of UTXOs in Fulcrum's UTXO set
-                type: value
-              - name: fulcrum_utxo_set_bytes
-                path: '{ .Controller["UTXO set bytes"] }'
-                help: Size of Fulcrum's UTXO set in bytes
-                type: value
               - name: fulcrum_clients_connected
-                path: '{ .ServerManager.clients_connected }'
+                path: '{ .Server\ Manager.number\ of\ clients }'
                 help: Number of currently connected Electrum clients
-                type: value
               - name: fulcrum_clients_connected_max
-                path: '{ .ServerManager.clients_connected_max }'
-                help: Maximum concurrent Electrum clients connected
-                type: value
-              - name: fulcrum_txs_sent
-                path: '{ .ServerManager.txs_sent }'
-                help: Total transactions broadcast by clients
-                type: value
-              - name: fulcrum_txs_sent_bytes
-                path: '{ .ServerManager.txs_sent_bytes }'
-                help: Total bytes of transactions broadcast by clients
-                type: value
-              - name: fulcrum_mempool_txs
-                path: '{ .Storage.mempool_txs }'
-                help: Number of transactions in Fulcrum mempool
-                type: value
-              - name: fulcrum_mempool_bytes
-                path: '{ .Storage.mempool_bytes }'
-                help: Size of Fulcrum mempool in bytes
-                type: value
+                path: '{ .Server\ Manager.number\ of\ clients\ (max\ lifetime) }'
+                help: Most Electrum clients connected at once since Fulcrum started
+              - name: fulcrum_client_connections_total
+                path: '{ .Server\ Manager.number\ of\ clients\ (total\ lifetime\ connections) }'
+                help: Electrum client connections since Fulcrum started
+                valuetype: counter
+              - name: fulcrum_txs_sent_total
+                path: '{ .Server\ Manager.transactions\ sent }'
+                help: Transactions broadcast by clients since Fulcrum started
+                valuetype: counter
+              - name: fulcrum_txs_sent_bytes_total
+                path: '{ .Server\ Manager.transactions\ sent\ (bytes) }'
+                help: Bytes of transactions broadcast by clients since Fulcrum started
+                valuetype: counter
               - name: fulcrum_subscriptions_active
-                path: '{ .Subs.subscriptions_active }'
+                path: '{ .SubsMgr.Num\.\ active\ client\ subscriptions }'
                 help: Number of active scripthash subscriptions
-                type: value
-              - name: fulcrum_bitcoind_rpcs_in_flight
-                path: '{ .BitcoinD.RPCs_in_flight }'
-                help: Number of in-flight RPCs to bitcoind
-                type: value
-              - name: fulcrum_bitcoind_requests_total
-                path: '{ .BitcoinD.n_requests }'
-                help: Total RPC requests sent to bitcoind
-                type: value
+              - name: fulcrum_scripthashes_subscribed
+                path: '{ .SubsMgr.Num\.\ unique\ scripthashes\ subscribed\ (including\ zombies) }'
+                help: Unique scripthashes subscribed, including zombies
+              - name: fulcrum_bitcoind_request_timeouts_total
+                path: '{ .Bitcoin\ Daemon.request\ timeout\ count }'
+                help: RPC requests to bitcoind that timed out
+                valuetype: counter
+              - name: fulcrum_bitcoind_request_zombies_total
+                path: '{ .Bitcoin\ Daemon.request\ zombie\ count }'
+                help: RPC requests to bitcoind left without a reply
+                valuetype: counter
+              - name: fulcrum_memory_physical_kilobytes
+                path: '{ .Memory\ Usage.physical\ kB }'
+                help: Fulcrum resident memory in kB

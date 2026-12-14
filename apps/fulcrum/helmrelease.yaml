@@ -23,6 +23,10 @@ spec:
       retries: 3
   values:
     fulcrum:
+      # fulcrum.conf comes whole from this Secret (fulcrum-secrets.sops.yaml), so the
+      # chart's fulcrum.* settings no longer change what Fulcrum reads. Its `stats=` line
+      # must be `stats=0.0.0.0:8080` to match fulcrum.stats.port, which the Service, the
+      # Ingress, the json exporter and the Cloudflare route all use.
       existingConfigSecret: fulcrum-fulcrum-conf
     persistence:
       # /external/app-data/fulcrum/data/fulcrum on the node (StorageClass app-data)

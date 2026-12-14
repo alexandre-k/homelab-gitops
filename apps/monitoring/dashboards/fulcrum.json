@@ -40,13 +40,13 @@
     },
     {
       "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "fieldConfig": { "defaults": { "unit": "bytes" }, "overrides": [] },
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
       "gridPos": { "h": 4, "w": 6, "x": 18, "y": 0 },
       "id": 4,
       "options": { "colorMode": "value", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"] } },
-      "title": "UTXO Set Size",
+      "title": "UTXO Count",
       "type": "stat",
-      "targets": [{ "expr": "fulcrum_utxo_set_bytes", "refId": "A" }]
+      "targets": [{ "expr": "fulcrum_utxo_set_count", "refId": "A" }]
     },
     {
       "datasource": { "type": "prometheus", "uid": "prometheus" },
@@ -65,10 +65,10 @@
       "fieldConfig": { "defaults": { "unit": "none" }, "overrides": [] },
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
       "id": 6,
-      "title": "Mempool Transactions",
+      "title": "Transactions Broadcast by Clients",
       "type": "timeseries",
       "targets": [
-        { "expr": "fulcrum_mempool_txs", "legendFormat": "Mempool Txs", "refId": "A" }
+        { "expr": "increase(fulcrum_txs_sent_total[1h])", "legendFormat": "Txs per hour", "refId": "A" }
       ]
     },
     {
@@ -76,22 +76,22 @@
       "fieldConfig": { "defaults": { "unit": "bytes" }, "overrides": [] },
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 12 },
       "id": 7,
-      "title": "Mempool Size",
+      "title": "Fulcrum Memory",
       "type": "timeseries",
       "targets": [
-        { "expr": "fulcrum_mempool_bytes", "legendFormat": "Mempool Bytes", "refId": "A" }
+        { "expr": "fulcrum_memory_physical_kilobytes * 1024", "legendFormat": "Resident memory", "refId": "A" }
       ]
     },
     {
       "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "fieldConfig": { "defaults": { "unit": "reqps" }, "overrides": [] },
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 12 },
       "id": 8,
-      "title": "BitcoinD RPC Rate & In-Flight",
+      "title": "BitcoinD RPC Problems",
       "type": "timeseries",
       "targets": [
-        { "expr": "rate(fulcrum_bitcoind_requests_total[5m])", "legendFormat": "RPC req/s", "refId": "A" },
-        { "expr": "fulcrum_bitcoind_rpcs_in_flight", "legendFormat": "In-Flight RPCs", "refId": "B" }
+        { "expr": "increase(fulcrum_bitcoind_request_timeouts_total[1h])", "legendFormat": "Timeouts per hour", "refId": "A" },
+        { "expr": "increase(fulcrum_bitcoind_request_zombies_total[1h])", "legendFormat": "Unanswered per hour", "refId": "B" }
       ]
     }
   ],
