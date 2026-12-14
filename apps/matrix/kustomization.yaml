@@ -11,3 +11,5 @@ resources:
 - storage.yaml
 - mautrix-whatsapp.yaml
 - mautrix-linkedin.yaml
+- mautrix-telegram.yaml
+- mautrix-telegram-secrets.sops.yaml

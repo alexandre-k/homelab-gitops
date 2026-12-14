@@ -1,0 +1,157 @@
+# mautrix-telegram (Go / bridgev2): bridges your Telegram account into Matrix.
+# Same layout as mautrix-whatsapp / mautrix-linkedin.
+#
+# One-time setup:
+# 1. Create an app at https://my.telegram.org/apps, then put its api_id and
+#    api_hash in place of the REPLACE_ME placeholders:
+#      sops apps/matrix/mautrix-telegram-secrets.sops.yaml
+#    Until then the patch-config init step exits with an error on purpose.
+# 2. Register the appservice with continuwuity: print the generated file with
+#      kubectl -n matrix exec mautrix-telegram-0 -- cat /data/registration.yaml
+#    and in the #admins room send `!admin appservices register` followed by a
+#    ```yaml code block holding that file.
+# 3. DM @telegrambot:matrix.packetwraith.site, send `login`, and follow the
+#    prompts (phone number, code, 2FA password). Your chats then appear as rooms.
+apiVersion: v1
+kind: Service
+metadata:
+  name: mautrix-telegram
+  namespace: matrix
+spec:
+  selector:
+    app: mautrix-telegram
+  ports:
+    - name: appservice
+      port: 29317
+      targetPort: 29317
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: mautrix-telegram
+  namespace: matrix
+spec:
+  # Reloader (autoReloadAll) restarts it when mautrix-telegram-secrets changes.
+  serviceName: mautrix-telegram
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mautrix-telegram
+  template:
+    metadata:
+      labels:
+        app: mautrix-telegram
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1337
+        runAsGroup: 1337
+        fsGroup: 1337
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        # 1. Let the bridge write its own example config
+        - name: generate-config
+          image: dock.mau.dev/mautrix/telegram:v0.2611.0
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -ex
+              if [ ! -s /data/config.yaml ]; then
+                /usr/bin/mautrix-telegram -c /data/config.yaml -e
+              fi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: data
+              mountPath: /data
+        # 2. Patch the keys we need. Homeserver/appservice keys once; the API
+        #    credentials on every start, so a change in the secret is picked up.
+        - name: patch-config
+          image: mikefarah/yq:4@sha256:fa87b3ad7c976c0bed64906caf15d7038da29b47d70259a613aa7694de6dc71b
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -e
+              case "$TELEGRAM_API_ID" in
+                ''|*[!0-9]*)
+                  echo "TELEGRAM_API_ID is not set: put your my.telegram.org/apps api_id/api_hash in apps/matrix/mautrix-telegram-secrets.sops.yaml" >&2
+                  exit 1 ;;
+              esac
+              set -x
+              if [ ! -f /data/.patched ]; then
+                yq -i '
+                  .homeserver.address = "http://continuwuity.matrix.svc.cluster.local:8008" |
+                  .homeserver.domain = "matrix.packetwraith.site" |
+                  .appservice.address = "http://mautrix-telegram.matrix.svc.cluster.local:29317" |
+                  .appservice.hostname = "0.0.0.0" |
+                  .appservice.port = 29317 |
+                  .appservice.id = "telegram" |
+                  .appservice.bot.username = "telegrambot" |
+                  .database.type = "sqlite3-fk-wal" |
+                  .database.uri = "file:/data/mautrix-telegram.db?_txlock=immediate" |
+                  .bridge.permissions = {"matrix.packetwraith.site": "user", "@alex:matrix.packetwraith.site": "admin"}
+                ' /data/config.yaml
+                touch /data/.patched
+              fi
+              set +x
+              yq -i '
+                .network.api_id = (strenv(TELEGRAM_API_ID) | to_number) |
+                .network.api_hash = strenv(TELEGRAM_API_HASH)
+              ' /data/config.yaml
+          env:
+            - name: TELEGRAM_API_ID
+              valueFrom:
+                secretKeyRef:
+                  name: mautrix-telegram-secrets
+                  key: api_id
+            - name: TELEGRAM_API_HASH
+              valueFrom:
+                secretKeyRef:
+                  name: mautrix-telegram-secrets
+                  key: api_hash
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: data
+              mountPath: /data
+        # 3. Generate registration from the final config
+        - name: generate-registration
+          image: dock.mau.dev/mautrix/telegram:v0.2611.0
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -ex
+              if [ ! -s /data/registration.yaml ]; then
+                /usr/bin/mautrix-telegram -c /data/config.yaml -r /data/registration.yaml -g
+              fi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      containers:
+        - name: mautrix-telegram
+          image: dock.mau.dev/mautrix/telegram:v0.2611.0
+          command: ["/usr/bin/mautrix-telegram"]
+          args: ["-c", "/data/config.yaml", "-r", "/data/registration.yaml", "--no-update"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          ports:
+            - containerPort: 29317
+              name: appservice
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: matrix-telegram-appdata   # storage.yaml

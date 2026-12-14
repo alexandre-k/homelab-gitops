@@ -98,3 +98,22 @@ spec:
   resources:
     requests:
       storage: 1Gi
+---
+# mautrix-telegram bridge config + SQLite
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: matrix-telegram-appdata
+  namespace: matrix
+  annotations:
+    app-data.home.arpa/path: matrix/matrix-telegram
+    app-data.home.arpa/uid: "1337"
+    app-data.home.arpa/gid: "1337"
+    volumeType: hostPath
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: app-data
+  resources:
+    requests:
+      storage: 2Gi
