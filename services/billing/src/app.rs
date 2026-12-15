@@ -43,8 +43,9 @@ use axum::routing::{delete, get, post};
 use axum::{Json, Router};
 use serde::Deserialize;
 use serde_json::{Value, json};
+use std::collections::HashMap;
 use std::net::SocketAddr;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
@@ -66,6 +67,7 @@ pub struct Metrics {
     pub authorize_denied: AtomicU64,
     pub captured_micros: AtomicU64,
     pub topups_settled: AtomicU64,
+    pub topups_by_app: Mutex<HashMap<String, u64>>,
 }
 
 impl App {
@@ -255,9 +257,14 @@ async fn account(app: &App, h: &HeaderMap, mutating: bool) -> R<String> {
 pub fn public_router(app: Arc<App>) -> Router {
     Router::new()
         .route("/", get(index))
+        .route("/topup", get(topup_page))
         .route(
             "/app.js",
             get(|| static_file("text/javascript; charset=utf-8", APP_JS)),
+        )
+        .route(
+            "/topup.js",
+            get(|| static_file("text/javascript; charset=utf-8", TOPUP_JS)),
         )
         .route(
             "/app.css",
@@ -270,6 +277,7 @@ pub fn public_router(app: Arc<App>) -> Router {
         .route("/api/v1/config", get(public_config))
         .route("/api/v1/apps", get(list_apps))
         .route("/api/v1/connect", get(check_connect).post(complete_connect))
+        .route("/api/v1/topup-context", get(topup_context))
         .route("/api/v1/accounts", post(create_account))
         .route("/api/v1/login", post(login))
         .route("/api/v1/login/oauth", get(oauth_login))
@@ -319,7 +327,9 @@ async fn security_headers(mut r: Response) -> Response {
 }
 
 const INDEX_HTML: &str = include_str!("../static/index.html");
+const TOPUP_HTML: &str = include_str!("../static/topup.html");
 const APP_JS: &str = include_str!("../static/app.js");
+const TOPUP_JS: &str = include_str!("../static/topup.js");
 const APP_CSS: &str = include_str!("../static/app.css");
 const ICON_TRAILGRAPH: &str = include_str!("../static/icons/trailgraph.svg");
 const ICON_PRODUCT_RESEARCH: &str = include_str!("../static/icons/product-research.svg");
@@ -327,6 +337,9 @@ const ICON_NEWS: &str = include_str!("../static/icons/news.svg");
 
 async fn index() -> Response {
     static_file("text/html; charset=utf-8", INDEX_HTML).await
+}
+async fn topup_page() -> Response {
+    static_file("text/html; charset=utf-8", TOPUP_HTML).await
 }
 async fn static_file(ct: &'static str, body: &'static str) -> Response {
     ([(header::CONTENT_TYPE, ct)], body).into_response()
@@ -651,8 +664,58 @@ async fn delete_key(State(app): St, h: HeaderMap, Path(kid): Path<String>) -> R<
 }
 
 #[derive(Deserialize)]
+struct TopupContextQuery {
+    app: Option<String>,
+    #[serde(rename = "return")]
+    return_url: Option<String>,
+}
+
+async fn topup_context(
+    State(app): St,
+    Query(q): Query<TopupContextQuery>,
+) -> Json<Value> {
+    let reg_app = q
+        .app
+        .as_deref()
+        .map(str::trim)
+        .and_then(|id| app.cfg.apps.get(id))
+        .map(|a| a.public());
+    let other_apps = match &reg_app {
+        Some(a) => app.cfg.apps.other_apps(&a.id),
+        None => app.cfg.apps.public_list(),
+    };
+    let valid_return = reg_app
+        .as_ref()
+        .zip(q.return_url.as_deref())
+        .and_then(|(a, r)| app.cfg.apps.validate_return_url(&a.id, r));
+    Json(json!({
+        "app": reg_app,
+        "other_apps": other_apps,
+        "return_url": valid_return,
+    }))
+}
+
+fn pct_encode(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for &b in s.as_bytes() {
+        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') {
+            out.push(b as char);
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
+}
+
+#[derive(Deserialize)]
 struct NewTopup {
     amount_cents: i64,
+    #[serde(default)]
+    app: Option<String>,
+    #[serde(default)]
+    return_url: Option<String>,
+    #[serde(default)]
+    from_topup_page: bool,
 }
 
 async fn create_topup(
@@ -681,8 +744,33 @@ async fn create_topup(
             "too many top-ups, try again later",
         ));
     }
+    let app_id = b
+        .app
+        .as_deref()
+        .map(str::trim)
+        .filter(|aid| app.cfg.apps.get(aid).is_some())
+        .map(str::to_string);
+    let valid_return = app_id
+        .as_deref()
+        .zip(b.return_url.as_deref())
+        .and_then(|(aid, r)| app.cfg.apps.validate_return_url(aid, r));
     let pid = ids::random_id("pay_");
-    let redirect = format!("{}/#paid={pid}", app.cfg.public_url);
+    let redirect = if b.from_topup_page {
+        let mut qs = Vec::new();
+        if let Some(aid) = &app_id {
+            qs.push(format!("app={}", pct_encode(aid)));
+        }
+        if let Some(ret) = &valid_return {
+            qs.push(format!("return={}", pct_encode(ret)));
+        }
+        if qs.is_empty() {
+            format!("{}/topup#paid={pid}", app.cfg.public_url)
+        } else {
+            format!("{}/topup?{}#paid={pid}", app.cfg.public_url, qs.join("&"))
+        }
+    } else {
+        format!("{}/#paid={pid}", app.cfg.public_url)
+    };
     let co = p
         .create(&pid, b.amount_cents, &redirect)
         .await
@@ -701,13 +789,18 @@ async fn create_topup(
             &co.external_id,
             b.amount_cents * MICROS_PER_CENT,
             Some(&co.checkout_url),
+            app_id.as_deref(),
             co.expires_at,
         )
         .await
         .map_err(dbe(&app))?;
-    Ok(Json(
-        json!({"id": pid, "checkout_url": co.checkout_url, "status": "pending"}),
-    ))
+    Ok(Json(json!({
+        "id": pid,
+        "checkout_url": co.checkout_url,
+        "status": "pending",
+        "app": app_id,
+        "return_url": valid_return,
+    })))
 }
 
 /// Ask the provider about one payment and settle / expire it. Shared by the poller.
@@ -724,13 +817,20 @@ pub async fn refresh_payment(
     let st = p.status(external_id).await?;
     match st {
         PayStatus::Paid => {
-            if app
+            if let Some(app_opt) = app
                 .db
                 .settle_payment(provider, external_id)
                 .await
                 .map_err(|e| format!("{e:?}"))?
             {
                 app.metrics.topups_settled.fetch_add(1, Ordering::Relaxed);
+                let label = app_opt
+                    .as_deref()
+                    .filter(|id| app.cfg.apps.get(id).is_some())
+                    .unwrap_or("portal")
+                    .to_string();
+                let mut by_app = app.metrics.topups_by_app.lock().unwrap();
+                *by_app.entry(label).or_insert(0) += 1;
             }
         }
         PayStatus::Expired => app
@@ -944,19 +1044,36 @@ async fn readyz(State(app): St) -> Response {
 async fn metrics(State(app): St) -> String {
     let m = &app.metrics;
     let g = |a: &AtomicU64| a.load(Ordering::Relaxed);
-    format!(
+    let liability = app.db.total_liability().await.unwrap_or(0);
+    let mut out = format!(
         "# TYPE billing_accounts_created_total counter\nbilling_accounts_created_total {}\n\
          # TYPE billing_logins_failed_total counter\nbilling_logins_failed_total {}\n\
          # TYPE billing_authorize_total counter\nbilling_authorize_total{{result=\"ok\"}} {}\nbilling_authorize_total{{result=\"denied\"}} {}\n\
          # TYPE billing_captured_micros_total counter\nbilling_captured_micros_total {}\n\
-         # TYPE billing_topups_settled_total counter\nbilling_topups_settled_total {}\n",
+         # TYPE billing_topups_settled_total counter\nbilling_topups_settled_total {}\n\
+         # TYPE billing_liability_micros gauge\nbilling_liability_micros {}\n\
+         # TYPE billing_topups_settled_by_app_total counter\n",
         g(&m.accounts_created),
         g(&m.logins_failed),
         g(&m.authorize_ok),
         g(&m.authorize_denied),
         g(&m.captured_micros),
         g(&m.topups_settled),
-    )
+        liability,
+    );
+    let by_app = m.topups_by_app.lock().unwrap();
+    out.push_str(&format!(
+        "billing_topups_settled_by_app_total{{app=\"portal\"}} {}\n",
+        by_app.get("portal").copied().unwrap_or(0)
+    ));
+    for a in app.cfg.apps.public_list() {
+        out.push_str(&format!(
+            "billing_topups_settled_by_app_total{{app=\"{}\"}} {}\n",
+            a.id,
+            by_app.get(&a.id).copied().unwrap_or(0)
+        ));
+    }
+    out
 }
 
 #[cfg(test)]
@@ -1159,5 +1276,72 @@ mod tests {
             .unwrap();
         assert!(html.contains("<title>Account</title>"));
         assert!(!html.contains(unknown_raw));
+    }
+
+    #[tokio::test]
+    async fn topup_page_and_open_redirect_protection() {
+        let app = test_app().await;
+        let base = spawn_public(app.clone()).await;
+        let http = reqwest::Client::new();
+
+        // /topup HTML + JS served cleanly under CSP
+        let res = http
+            .get(format!("{base}/topup?app=trailgraph&return=https://evil.example/"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(res.status(), 200);
+        let html = res.text().await.unwrap();
+        assert!(html.contains("<title>Add credits</title>"));
+        assert!(!html.contains("evil.example"));
+
+        let js = http.get(format!("{base}/topup.js")).send().await.unwrap();
+        assert_eq!(js.status(), 200);
+
+        // Valid return prefix accepted
+        let ok: Value = http
+            .get(format!(
+                "{base}/api/v1/topup-context?app=trailgraph&return=https%3A%2F%2Ftrailgraph.packetwraith.site%2Fmap"
+            ))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(ok["app"]["name"], "TrailGraph");
+        assert_eq!(ok["other_apps"][0]["name"], "Product Research");
+        assert_eq!(ok["return_url"], "https://trailgraph.packetwraith.site/map");
+
+        // Open-redirect tricks rejected
+        for bad in [
+            "https://evil.example/",
+            "//evil.example/path",
+            "javascript:alert(1)",
+            "https://trailgraph.packetwraith.site.evil.example/",
+            "https://trailgraph.packetwraith.site@evil.example/",
+            "https://trailgraph.packetwraith.site/%2f..%2fevil",
+        ] {
+            let v: Value = http
+                .get(format!("{base}/api/v1/topup-context"))
+                .query(&[("app", "trailgraph"), ("return", bad)])
+                .send()
+                .await
+                .unwrap()
+                .json()
+                .await
+                .unwrap();
+            assert!(v["return_url"].is_null(), "open redirect accepted for {bad}");
+        }
+
+        // Per-app counter formatting
+        {
+            let mut m = app.metrics.topups_by_app.lock().unwrap();
+            m.insert("trailgraph".into(), 3);
+        }
+        let body = metrics(State(app)).await;
+        assert!(body.contains("billing_topups_settled_by_app_total{app=\"trailgraph\"} 3"));
+        assert!(body.contains("billing_topups_settled_by_app_total{app=\"portal\"} 0"));
+        assert!(body.contains("billing_liability_micros "));
     }
 }

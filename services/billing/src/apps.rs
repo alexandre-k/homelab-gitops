@@ -181,8 +181,66 @@ impl AppRegistry {
         self.apps.iter().map(RegisteredApp::public).collect()
     }
 
+    pub fn other_apps(&self, current_id: &str) -> Vec<PublicApp> {
+        self.apps
+            .iter()
+            .filter(|a| a.id != current_id)
+            .map(RegisteredApp::public)
+            .collect()
+    }
+
     pub fn get(&self, id: &str) -> Option<&RegisteredApp> {
         self.apps.iter().find(|a| a.id == id)
+    }
+
+    /// Validates `raw_url` against `app_id`'s `allowed_return_prefixes`. Rejects
+    /// open redirects, scheme-relative URLs, non-HTTP(S) schemes, userinfo,
+    /// backslashes, and encoded traversal tricks.
+    pub fn validate_return_url(&self, app_id: &str, raw_url: &str) -> Option<String> {
+        let t = raw_url.trim();
+        if t.is_empty() || t.starts_with("//") || t.contains('\\') || t.chars().any(|c| c.is_control()) {
+            return None;
+        }
+        let lower = t.to_ascii_lowercase();
+        if lower.contains("%2f") || lower.contains("%5c") || lower.contains("%2e") || lower.contains("..") {
+            return None;
+        }
+        let mut u = Url::parse(t).ok()?;
+        if !matches!(u.scheme(), "http" | "https")
+            || u.host_str().is_none_or(str::is_empty)
+            || !u.username().is_empty()
+            || u.password().is_some()
+        {
+            return None;
+        }
+        if u.path_segments()
+            .is_some_and(|mut segs| segs.any(|s| s == "." || s == ".."))
+        {
+            return None;
+        }
+        let app = self.get(app_id.trim())?;
+        let matches_prefix = app.allowed_return_prefixes.iter().any(|prefix| {
+            let Ok(p) = Url::parse(prefix) else {
+                return false;
+            };
+            if u.scheme() != p.scheme()
+                || u.host_str() != p.host_str()
+                || u.port_or_known_default() != p.port_or_known_default()
+            {
+                return false;
+            }
+            let up = u.path();
+            let pp = p.path();
+            up == pp
+                || pp == "/"
+                || (pp.ends_with('/') && up.starts_with(pp))
+                || (up.starts_with(pp) && up.as_bytes().get(pp.len()) == Some(&b'/'))
+        });
+        if !matches_prefix {
+            return None;
+        }
+        u.set_fragment(None);
+        Some(u.to_string())
     }
 
     pub fn resolve_connect(
@@ -333,6 +391,39 @@ mod tests {
                 true
             ),
             Err("scope not allowed for this app")
+        );
+    }
+
+    #[test]
+    fn return_url_open_redirect_protection() {
+        let reg = AppRegistry::parse_json(SAMPLE).unwrap();
+        assert_eq!(
+            reg.validate_return_url("trailgraph", "https://trailgraph.packetwraith.site/"),
+            Some("https://trailgraph.packetwraith.site/".into())
+        );
+        assert_eq!(
+            reg.validate_return_url("trailgraph", "https://trailgraph.packetwraith.site/map?id=1#frag"),
+            Some("https://trailgraph.packetwraith.site/map?id=1".into())
+        );
+        for bad in [
+            "",
+            "https://evil.example/",
+            "https://trailgraph.packetwraith.site.evil.example/",
+            "https://trailgraph.packetwraith.site@evil.example/",
+            "//evil.example/foo",
+            "javascript:alert(1)",
+            "data:text/html,<script>alert(1)</script>",
+            "https://trailgraph.packetwraith.site\\@evil.example",
+            "https://trailgraph.packetwraith.site/%2f..%2fevil",
+            "https://trailgraph.packetwraith.site/..\n",
+            "http://trailgraph.packetwraith.site/", // wrong scheme
+            "https://research.packetwraith.site/",   // another app's origin
+        ] {
+            assert_eq!(reg.validate_return_url("trailgraph", bad), None, "accepted bad url {bad:?}");
+        }
+        assert_eq!(
+            reg.validate_return_url("unknown", "https://trailgraph.packetwraith.site/"),
+            None
         );
     }
 }
