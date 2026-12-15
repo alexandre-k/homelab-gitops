@@ -29,8 +29,10 @@ data:
   # key is in news-secrets: eventregistry (EVENTREGISTRY_API_KEY), newscatcher
   # (NEWSCATCHER_API_KEY), perigon (PERIGON_API_KEY), brave (BRAVE_API_KEY); searxng needs
   # SEARXNG_URL. SEARCH_MODE merge asks them all and mixes the results; first stops at the
-  # first that finds something. Compare them: kubectl exec -n news deploy/news --
-  #   /usr/local/bin/altera-news compare "some keywords"
+  # first that finds something; agree puts first what several found. Compare them: kubectl
+  # exec -n news deploy/news -- /usr/local/bin/altera-news compare "some keywords"
+  # These are starting values: an admin can change all three on the site at /admin
+  # (docs/10-news.md, Administrators), which needs no restart.
   SEARCH_BACKENDS: gdelt,local,googlenews,newsmcp,eventregistry,newscatcher,perigon,searxng,brave
   SEARCH_MODE: merge
   # Every story is also searched in these languages, with keywords in each.
