@@ -31,6 +31,16 @@ data:
           model: openrouter/openrouter/free
           api_key: os.environ/OPENROUTER_API_KEY
 
+      # Every OpenRouter chat model by its own id (openrouter/<vendor>/<model>),
+      # listed in /v1/models via check_provider_endpoint below. Metered callers
+      # (bk_ keys) only get the `:free` ones: llm-gateway prices
+      # `openrouter/*:free` at 0 and denies the rest (LLM_PRICES in
+      # apps/ai-bridge/gateway.yaml). The owner key reaches all of them.
+      - model_name: openrouter/*
+        litellm_params:
+          model: openrouter/*
+          api_key: os.environ/OPENROUTER_API_KEY
+
     litellm_settings:
       # OTEL v2 (LITELLM_OTEL_V2=true) sends traces/metrics/logs to otel-collector
       # in monitoring -> Tempo / Prometheus / Loki.
@@ -38,6 +48,8 @@ data:
       callbacks: ["otel", "prometheus"]
       require_auth_for_metrics_endpoint: false
       drop_params: true
+      # Expand wildcard entries (openrouter/*) into the provider's model list.
+      check_provider_endpoint: true
 
     general_settings:
       master_key: os.environ/LITELLM_MASTER_KEY
