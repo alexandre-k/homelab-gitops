@@ -353,7 +353,7 @@ spec:
           name: hermes-agent-matrix
 
     telegram:
-      enabled: true
+      enabled: false
       # >>> CHANGE ME: your numeric Telegram user ID (from @userinfobot) <<<
       allowedUsers:
         - "584798162"
