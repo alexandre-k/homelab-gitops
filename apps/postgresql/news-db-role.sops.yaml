@@ -1,0 +1,26 @@
+apiVersion: v1
+kind: Secret
+metadata:
+    name: news-db-role
+    namespace: postgresql
+    labels:
+        cnpg.io/reload: "true"
+type: kubernetes.io/basic-auth
+stringData:
+    username: ENC[AES256_GCM,data:D6PLBA==,iv:QmUxynrw1CArEP93vV7omMaDZ2u0gyV57extEvJ6ZoY=,tag:epwczSq8KeINlDE5fAHLHQ==,type:str]
+    password: ENC[AES256_GCM,data:k9lYkgKTm6ciM3/9PX6ZaE51TIqBJYH035aDml0EqUBstdN/7mpU7Q==,iv:eNrWYaKl4pjNzLsbJLDy72go4yuCQeW6uTez9TZW+7g=,tag:M64Z5X2a+aeLgBt2NYOQiw==,type:str]
+sops:
+    age:
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBQZDhTQzJ5MkdlbU9sYnZD
+            ajJ2ajYwN2tybzEvRURZNUNzdCtNZk1pblFJClFXeFRHTmNKa29LNGl5RzU2bmph
+            Y2k2d094L2o0T0xZWDQzWnIxTmh0OHMKLS0tIGNzYzd5S0IwZ3dXd0syUXdWazJU
+            bkFvc21qbzFjMllYS0NSU1hZRkFQQXMKYJzWez5KrQRN2Eji2BHy/oaUZlPOqN49
+            g2hI3FEPy/FY61mnukmcmLk4hoZ0FZ2mo7etajE9C1NnUz/wcJD9Sw==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age1fkr2l5egy2f6k7yn84vs7p3uyej3pfcjf4uk0xw95xra0t9pndpsrhary4
+    encrypted_regex: ^(data|stringData)$
+    lastmodified: "2026-12-15T04:11:20Z"
+    mac: ENC[AES256_GCM,data:OSfjB9n76h9RaIegiZmK+o5hO5/vFXSJ3YvXYNkm/+cGf+dJ1AIU9Rwjb4y/v3NQZo7BvJ6n/wxgqR3+MgsOu8w2rNpox+UL7PGw9umvzHCqR0U1wKpB8Og2Zcjg+kK3s2Sr4+94iOlukQxlbbSVEKAgHQpZKcFNRgHx4H5/UnA=,iv:CAIEXxanw2B8DS0cv8F8LElQ5ck/dmtoiCjwfdP9+gc=,tag:cWryX++G0ncsdPMadWURcA==,type:str]
+    version: 3.13.3

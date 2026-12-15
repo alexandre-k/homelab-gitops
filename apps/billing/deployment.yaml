@@ -31,7 +31,7 @@ spec:
       containers:
         - name: billing
           # Tag bumped by .github/workflows/build-billing.yaml after each build.
-          image: ghcr.io/alexandre-k/billing:0.1.0-8babf7ae@sha256:a1c792cea81108ea2d5985cba0850bda753de3797c96df3de3dc1d1d38504927
+          image: ghcr.io/alexandre-k/billing:0.1.0-e16d8880@sha256:d0b5d2456573df9cd24a64fa6c9eed582527fadad2ca057d301a5bc85d43582f
           args: ["serve"]
           env:
             # Internal service API: TLS + required client certificates (mTLS).
@@ -46,6 +46,9 @@ spec:
                 name: billing-config
             - secretRef:
                 name: billing
+            # SERVICE_TOKEN_NEWS for apps/news (separate file: rotated with news).
+            - secretRef:
+                name: billing-news-token
           ports:
             - name: http
               containerPort: 8080

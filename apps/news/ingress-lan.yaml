@@ -1,0 +1,19 @@
+# LAN entry point: http://news.home.arpa. Public access: news.<zone> in apps/cloudflare.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: news-lan
+  namespace: news
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: news.home.arpa
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: news
+                port:
+                  number: 80

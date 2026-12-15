@@ -1,0 +1,65 @@
+# Non-secret settings of Altera News (source: alexandre-k/altera-news, pinned in services/news/ALTERA_REF).
+# Secrets: news-secrets.sops.yaml. Design and runbook: docs/10-news.md
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: news-config
+  namespace: news
+data:
+  PUBLIC_URL: https://news.packetwraith.site
+  # Cloudflare sets it on the tunnel route; Traefik passes it through.
+  CLIENT_IP_HEADER: cf-connecting-ip
+
+  # Shared billing service: memberships and per-token credit (docs/08-billing.md).
+  BILLING_URL: https://billing.billing.svc.cluster.local:8081
+  BILLING_CA_FILE: /billing-tls/ca.crt
+  BILLING_CLIENT_CERT: /billing-tls/tls.crt
+  BILLING_CLIENT_KEY: /billing-tls/tls.key
+  BILLING_PUBLIC_URL: https://pay.packetwraith.site
+
+  # Inference through llm-gateway. The house key (NEWS_HOUSE_KEY) pays for the
+  # edition, translations and members' monthly allowance; beyond it, members' own credit.
+  LLM_URL: http://llm-gateway.ai-bridge.svc.cluster.local
+  MODEL_ANALYSIS: openrouter/free
+  MODEL_FAST: lan/default
+  MODEL_TRANSLATE: openrouter/free
+
+  # Coverage search: GDELT needs no key; add SEARXNG_URL or BRAVE_API_KEY (secret) to widen it.
+  SEARCH_BACKENDS: gdelt,searxng,brave
+  MAX_SOURCES: "14"
+
+  # The automatic front page: every 6 hours, 8 stories.
+  EDITION_ENABLED: "true"
+  EDITION_INTERVAL_MIN: "360"
+  EDITION_SIZE: "8"
+  TRENDS_ENABLED: "true"
+  TRENDS_GEOS: US,GB,FR,DE,JP,BR,ES,IN
+
+  # Feeds the front page starts from: comma-separated RSS/Atom feeds, or plain site
+  # addresses (their feed is found from the page). Empty = trends and topics only.
+  # FEED_MODE: mix (feeds + trends + topics, about half the picks from the feeds)
+  #            or only (the front page is built from these feeds alone).
+  FEEDS: ""
+  FEED_MODE: mix
+
+  # Membership in USD micros: $4 a month, $40 a year, including 30 stories
+  # weighed and 200 questions a month; beyond that, the member's own credit.
+  PRICE_MONTH_MICROS: "4000000"
+  PRICE_YEAR_MICROS: "40000000"
+  ALLOWANCE_DISCUSS: "30"
+  ALLOWANCE_ASK: "200"
+
+  # Stories, comments and votes are kept a year, then archived for 30 days
+  # (any member can keep a story another year), then deleted.
+  RETENTION_DAYS: "365"
+  ARCHIVE_GRACE_DAYS: "30"
+
+  # The agent network (/agent/altera_news, docs/10-news.md). Visitors' agents call the
+  # site's tools in their browser; inference goes through /agent/llm/v1, paid like the
+  # rest: members from a monthly allowance of agent calls, then their own credit.
+  # AGENT_MODEL must support tool calls. AGENT_FREE_CALLS > 0 lets visitors without an
+  # account make that many calls a day per address on the house key (it spends money).
+  AGENT_MODEL: lan/default
+  AGENT_MAX_TOKENS: "1500"
+  ALLOWANCE_AGENT: "300"
+  AGENT_FREE_CALLS: "0"
