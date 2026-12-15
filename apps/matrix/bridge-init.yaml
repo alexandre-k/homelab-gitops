@@ -1,0 +1,76 @@
+# Shared init step of the mautrix bridges (whatsapp, linkedin, signal, telegram).
+# Runs in each bridge's own image (Alpine with curl, jq, yq-go) as the last
+# init container, after the bridge's config.yaml exists.
+#
+# 1. Generates registration.yaml once (namespaces, sender_localpart, url).
+# 2. Writes as_token / hs_token from the bridge's SOPS secret
+#    (mautrix-<bridge>-appservice) into config.yaml and registration.yaml on
+#    every start. Git is the source of truth, so `just rotate-secret` works.
+# 3. When registration.yaml changed since the last successful registration,
+#    logs in as the bridge-registrar admin bot (matrix-bridge-registrar secret)
+#    and sends `!admin appservices register` to #admins, then waits until
+#    continuwuity accepts the new as_token. Rotation needs no manual step.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mautrix-bridge-init
+  namespace: matrix
+data:
+  sync-appservice.sh: |
+    #!/bin/sh
+    set -eu
+    : "${BRIDGE_BIN:?}" "${AS_TOKEN:?}" "${HS_TOKEN:?}"
+    HS="${HOMESERVER_URL:-http://continuwuity.matrix.svc.cluster.local:8008}"
+    SERVER="${SERVER_NAME:-matrix.packetwraith.site}"
+    cfg=/data/config.yaml
+    reg=/data/registration.yaml
+    stamp=/data/.registered-sha256
+
+    [ -s "$cfg" ] || { echo "$cfg missing: the bridge config must exist first" >&2; exit 1; }
+
+    # 1. Registration skeleton (-g puts random tokens in both files; replaced below)
+    if [ ! -s "$reg" ]; then
+      "$BRIDGE_BIN" -c "$cfg" -r "$reg" -g
+    fi
+
+    # 2. Tokens from Git win, on every start
+    yq -i '.appservice.as_token = strenv(AS_TOKEN) | .appservice.hs_token = strenv(HS_TOKEN)' "$cfg"
+    yq -i '.as_token = strenv(AS_TOKEN) | .hs_token = strenv(HS_TOKEN)' "$reg"
+
+    # 3. Register with continuwuity when the registration changed
+    sha=$(sha256sum "$reg" | cut -d' ' -f1)
+    if [ -f "$stamp" ] && [ "$(cat "$stamp")" = "$sha" ]; then
+      echo "registration unchanged, already registered"
+      exit 0
+    fi
+    if [ -z "${REGISTRAR_PASSWORD:-}" ]; then
+      echo "registration changed but no registrar password is set: register $reg by hand" >&2
+      exit 1
+    fi
+
+    login=$(jq -n --arg u "${REGISTRAR_USER:-bridge-registrar}" --arg p "$REGISTRAR_PASSWORD" \
+      '{type: "m.login.password", identifier: {type: "m.id.user", user: $u}, password: $p,
+        initial_device_display_name: "bridge-registrar (init)"}')
+    token=$(curl -fsS -X POST -H 'Content-Type: application/json' -d "$login" \
+      "$HS/_matrix/client/v3/login" | jq -r .access_token)
+    auth="Authorization: Bearer $token"
+    trap 'curl -fsS -X POST -H "$auth" "$HS/_matrix/client/v3/logout" >/dev/null || true' EXIT
+
+    alias=$(jq -rn --arg a "#admins:$SERVER" '$a|@uri')
+    room=$(curl -fsS -H "$auth" "$HS/_matrix/client/v3/directory/room/$alias" | jq -r '.room_id|@uri')
+    # shellcheck disable=SC2016  # the backticks are the Markdown code fence
+    body=$(printf '!admin appservices register\n```yaml\n%s\n```' "$(cat "$reg")")
+    msg=$(jq -n --arg b "$body" '{msgtype: "m.text", body: $b}')
+    curl -fsS -X PUT -H "$auth" -H 'Content-Type: application/json' -d "$msg" \
+      "$HS/_matrix/client/v3/rooms/$room/send/m.room.message/register-$(date +%s)-$$" >/dev/null
+    echo "sent registration of $(yq '.id' "$reg") to #admins:$SERVER"
+
+    # Continuwuity runs the command asynchronously: wait until it knows the new as_token
+    i=0
+    until curl -fsS -H "Authorization: Bearer $AS_TOKEN" "$HS/_matrix/client/v3/account/whoami" >/dev/null 2>&1; do
+      i=$((i + 1))
+      [ "$i" -lt 30 ] || { echo "continuwuity did not accept the new as_token; see the reply in #admins" >&2; exit 1; }
+      sleep 2
+    done
+    echo "$sha" > "$stamp"
+    echo "registered"

@@ -1,16 +1,15 @@
 # mautrix-telegram (Go / bridgev2): bridges your Telegram account into Matrix.
-# Same layout as mautrix-whatsapp / mautrix-linkedin.
+# Same layout as mautrix-whatsapp / mautrix-linkedin. The appservice tokens are
+# generated (mautrix-telegram-appservice.sops.yaml) and registered automatically
+# by the sync-appservice init step (bridge-init.yaml).
 #
 # One-time setup:
 # 1. Create an app at https://my.telegram.org/apps, then put its api_id and
 #    api_hash in place of the REPLACE_ME placeholders:
 #      sops apps/matrix/mautrix-telegram-secrets.sops.yaml
 #    Until then the patch-config init step exits with an error on purpose.
-# 2. Register the appservice with continuwuity: print the generated file with
-#      kubectl -n matrix exec mautrix-telegram-0 -- cat /data/registration.yaml
-#    and in the #admins room send `!admin appservices register` followed by a
-#    ```yaml code block holding that file.
-# 3. DM @telegrambot:matrix.packetwraith.site, send `login`, and follow the
+#    Telegram issues these per app; they cannot be generated or rolled.
+# 2. DM @telegrambot:matrix.packetwraith.site, send `login`, and follow the
 #    prompts (phone number, code, 2FA password). Your chats then appear as rooms.
 apiVersion: v1
 kind: Service
@@ -119,16 +118,25 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /data
-        # 3. Generate registration from the final config
-        - name: generate-registration
+        # 3. Registration + tokens from Git, registered with continuwuity (bridge-init.yaml)
+        - name: sync-appservice
           image: dock.mau.dev/mautrix/telegram:v0.2611.0
-          command: ["/bin/sh", "-c"]
-          args:
-            - |
-              set -ex
-              if [ ! -s /data/registration.yaml ]; then
-                /usr/bin/mautrix-telegram -c /data/config.yaml -r /data/registration.yaml -g
-              fi
+          command: ["/bin/sh", "/scripts/sync-appservice.sh"]
+          env:
+            - name: BRIDGE_BIN
+              value: /usr/bin/mautrix-telegram
+            - name: AS_TOKEN
+              valueFrom:
+                secretKeyRef: {name: mautrix-telegram-appservice, key: as_token}
+            - name: HS_TOKEN
+              valueFrom:
+                secretKeyRef: {name: mautrix-telegram-appservice, key: hs_token}
+            - name: REGISTRAR_USER
+              valueFrom:
+                secretKeyRef: {name: matrix-bridge-registrar, key: username}
+            - name: REGISTRAR_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: matrix-bridge-registrar, key: password}
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
@@ -136,6 +144,9 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /data
+            - name: scripts
+              mountPath: /scripts
+              readOnly: true
       containers:
         - name: mautrix-telegram
           image: dock.mau.dev/mautrix/telegram:v0.2611.0
@@ -155,3 +166,6 @@ spec:
         - name: data
           persistentVolumeClaim:
             claimName: matrix-telegram-appdata   # storage.yaml
+        - name: scripts
+          configMap:
+            name: mautrix-bridge-init

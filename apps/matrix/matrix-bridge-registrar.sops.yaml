@@ -1,0 +1,24 @@
+apiVersion: v1
+kind: Secret
+metadata:
+    name: matrix-bridge-registrar
+    namespace: matrix
+type: Opaque
+stringData:
+    username: ENC[AES256_GCM,data:QpVka90wx2EyP/FFlQKi9Q==,iv:KMysG1cOmxxEJ5jvoMTgassXwI7+IeP22cE2w3cbd3E=,tag:cEstHpJnFc/j+b/tKP26QA==,type:str]
+    password: ENC[AES256_GCM,data:uKW+l/AOlLrPx4X4h9n822dY5rHXBrztVGml1J0WWj3gZzvp1lUeE5IllaH1hvXl,iv:Yk+ehJvedZMoIlShnKlRHvCLCWigQu8XNaFK7t/5kus=,tag:aqOgAiSE+R0CruPuAKwIpA==,type:str]
+sops:
+    age:
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBvZzZObGR0T2l5OGR4RzZZ
+            RzEzNE9Wam91VG1qQkFwcGg4aE50MDVXMnlZCnJiaDRBcURPa24yNldFL2Q1ckVS
+            TW9xeEFoR0l1UXk0K01XUjZFOVBhSEUKLS0tIEhHZGNqL3B6Q1JQSm5CbmdZUTVO
+            dmh4TkhsT0RHWHByUkRRWmdyVlo3aDgKlbXBQ2qemGLdkQY8uzjDpV6mwUz1FYh8
+            G9dU9ufT0a5+728A1lFiQZZ6eSKj0NMY4acgJfQuueZqRDu6tGYwWQ==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age1fkr2l5egy2f6k7yn84vs7p3uyej3pfcjf4uk0xw95xra0t9pndpsrhary4
+    encrypted_regex: ^(data|stringData)$
+    lastmodified: "2026-12-14T23:50:43Z"
+    mac: ENC[AES256_GCM,data:HJtfqG8fAaw4TRYObakh6vkXKXj3Gl1V90Ayses4KC21R9k+qgjAdLkL7Obek25YG8N7H+TZCII2vCEGHejGQ/Q6VNaBD+FCeNhRb2nEEEuc78Ci2WTfxSVuGpX5RwQseAXtamXYbjxY+uvsl0rFYinP1ntKqKGWpdXjMxIC3EE=,iv:kh7JyAH6PgbEY1CHILVpmAGmTyq5dRABE5U7TLn6cmQ=,tag:pfSqVHDwssbTBw7KYYqT/Q==,type:str]
+    version: 3.13.3

@@ -23,21 +23,35 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       initContainers:
-        - name: generate-registration
+        # Registration + tokens from Git, registered with continuwuity (bridge-init.yaml)
+        - name: sync-appservice
           image: dock.mau.dev/mautrix/signal:latest@sha256:69f4efa37aaf20f1d4e2d579872b8c09496be3161e70c248193b11f93779157c
-          command: ["/bin/sh", "-c"]
+          command: ["/bin/sh", "/scripts/sync-appservice.sh"]
+          env:
+            - name: BRIDGE_BIN
+              value: /usr/bin/mautrix-signal
+            - name: AS_TOKEN
+              valueFrom:
+                secretKeyRef: {name: mautrix-signal-appservice, key: as_token}
+            - name: HS_TOKEN
+              valueFrom:
+                secretKeyRef: {name: mautrix-signal-appservice, key: hs_token}
+            - name: REGISTRAR_USER
+              valueFrom:
+                secretKeyRef: {name: matrix-bridge-registrar, key: username}
+            - name: REGISTRAR_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: matrix-bridge-registrar, key: password}
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
               drop: ["ALL"]
-          args:
-            - |
-              if [ ! -f /data/registration.yaml ]; then
-                /usr/bin/mautrix-signal -g -c /data/config.yaml -r /data/registration.yaml
-              fi
           volumeMounts:
             - name: data
               mountPath: /data
+            - name: scripts
+              mountPath: /scripts
+              readOnly: true
       containers:
         - name: mautrix-signal
           image: dock.mau.dev/mautrix/signal:latest@sha256:69f4efa37aaf20f1d4e2d579872b8c09496be3161e70c248193b11f93779157c
@@ -57,6 +71,9 @@ spec:
         - name: data
           persistentVolumeClaim:
             claimName: matrix-signal-appdata   # storage.yaml
+        - name: scripts
+          configMap:
+            name: mautrix-bridge-init
 ---
 apiVersion: v1
 kind: Service

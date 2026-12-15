@@ -83,16 +83,25 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /data
-        # 3. Generate registration from the final config
-        - name: generate-registration
+        # 3. Registration + tokens from Git, registered with continuwuity (bridge-init.yaml)
+        - name: sync-appservice
           image: dock.mau.dev/mautrix/linkedin:latest@sha256:1aab29167e860af33fad35bef96b0b7aa12000e847bc08cdedf4e38b2c2eff00
-          command: ["/bin/sh", "-c"]
-          args:
-            - |
-              set -ex
-              if [ ! -s /data/registration.yaml ]; then
-                /usr/bin/mautrix-linkedin -c /data/config.yaml -r /data/registration.yaml -g
-              fi
+          command: ["/bin/sh", "/scripts/sync-appservice.sh"]
+          env:
+            - name: BRIDGE_BIN
+              value: /usr/bin/mautrix-linkedin
+            - name: AS_TOKEN
+              valueFrom:
+                secretKeyRef: {name: mautrix-linkedin-appservice, key: as_token}
+            - name: HS_TOKEN
+              valueFrom:
+                secretKeyRef: {name: mautrix-linkedin-appservice, key: hs_token}
+            - name: REGISTRAR_USER
+              valueFrom:
+                secretKeyRef: {name: matrix-bridge-registrar, key: username}
+            - name: REGISTRAR_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: matrix-bridge-registrar, key: password}
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
@@ -100,6 +109,9 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /data
+            - name: scripts
+              mountPath: /scripts
+              readOnly: true
       containers:
         - name: mautrix-linkedin
           image: dock.mau.dev/mautrix/linkedin:latest@sha256:1aab29167e860af33fad35bef96b0b7aa12000e847bc08cdedf4e38b2c2eff00
@@ -119,3 +131,6 @@ spec:
         - name: data
           persistentVolumeClaim:
             claimName: matrix-linkedin-appdata   # storage.yaml
+        - name: scripts
+          configMap:
+            name: mautrix-bridge-init

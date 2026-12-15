@@ -1,0 +1,24 @@
+apiVersion: v1
+kind: Secret
+metadata:
+    name: mautrix-signal-appservice
+    namespace: matrix
+type: Opaque
+stringData:
+    as_token: ENC[AES256_GCM,data:d0pwf+cS7nM7Kznsx3GyIAe3hbRxE75qm3lJwzdvbPIokS6ZqNM4/JSXV3oYMx/UKH3WT4+t4ab20/6DyC0spw==,iv:EggdFRgs38lmE1DUELPQaGMRgHkh75SwVtBWkqBjZ1A=,tag:D4/N5c2sL47gY8CFI5a/YA==,type:str]
+    hs_token: ENC[AES256_GCM,data:TsggPOKoYtzE0vaxTokz+Ryn8e39fsIPrSsoo/gUxeVd0Lj7Lo8gnNTF3sg7DbcJ5c1nkX+nilJ0mR5oYhbLzw==,iv:ItCM9gAJk74BkpnLlSB7cI5ZI6MCzQFuAszNagOrLSc=,tag:cilbt1Z6oh+ZCQW/Ll+6LQ==,type:str]
+sops:
+    age:
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSAzVTBqajlzcXJ1TVlmd2d5
+            OG1CRVN1RXcvUXVIU2ZsenNIbDE2cWdPSWpJCkR6eTJMZjloZlU2TnhnaWJPSTcw
+            d2NsMVVubHYwTXlmcWh5K0o5a0FqWGsKLS0tIHlNTDBrdW5CREtia0oxdTlDVDYy
+            b1RVWXJVQ2N4UW5sc2RyZ1IrVUNvbEEKn4wtJw9dEt60s7sdGt/VpFIFjU/7FWIb
+            Mi1UyA/JxQu+xYRaTaj20ukbhVG/uCjvwIhywpTVzUKIf4T9xlMNTg==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age1fkr2l5egy2f6k7yn84vs7p3uyej3pfcjf4uk0xw95xra0t9pndpsrhary4
+    encrypted_regex: ^(data|stringData)$
+    lastmodified: "2026-12-14T23:50:43Z"
+    mac: ENC[AES256_GCM,data:KeTsSw8KPOPzr/d2PS4K8aKXrfFIe9TtyEFbWjk0a+OMwbTdQ3/vzGrpB6ufn0RnKHC8cydO74VkmP7CsW+hOUEcghUeE2W9SDLu7V9yfcxKZV9BuA+G5l/tzBuKq6xMTfah2ptv+2BiDMa604I5+LZHUJIojRyzZIcQMSlippo=,iv:ZliqLdJEuDKVD0ZZNyWvDbUu5FJrxuD9Mf8KChLYpTo=,tag:ief6Ce2CAzsAuHS6tVwAgw==,type:str]
+    version: 3.13.3

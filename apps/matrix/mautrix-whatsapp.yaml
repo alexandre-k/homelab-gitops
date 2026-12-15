@@ -31,6 +31,9 @@ spec:
         - name: data
           persistentVolumeClaim:
             claimName: matrix-whatsapp-appdata   # storage.yaml
+        - name: scripts
+          configMap:
+            name: mautrix-bridge-init
       # Everything runs as the bridge user (1337), which already owns /data: the
       # former root init steps only re-chowned it. hostPath volume, so fsGroup
       # does not re-own existing files; it only covers a fresh folder.
@@ -88,16 +91,25 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /data
-        # 3. Generate registration from the final config
-        - name: generate-registration
+        # 3. Registration + tokens from Git, registered with continuwuity (bridge-init.yaml)
+        - name: sync-appservice
           image: dock.mau.dev/mautrix/whatsapp:latest@sha256:767c4dfd7c4a4d8787ad1bf85343e59e72d9e2cfd99052404e1292805b7e76e2
-          command: ["/bin/sh", "-c"]
-          args:
-            - |
-              set -ex
-              if [ ! -s /data/registration.yaml ]; then
-                /usr/bin/mautrix-whatsapp -c /data/config.yaml -r /data/registration.yaml -g
-              fi
+          command: ["/bin/sh", "/scripts/sync-appservice.sh"]
+          env:
+            - name: BRIDGE_BIN
+              value: /usr/bin/mautrix-whatsapp
+            - name: AS_TOKEN
+              valueFrom:
+                secretKeyRef: {name: mautrix-whatsapp-appservice, key: as_token}
+            - name: HS_TOKEN
+              valueFrom:
+                secretKeyRef: {name: mautrix-whatsapp-appservice, key: hs_token}
+            - name: REGISTRAR_USER
+              valueFrom:
+                secretKeyRef: {name: matrix-bridge-registrar, key: username}
+            - name: REGISTRAR_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: matrix-bridge-registrar, key: password}
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
@@ -105,6 +117,9 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /data
+            - name: scripts
+              mountPath: /scripts
+              readOnly: true
       containers:
         - name: mautrix-whatsapp
           image: dock.mau.dev/mautrix/whatsapp:latest@sha256:767c4dfd7c4a4d8787ad1bf85343e59e72d9e2cfd99052404e1292805b7e76e2
