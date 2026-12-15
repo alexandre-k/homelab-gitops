@@ -96,9 +96,13 @@ spec:
                 touch /data/.patched
               fi
               set +x
+              # bridge_matrix_leave: declining an invite or leaving a portal
+              # in Matrix also leaves that chat on Telegram. Otherwise the
+              # bridge re-invites you, since you are still a member there.
               yq -i '
                 .network.api_id = (strenv(TELEGRAM_API_ID) | to_number) |
-                .network.api_hash = strenv(TELEGRAM_API_HASH)
+                .network.api_hash = strenv(TELEGRAM_API_HASH) |
+                .bridge.bridge_matrix_leave = true
               ' /data/config.yaml
           env:
             - name: TELEGRAM_API_ID
