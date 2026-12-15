@@ -205,6 +205,11 @@ cluster and `apps/bitcoind` (`mainnet`). Admin routes stay LAN-only (`http://btc
 while `https://btcpay.packetwraith.site` exposes only checkout pages and store API calls
 (`apps/btcpay/ingress-public-lockdown.yaml`).
 
+> **Testing:** billing currently points at the public testnet demo
+> (`https://testnet.demo.btcpayserver.org`, its store ID, API key and webhook secret). To move to
+> the self-hosted instance, follow the steps below; step 4 swaps the commented `BTCPAY_URL` /
+> `BTCPAY_STORE_ID` lines in `apps/billing/configmap.yaml`.
+
 1. Open `http://btcpay.home.arpa`, register the initial admin user, and create the billing store.
    - **On-chain BTC (watch-only):** connect your wallet xpub/descriptor in Store → Wallets → Bitcoin
      (NBXplorer tracks `bitcoind`).
@@ -227,9 +232,9 @@ while `https://btcpay.packetwraith.site` exposes only checkout pages and store A
    events *Invoice settled*, *Invoice expired*, *Invoice invalid*, *Payment settled*
    (for late payments), secret from
    `sops decrypt --extract '["stringData"]["BTCPAY_WEBHOOK_SECRET"]' apps/billing/billing-secrets.sops.yaml`.
-4. `apps/billing/configmap.yaml`: set `BTCPAY_STORE_ID` to your store ID (keep
-   `PAYMENT_BACKEND: btcpay`, `BTCPAY_URL: https://btcpay.packetwraith.site`,
-   `TOPUP_PRESETS: "500,1000,2500"`). Merge.
+4. `apps/billing/configmap.yaml`: replace the testnet demo `BTCPAY_URL` / `BTCPAY_STORE_ID` with
+   the commented self-hosted lines (`BTCPAY_URL: https://btcpay.packetwraith.site` and your store
+   ID; keep `PAYMENT_BACKEND: btcpay`, `TOPUP_PRESETS: "500,1000,2500"`). Merge.
 
 ### BTCPay API key permissions
 
