@@ -8,6 +8,9 @@ metadata:
   namespace: tinyauth
 data:
   TINYAUTH_APPURL: https://auth.packetwraith.site
+  # Trust X-Forwarded-* headers (notably X-Forwarded-Proto) from in-cluster
+  # Traefik pods (k3s pod CIDR).
+  TINYAUTH_AUTH_TRUSTEDPROXIES: 10.42.0.0/16
   # Session store (SQLite) and resources live on the /data volume.
   TINYAUTH_DATABASE_PATH: /data/tinyauth.db
   TINYAUTH_RESOURCES_PATH: /data/resources

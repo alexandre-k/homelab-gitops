@@ -9,6 +9,14 @@ metadata:
   namespace: kube-system
 spec:
   valuesContent: |-
+    # Trust X-Forwarded-* (notably X-Forwarded-Proto: https) from in-cluster
+    # cloudflared pods (k3s pod CIDR) so Traefik ForwardAuth (TinyAuth) and
+    # edge-routed apps see the original HTTPS scheme instead of plain HTTP.
+    ports:
+      web:
+        forwardedHeaders:
+          trustedIPs:
+            - 10.42.0.0/16
     logs:
       access:
         enabled: true
