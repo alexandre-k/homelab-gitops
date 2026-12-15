@@ -5,6 +5,7 @@ resources:
   - bark-wallet
   # - bisq2
   - bitcoind
+  - btcpay
   # - cln
   - cloudflare
   # - forgejo

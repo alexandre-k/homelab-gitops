@@ -220,8 +220,9 @@ pub fn parse_status(v: &Value) -> PayStatus {
     }
 }
 
-/// For a late, fully paid invoice: Paid once every payment is Settled, Processing while
-/// any is still confirming, Expired if one turned out invalid (double spend, dropped).
+/// For a late, fully paid invoice: Paid once every valid payment is Settled, Processing
+/// while any valid payment is still confirming, Expired if every recorded attempt turned
+/// out Invalid (double spend, dropped).
 pub fn late_payment_status(methods: &Value) -> PayStatus {
     let payments: Vec<&Value> = methods
         .as_array()
@@ -232,10 +233,14 @@ pub fn late_payment_status(methods: &Value) -> PayStatus {
     if payments.is_empty() {
         return PayStatus::Processing;
     }
-    if payments.iter().any(|p| p["status"] == "Invalid") {
+    let valid: Vec<&&Value> = payments
+        .iter()
+        .filter(|p| p["status"] != "Invalid")
+        .collect();
+    if valid.is_empty() {
         return PayStatus::Expired;
     }
-    if payments.iter().all(|p| p["status"] == "Settled") {
+    if valid.iter().all(|p| p["status"] == "Settled") {
         PayStatus::Paid
     } else {
         PayStatus::Processing
@@ -351,8 +356,25 @@ mod tests {
             PayStatus::Processing
         );
         assert_eq!(
-            late_payment_status(&pm("Invalid", "Settled")),
+            late_payment_status(&pm("Invalid", "Invalid")),
             PayStatus::Expired
+        );
+        // Replaced/RBF invalid attempt alongside a settled replacement payment on the
+        // same PaidLate invoice still settles once all valid attempts are Settled.
+        assert_eq!(
+            late_payment_status(&json!([
+                {"paymentMethodId": "BTC-CHAIN", "payments": [{"status": "Invalid"}, {"status": "Settled"}]},
+                {"paymentMethodId": "BTC-LN", "payments": []},
+                {"paymentMethodId": "USDt-POLYGON", "payments": []}
+            ])),
+            PayStatus::Paid
+        );
+        assert_eq!(
+            late_payment_status(&json!([
+                {"paymentMethodId": "BTC-CHAIN", "payments": [{"status": "Invalid"}]},
+                {"paymentMethodId": "USDt-POLYGON", "payments": [{"status": "Processing"}]}
+            ])),
+            PayStatus::Processing
         );
         assert_eq!(late_payment_status(&json!([])), PayStatus::Processing);
         assert_eq!(late_payment_status(&Value::Null), PayStatus::Processing);

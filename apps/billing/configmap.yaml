@@ -12,11 +12,11 @@ data:
   # (docs/08-billing.md § Switch on BTCPay; API key permissions in § BTCPay API key
   # permissions). Never use `fake` with the public route on.
   PAYMENT_BACKEND: btcpay
-  # Server root with https://, e.g. https://btcpay.example.com
-  BTCPAY_URL: "https://testnet.demo.btcpayserver.org"
-  BTCPAY_STORE_ID: "GwdZgDxLhX3guaUqwNZQSPpvVM1WAk65YYgGAHpC6MgY"
+  # Server root with https://, e.g. https://btcpay.packetwraith.site
+  BTCPAY_URL: "https://btcpay.packetwraith.site"
+  BTCPAY_STORE_ID: "TODOSETSTOREIDFROMBTCPAYUI"
   # Top-up amounts in US cents: preset buttons, and the range of "other amount".
-  TOPUP_PRESETS: "500,1000,2000"
+  TOPUP_PRESETS: "500,1000,2500"
   TOPUP_MIN_CENTS: "100"
   TOPUP_MAX_CENTS: "50000"
   # Money reserved for a request that is never settled goes back after this long.

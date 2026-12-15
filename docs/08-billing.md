@@ -6,11 +6,11 @@ game extras, a VPN or anything else later. It is modelled on Mullvad / IVPN acco
 **a random account number is the whole login**. No email, no password, no name.
 
 ```
- customer ──► pay.<zone> ──► billing :8080 (portal, account API) ──► BTCPay checkout
-                                     │                                  (Lightning / BTC / USDT)
+ customer ──► pay.<zone> ──► billing :8080 (portal, account API) ──► btcpay.<zone> (checkout only)
+                                     │                                  (BTC-LN / BTC / Polygon USDT)
  OpenAI client ─► llm.<zone> ─► llm-gateway ──authorize/capture──► billing :8081 (service API)
                                      │
-                                     └──► llama-swap (workstation, or ai/llama-swap)
+                                     └──► litellm (ai :4000) ──► llama-swap (workstation) / OpenRouter
  game / VPN / … ──────────────────────────authorize/charge────────► billing :8081
 ```
 
@@ -18,7 +18,8 @@ game extras, a VPN or anything else later. It is modelled on Mullvad / IVPN acco
 |---|---|
 | Source | `services/billing/` (portal in `static/`) |
 | Manifests | `apps/billing/`, Flux Kustomization `billing` in `clusters/prod/billing.yaml` |
-| Database + role | `apps/postgresql/` (`billing` role and Database on the shared CNPG cluster) |
+| BTCPay + NBXplorer | `apps/btcpay/` (CNPG `btcpay`/`nbxplorer` DBs, `bitcoind` RPC, pay-only `btcpay.<zone>`, LAN `btcpay.home.arpa`) |
+| Database + role | `apps/postgresql/` (`billing`, `btcpay`, `nbxplorer` roles and Databases on the shared CNPG cluster) |
 | Internal TLS | `internal-services-ca-issuer` in `infrastructure/config/cluster-issuers.yaml`, `apps/billing/certificate.yaml`, `apps/ai-bridge/billing-client-certificate.yaml` |
 | LLM metering | `services/product-research/src/metering.rs` (runs as `ai-bridge/llm-gateway`) |
 | Image build + digest pin | `.github/workflows/build-billing.yaml` |
@@ -197,18 +198,38 @@ entitlement) is a natural next addition if it is needed.
    ```
    `PAYMENT_BACKEND` starts as `none`: the portal says payments are not switched on yet.
 
-### Switch on BTCPay (Lightning, on-chain, stablecoins)
+### Switch on BTCPay (Lightning via Bark, on-chain BTC, Polygon USDT)
 
-1. BTCPay (self-hosted or a host you trust): create a store with Lightning and on-chain
-   BTC. For stablecoins, install the plugin (e.g. USDT on Liquid / Tron) and enable it on the store.
-   In store settings, keep "Request customer email" off.
+`apps/btcpay/` self-hosts BTCPay Server (`btcpayserver` + `nbxplorer`) on the shared CNPG
+cluster and `apps/bitcoind` (`mainnet`). Admin routes stay LAN-only (`http://btcpay.home.arpa`),
+while `https://btcpay.packetwraith.site` exposes only checkout pages and store API calls
+(`apps/btcpay/ingress-public-lockdown.yaml`).
+
+1. Open `http://btcpay.home.arpa`, register the initial admin user, and create the billing store.
+   - **On-chain BTC (watch-only):** connect your wallet xpub/descriptor in Store → Wallets → Bitcoin
+     (NBXplorer tracks `bitcoind`).
+   - **Lightning (Bark, mainnet):** Server Settings → Plugins → install **Bark** (`BTCPayServer.Plugins.Bark`),
+     restart BTCPay when prompted, and configure mainnet Bark under Store → Bark → Settings
+     (no Lightning channels or inbound liquidity to manage; back up the Bark seed).
+     *(Fallback if needed: `phoenixd` in-cluster with `type=phoenixd;server=http://...;password=...`.)*
+   - **Stablecoins (USDT on Polygon):** Server Settings → Plugins → install **Tether USDt**
+     (`BTCPayServer.Plugins.USDt`), restart BTCPay, and enable **Polygon** with a watch-only
+     receiving address/xpub and a Polygon JSON-RPC endpoint (no hot keys in the cluster).
+   - **Checkout defaults & minimums:** under Store → Settings → Checkout Experience, keep
+     "Request customer email" **off**, set default payment method to **BTC (Lightning / off-chain)**,
+     and set Payment Method Criteria:
+     - `BTC-LN`: `>= $1.00`
+     - `USDt-POLYGON`: `>= $5.00`
+     - `BTC-CHAIN`: `>= $25.00` (prevents mining/consolidation fees from eating small top-ups).
 2. API key with exactly the two permissions in [BTCPay API key permissions](#btcpay-api-key-permissions),
    limited to that store: `just rotate-secret billing-btcpay-key --manual`.
 3. Webhook: Store → Webhooks → `https://pay.packetwraith.site/api/v1/webhooks/btcpay`,
    events *Invoice settled*, *Invoice expired*, *Invoice invalid*, *Payment settled*
    (for late payments), secret from
    `sops decrypt --extract '["stringData"]["BTCPAY_WEBHOOK_SECRET"]' apps/billing/billing-secrets.sops.yaml`.
-4. `apps/billing/configmap.yaml`: `PAYMENT_BACKEND: btcpay`, `BTCPAY_URL`, `BTCPAY_STORE_ID`. Merge.
+4. `apps/billing/configmap.yaml`: set `BTCPAY_STORE_ID` to your store ID (keep
+   `PAYMENT_BACKEND: btcpay`, `BTCPAY_URL: https://btcpay.packetwraith.site`,
+   `TOPUP_PRESETS: "500,1000,2500"`). Merge.
 
 ### BTCPay API key permissions
 

@@ -1,0 +1,12 @@
+# Denies public access to BTCPay admin/account/wallet routes on btcpay.packetwraith.site
+# while leaving invoice checkout (/i/*, /invoice/*, /checkout*) and store API routes reachable.
+# Source range 127.0.0.1/32 never matches in-cluster Traefik client IPs, returning 403.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: pay-only-deny
+  namespace: btcpay
+spec:
+  ipAllowList:
+    sourceRange:
+      - 127.0.0.1/32

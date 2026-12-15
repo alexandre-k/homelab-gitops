@@ -1,0 +1,31 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: btcpay
+  namespace: btcpay
+  labels:
+    app.kubernetes.io/name: btcpay
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: btcpay
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: nbxplorer
+  namespace: btcpay
+  labels:
+    app.kubernetes.io/name: nbxplorer
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: nbxplorer
+  ports:
+    - name: http
+      port: 32838
+      targetPort: http

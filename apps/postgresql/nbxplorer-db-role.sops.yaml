@@ -1,0 +1,26 @@
+apiVersion: v1
+kind: Secret
+metadata:
+    name: nbxplorer-db-role
+    namespace: postgresql
+    labels:
+        cnpg.io/reload: "true"
+type: kubernetes.io/basic-auth
+stringData:
+    username: ENC[AES256_GCM,data:YFC+yFTVHTeb,iv:+rFAL6X0PKHeGWh5KX2xJwZ6vevYtAkb3rl3pvQbbOk=,tag:SYXSfK1fow0QYnbvX2RtCg==,type:str]
+    password: ENC[AES256_GCM,data:GBKEjNPzvhtlpGDSNJdUOrkXbLVY93l5wE7q5OTWAjz+4ELiuyzhtA==,iv:DbVGVybOol2CZT5K0BvaiKZg5NOybiUhKUnOpmIQbw8=,tag:/NFXHmliPD3tfq7XdkFNlg==,type:str]
+sops:
+    age:
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBBN2pDaHdNQ3hEaXNkMEV2
+            WGUwTXhESGNENFZsTXMya0hzdElWdzJhdTMwCmozejF2VVFEaFQvUmVHbDdSRjRn
+            aFk5aGsxNWZRREVZL2lmZHl1dHhsODAKLS0tIHd0MVJqQXZPN0xQbmRmMXkxWnNk
+            YmplY0gxTHR0UXFjNGFEaW8yK1RGaVkKVE4968E5CzcXiIZJE6qEqYOBOjwWC3n/
+            ymLlqMO5eoJDUkA4lU6qVOvMtfzu3YODaLd2yLxG7sWKbAagNX1GoA==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age1fkr2l5egy2f6k7yn84vs7p3uyej3pfcjf4uk0xw95xra0t9pndpsrhary4
+    encrypted_regex: ^(data|stringData)$
+    lastmodified: "2026-12-15T05:06:49Z"
+    mac: ENC[AES256_GCM,data:vUrHFdHgsxJjIpRG2dZuGs8KcbYFqaXoIa9uVrTao2fwYWIjRPr7B/Ll3DvGD+ppEoazcrAGjXJydBvufH4cOi3nwuPSYAqNpBhwWU3SuXaZfonZlZFQ8V8Hwiak1v5m7VedPjk1q3Fp3PFURdWb/CiJyzcIpsx8FIjGkiTDKqA=,iv:MLhE+FKPWbpEdHB016mB3QxruKuXXRvBA/590POWlso=,tag:y2ycv2xMsJYTXlIcdlptMQ==,type:str]
+    version: 3.13.3

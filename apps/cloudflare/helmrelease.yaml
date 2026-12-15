@@ -68,6 +68,11 @@ spec:
       - hostname: pay.packetwraith.site
         edge: true   # via Traefik: access logs feed sec-sentinel
         service: http://billing.billing.svc.cluster.local:80
+      # Self-hosted BTCPay checkout (apps/btcpay): pay-only publicly; admin/login
+      # paths are blocked by apps/btcpay/ingress-public-lockdown.yaml (LAN btcpay.home.arpa only).
+      - hostname: btcpay.packetwraith.site
+        edge: true   # via Traefik: access logs feed sec-sentinel
+        service: http://btcpay.btcpay.svc.cluster.local:80
       # Pay-as-you-go OpenAI-compatible API on llama-swap (llm-gateway → billing);
       # /internal/* is never served here.
       - hostname: llm.packetwraith.site
