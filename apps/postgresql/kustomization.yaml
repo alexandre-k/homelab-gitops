@@ -8,4 +8,5 @@ resources:
 - martin-db-role.sops.yaml
 - billing-db-role.sops.yaml
 - litellm-db-role.sops.yaml
+- news-db-role.sops.yaml
 - networkpolicy.yaml

@@ -19,11 +19,16 @@
 //! (for apps such as a VPN client). API keys cannot manage the account.
 //!
 //! Internal port (service-to-service, `Authorization: Bearer <SERVICE_TOKEN_x>`):
-//!   POST /v1/verify                 {credential} -> balance (no charge)
+//!   POST /v1/verify                 {credential} -> balance + per-service subject (no charge)
 //!   POST /v1/authorize              {credential, amount_micros} -> hold
 //!   POST /v1/holds/{id}/capture     {amount_micros} (capped at the hold)
 //!   POST /v1/holds/{id}/release
 //!   POST /v1/charge                 {credential, amount_micros} one-shot purchase
+//!
+//! `subject` (verify, charge) is a stable pseudonym of the account for the calling
+//! service only: HMAC(pepper, service, account). A service can recognise the same
+//! member across visits and keys (comments, subscriptions) without ever learning
+//! the account number, and two services cannot link their subjects.
 
 use crate::config::Config;
 use crate::db::{Db, Error, MICROS_PER_CENT};
@@ -686,13 +691,21 @@ async fn resolve(app: &App, svc: &str, cred: &str) -> R<String> {
     app.db.resolve(&c, svc).await.map_err(dbe(app))
 }
 
+/// Per-service pseudonym of an account (see the module docs).
+pub fn subject(pepper: &[u8], svc: &str, account_id: &str) -> String {
+    ids::hmac_hex(pepper, &[b"subject:", svc.as_bytes(), b":", account_id.as_bytes()])[..32]
+        .to_string()
+}
+
 async fn verify(State(app): St, h: HeaderMap, Json(b): Json<CredReq>) -> R<Json<Value>> {
     let svc = service(&app, &h)?;
     let id = resolve(&app, &svc, &b.credential).await?;
     let bal = app.db.balance(&id).await.map_err(dbe(&app))?;
-    Ok(Json(
-        json!({"balance_micros": bal, "topup_url": app.cfg.public_url}),
-    ))
+    Ok(Json(json!({
+        "balance_micros": bal,
+        "topup_url": app.cfg.public_url,
+        "subject": subject(&app.cfg.account_pepper, &svc, &id),
+    })))
 }
 
 async fn authorize(State(app): St, h: HeaderMap, Json(b): Json<CredReq>) -> R<Json<Value>> {
@@ -761,9 +774,11 @@ async fn charge(State(app): St, h: HeaderMap, Json(b): Json<CredReq>) -> R<Json<
     app.metrics
         .captured_micros
         .fetch_add(b.amount_micros as u64, Ordering::Relaxed);
-    Ok(Json(
-        json!({"charged_micros": b.amount_micros, "balance_micros": bal}),
-    ))
+    Ok(Json(json!({
+        "charged_micros": b.amount_micros,
+        "balance_micros": bal,
+        "subject": subject(&app.cfg.account_pepper, &svc, &id),
+    })))
 }
 
 /// Same check as the internal /readyz, without details for the public port.
@@ -811,6 +826,16 @@ async fn metrics(State(app): St) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn subjects_are_per_service() {
+        let a = subject(b"pepper", "news", "acc_1");
+        assert_eq!(a.len(), 32);
+        assert_eq!(a, subject(b"pepper", "news", "acc_1"));
+        assert_ne!(a, subject(b"pepper", "llm", "acc_1"));
+        assert_ne!(a, subject(b"pepper", "news", "acc_2"));
+        assert_ne!(a, subject(b"other", "news", "acc_1"));
+    }
 
     #[test]
     fn sessions() {

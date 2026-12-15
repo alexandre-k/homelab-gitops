@@ -1,7 +1,7 @@
 # Zero-trust: deny all, then allow
 #   :8080 (portal)    Traefik (LAN ingress + edge route) and the tunnel connectors
 #   :8081 (internal)  billed services (llm-gateway today; add a namespace per new
-#                     service) and Prometheus. The port also requires TLS client
+#                     service; news too) and Prometheus. The port also requires TLS client
 #                     certificates from internal-services-ca (mTLS) and a service token.
 #   egress            DNS, the shared Postgres, public internet :443 (BTCPay / later
 #                     Stripe), never other private ranges or the API server
@@ -36,6 +36,13 @@ spec:
           podSelector:
             matchLabels:
               app.kubernetes.io/name: llm-gateway
+        # Balanced news (apps/news): memberships and per-token charges.
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: news
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: news
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: monitoring

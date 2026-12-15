@@ -57,3 +57,16 @@ spec:
     name: postgres
   name: litellm
   owner: litellm
+---
+# Balanced news service (apps/news): stories, editions, translations, members,
+# comments and votes. Plain SQL, no extensions.
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: news
+  namespace: postgresql
+spec:
+  cluster:
+    name: postgres
+  name: news
+  owner: news

@@ -1,0 +1,132 @@
+# 10 · Altera News: balanced news that hears the other side
+
+`news` runs Altera News, a small Rust service (Axum + PostgreSQL, 128 Mi memory limit) behind
+`news.<zone>`. It builds a front page of stories, each weighed against reporting from
+rival and non-aligned countries, and lets members bring in their own stories, ask
+questions, comment, vote and agree or disagree with each claim's verdict.
+
+```
+ reader ──► news.<zone> ──► news :8080 ──► Postgres (stories, editions, translations,
+                               │              members, comments, votes, claim votes)
+                               ├──► GDELT / SearXNG / Brave, feeds, free trend APIs (:443)
+                               ├──► llm-gateway (house key or the member's own bk_ key)
+                               └──► billing :8081 (mTLS: verify keys, charge memberships)
+ AI assistant ──► news.<zone>/mcp (same data, as MCP tools)
+ visitor's agent ──► news.<zone>/agent/altera_news (agent network, runs in the browser)
+                       └──► news.<zone>/agent/llm/v1 (same-origin inference, paid as above)
+```
+
+| What | Where |
+|---|---|
+| Source | [alexandre-k/altera-news](https://github.com/alexandre-k/altera-news); the deployed commit is `services/news/ALTERA_REF` |
+| Manifests | `apps/news/`, Flux Kustomization `news` in `clusters/prod/news.yaml` |
+| Database + role | `apps/postgresql/` (`news` role and Database) |
+| Billing | `apps/billing/billing-news-token.sops.yaml` (`SERVICE_TOKEN_NEWS`), Connect origins in `apps/billing/configmap.yaml`, client certificate `apps/news/billing-client-certificate.yaml` |
+| Public route | `news.packetwraith.site` in `apps/cloudflare/helmrelease.yaml` (edge, via Traefik) |
+| Image build + digest pin | `.github/workflows/build-news.yaml` |
+| Secrets | `apps/news/news-secrets.sops.yaml`, `apps/postgresql/news-db-role.sops.yaml`, `apps/billing/billing-news-token.sops.yaml` (all in `scripts/rotation.yaml`) |
+
+## Updating
+
+The code and its tests live in altera-news. To deploy a new version, put its full commit
+SHA in `services/news/ALTERA_REF` and merge: `build-news.yaml` builds that commit's
+Dockerfile (which runs the unit tests again), pushes `ghcr.io/<owner>/altera-news` and
+pins `apps/news/deployment.yaml` to the new tag@digest. A pull request here only builds.
+
+## How a story is built (altera-news `src/pipeline.rs`)
+
+1. **Plan** (fast model): neutral headline, topic, origin country, search words, parties.
+2. **Gather**: general coverage, then the same search restricted to each rival country's
+   outlets (`src/rivals.rs`: US → China, Iran, Russia; France → Russia; China → Japan…),
+   then blogs, official pages and forums. At most 3 sources per site.
+3. **Read**: the first ~1,600 characters of each page. Article text is never stored.
+4. **Weigh A**: what happened, what is confirmed (by sources that do not share a side),
+   what is disputed and by whom, each party's view, open questions, the debate motion.
+5. **Weigh B**: the strongest case for and against, each point with its strongest
+   rebuttal; the rival-press cross-check; blind spots; framing.
+6. **Truth check**: the main factual claims (the source under review first: the reader's
+   link or the feed article), each `supported | mixed | unsupported | false |
+   unverifiable`, a 0–100 reliability score and a short "what holds up". Frame of
+   reference: only the numbered sources count; agreement across rival blocs is the
+   strongest evidence; one bloc, or one government's state media, is one voice; primary
+   material beats commentary. Members then agree or disagree with each verdict, in public.
+7. **Normalise**: every point cites `refs`, and every ref is a real search hit, so
+   every link on the page was actually found.
+
+## Feeds
+
+`FEEDS` in `apps/news/configmap.yaml` lists the RSS/Atom feeds (or plain site
+addresses: the page's `<link rel="alternate">` is followed) the front page starts
+from. `FEED_MODE=mix` blends them with trends and the day's coverage (about half the
+picks from the feeds); `FEED_MODE=only` builds the edition from the feeds alone.
+Readers add their own feeds on `/feed`; that list stays in their browser and the
+server only caches each feed for 15 minutes. Any feed item can be weighed with one
+press (members).
+
+## Money
+
+| | Price | Included |
+|---|---|---|
+| Month | $4 (`PRICE_MONTH_MICROS`) | 30 stories weighed, 200 questions (`ALLOWANCE_*`) |
+| Year | $40 (`PRICE_YEAR_MICROS`) | same, per month |
+
+Reading is free. Members sign in with a billing account number or `bk_` key (popup
+Connect from `pay.<zone>`, scopes `news,llm`). Beyond the allowance, the member's own
+credit pays per token through llm-gateway. The **house key** (`NEWS_HOUSE_KEY`, a
+funded `bk_` key with the `llm` scope) pays for the edition, translations and the
+allowance. Without it the site still serves stored stories but builds and translates
+nothing.
+
+## Data retention
+
+Stories, comments and votes live a year (`RETENTION_DAYS`), then 30 days in the
+archive (`ARCHIVE_GRACE_DAYS`) where any member can keep a story another year, then
+they are deleted together.
+
+## MCP
+
+`POST https://news.<zone>/mcp` (Streamable HTTP, stateless). Reading tools need no
+key; `find_story`, `discuss_story`, `ask_story`, `post_comment` and `vote_claim` take a
+member's billing key as `Authorization: Bearer bk_…`. Tools: `front_page`,
+`list_stories`, `get_story`, `trends`, `get_comments`, `read_feeds`, `claim_votes`,
+`find_story`, `discuss_story`, `job_status`, `ask_story`, `post_comment`, `vote_claim`.
+
+```
+claude mcp add --transport http altera-news https://news.packetwraith.site/mcp
+```
+
+## Agent network
+
+Altera News is also an agentic website (Open Agentic Web format). The network file is
+`/agent/altera_news` (also `/agent-manifest.json` and `/.well-known/nsdeploy.json`); its
+runtime runs in the visitor's browser and calls the site's tools through a same-origin
+bridge. The reader page has an **Ask** drawer with the chat. Inference goes through
+`/agent/llm/v1/chat/completions`, which only answers the site's own origin:
+
+- members: `ALLOWANCE_AGENT` calls a month on the house key, then their own credit;
+- visitors without an account: none, unless `AGENT_FREE_CALLS` is above 0 (that many
+  calls a day per address, on the house key, so it spends money);
+- anyone can instead bring their own model and key in the drawer's settings.
+
+`AGENT_MODEL` (default `MODEL_FAST`) must support tool calls. Peer networks are closed:
+the site can be called by other agentic sites, but calling one needs its origin added to
+the network's `allowed_peers` in altera-news. `/llms.txt` and `/md/<story>` give agents
+plain-text versions of the pages.
+
+## First deploy
+
+1. Merge: the build workflow builds `ALTERA_REF`, pushes the image and pins
+   `apps/news/deployment.yaml`. Until then the manifest names a placeholder tag.
+2. In the billing portal, create a key with the `llm` scope, fund it, and put it in
+   `NEWS_HOUSE_KEY`: `just rotate-secret news-house-key --manual`.
+3. Set `FEEDS` (and `FEED_MODE`) in `apps/news/configmap.yaml`.
+4. Optional: `BRAVE_API_KEY` (`just rotate-secret news-brave --manual`) or `SEARXNG_URL` for
+   wider coverage search. GDELT works without a key.
+
+## Limits
+
+- X/Twitter has no free API, so it is not a trend source (Mastodon and Bluesky are).
+- GDELT allows about one request every 5 seconds; heavy reader traffic queues behind it.
+- Comments are shown in the language they were written in.
+- Analyses are written by a language model from the linked reporting: the page says
+  so, and every point links its sources.
