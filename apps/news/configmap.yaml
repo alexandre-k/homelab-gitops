@@ -24,9 +24,30 @@ data:
   MODEL_FAST: openrouter/free
   MODEL_TRANSLATE: openrouter/free
 
-  # Coverage search: GDELT needs no key; add SEARXNG_URL or BRAVE_API_KEY (secret) to widen it.
-  SEARCH_BACKENDS: gdelt,searxng,brave
-  MAX_SOURCES: "14"
+  # Coverage search, in this order. No key needed: gdelt, local (the app's own index of
+  # about 1,500 outlets' feeds), googlenews (Google News RSS), newsmcp. Skipped until their
+  # key is in news-secrets: eventregistry (EVENTREGISTRY_API_KEY), newscatcher
+  # (NEWSCATCHER_API_KEY), perigon (PERIGON_API_KEY), brave (BRAVE_API_KEY); searxng needs
+  # SEARXNG_URL. SEARCH_MODE merge asks them all and mixes the results; first stops at the
+  # first that finds something. Compare them: kubectl exec -n news deploy/news --
+  #   /usr/local/bin/altera-news compare "some keywords"
+  SEARCH_BACKENDS: gdelt,local,googlenews,newsmcp,eventregistry,newscatcher,perigon,searxng,brave
+  SEARCH_MODE: merge
+  # Every story is also searched in these languages, with keywords in each.
+  SEARCH_LANGS: en,fr,ja,zh,pt,ar,hi,es
+  MAX_SOURCES: "16"
+
+  # The local index: outlets' feeds read every 30 minutes, items kept 7 days.
+  INDEX_ENABLED: "true"
+  INDEX_INTERVAL_MIN: "30"
+  INDEX_KEEP_DAYS: "7"
+  # CC-NEWS files imported into the index each day, about 1 GB of download each. 0 = off.
+  CCNEWS_FILES_PER_DAY: "0"
+
+  # Country rivalries: relations.tsv in this folder, mounted from the news-relations
+  # ConfigMap. Edit the scores and the reviewed date there; the app rereads it within a
+  # minute of the update reaching the pod, without a restart.
+  RELATIONS_FILE: /config/relations/relations.tsv
 
   # The automatic front page: every 6 hours, 8 stories.
   EDITION_ENABLED: "true"
