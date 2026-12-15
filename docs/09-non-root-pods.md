@@ -24,7 +24,7 @@ spec:
 
 | Guard | What it does |
 |---|---|
-| `scripts/check-pod-security.py` (in `scripts/validate.sh`, so CI and `just validate`) | Renders the whole cluster with `flux-local build all --enable-helm` and fails on any pod template (Deployment, StatefulSet, DaemonSet, Job, CronJob, Pod), from local manifests or upstream charts, that misses one of the settings above or uses host namespaces. |
+| `scripts/check-pod-security.py` (in `scripts/validate.sh`, so CI and `just validate`) | Renders the whole cluster with `flate build all --path clusters/prod` and fails on any pod template (Deployment, StatefulSet, DaemonSet, Job, CronJob, Pod), from local manifests or upstream charts, that misses one of the settings above or uses host namespaces. |
 | `policy/pod-security-exceptions.yaml` | The only way past the check: namespace, kind, name, optionally containers, and a **reason**. An entry that no longer matches anything fails the check, so the list stays accurate. |
 | Namespace labels `pod-security.kubernetes.io/*` | Kubernetes' built-in admission. `enforce: restricted` refuses a non-compliant pod even when it was applied by hand. |
 

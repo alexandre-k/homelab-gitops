@@ -22,7 +22,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: ./.github/actions/setup-tools
         with:
-          flux-local: "true"
+          flate: "true"
       - name: scripts/validate.sh
         env:
           CI: "true"
@@ -45,16 +45,17 @@ jobs:
           path: main
       - uses: ./.github/actions/setup-tools
         with:
-          flux-local: "true"
-      - name: flux-local diff ${{ matrix.resource }}
+          flate: "true"
+      - name: flate diff ${{ matrix.resource }}
         run: |
           set -euo pipefail
-          diff=$(flux-local diff "${{ matrix.resource }}" --unified 6 --path clusters/prod \
-                   --path-orig main/clusters/prod --all-namespaces \
-                   --strip-attrs "helm.sh/chart,checksum/config,app.kubernetes.io/version,chart" \
-                   --limit-bytes 20000)
+          diff=$(flate diff "${{ matrix.resource }}" --path clusters/prod \
+                   --path-orig main/clusters/prod --output diff --no-progress)
+          if (( ${#diff} > 20000 )); then
+            diff="${diff:0:20000}"$'\n... (truncated)'
+          fi
           {
-            echo "### flux-local diff: ${{ matrix.resource }}"
+            echo "### flate diff: ${{ matrix.resource }}"
             if [[ -z "$diff" ]]; then echo "No changes."; else printf '```diff\n%s\n```\n' "$diff"; fi
           } >> "$GITHUB_STEP_SUMMARY"
 

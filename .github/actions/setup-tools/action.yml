@@ -1,8 +1,8 @@
 name: Setup GitOps tools
-description: Pinned sops, kustomize, kubeconform, helm, yq, flux, kubectl, PyYAML (+ flux-local)
+description: Pinned sops, kustomize, kubeconform, helm, yq, flux, kubectl, PyYAML (+ flate)
 inputs:
-  flux-local:
-    description: Also install flux-local
+  flate:
+    description: Also install flate
     default: "false"
 runs:
   using: composite
@@ -39,8 +39,15 @@ runs:
         curl -sfL -o "$bin/kubectl" "https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/amd64/kubectl"
         chmod +x "$bin"/*
         pip install --quiet pyyaml==6.0.3
-    - name: Install flux-local
-      if: inputs.flux-local == 'true'
+    - name: Install flate
+      if: inputs.flate == 'true'
       shell: bash
-      # flux-local is sunset upstream (successor: home-operations/flate); pinned to the final release.
-      run: pip install --quiet flux-local==8.4.0
+      env:
+        # renovate: datasource=github-releases depName=home-operations/flate
+        FLATE_VERSION: v0.8.2
+      run: |
+        set -euo pipefail
+        bin="$RUNNER_TEMP/bin"; mkdir -p "$bin"; echo "$bin" >> "$GITHUB_PATH"
+        ver="${FLATE_VERSION#v}"
+        curl -sfL "https://github.com/home-operations/flate/releases/download/${FLATE_VERSION}/flate_${ver}_linux_amd64.tar.gz" | tar -xz -C "$bin" flate
+        chmod +x "$bin/flate"

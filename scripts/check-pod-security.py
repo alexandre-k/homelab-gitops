@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fail if any pod would run as root or outside the Pod Security "restricted" profile.
 
-Reads rendered manifests (a YAML stream, e.g. `flux-local build all --enable-helm`)
+Reads rendered manifests (a YAML stream, e.g. `flate build all --path clusters/prod`)
 from the files given, or stdin, and checks every pod template: Pod, Deployment,
 StatefulSet, DaemonSet, ReplicaSet, Job, CronJob. Every container, init containers
 included, must have (directly or through the pod securityContext):

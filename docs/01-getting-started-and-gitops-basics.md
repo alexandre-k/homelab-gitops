@@ -12,7 +12,7 @@ edit YAML → PR → CI (validate.yaml, renovate-automerge.yml/freeze-gate) → 
 - **Never `kubectl apply`** what lives in Git: Flux reverts it (and `prune: true` deletes
   what Git no longer lists).
 - `just validate` runs the same checks as CI locally (kustomize + kubeconform, Helm
-  render, SOPS encryption + rotation registry, flux-local, shellcheck).
+  render, SOPS encryption + rotation registry, flate, shellcheck).
 - `just reconcile` makes Flux pull now instead of waiting for its interval; `just health`
   shows anything not Ready.
 

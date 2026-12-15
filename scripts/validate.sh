@@ -4,13 +4,16 @@
 #   2. rotation registry covers every secret key
 #   3. kustomize build of every kustomization + kubeconform (strict, CRD schemas)
 #   4. helm lint/template of every local chart + kubeconform
-#   5. flux-local: builds every Flux Kustomization and HelmRelease from clusters/prod
+#   5. flate: builds every Flux Kustomization and HelmRelease from clusters/prod
 #   6. pod security: no pod runs as root or outside PSS "restricted" unless listed
 #      in policy/pod-security-exceptions.yaml (scripts/check-pod-security.py)
 #   7. shellcheck
 # Missing optional tools are reported and skipped locally; CI installs all of them.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+if [[ -d "$HOME/.local/bin" && ":$PATH:" != *":$HOME/.local/bin:"* ]]; then
+  PATH="$HOME/.local/bin:$PATH"
+fi
 
 fail=0
 section() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
@@ -96,18 +99,18 @@ if have helm && have kubeconform && have yq; then
   done
 fi
 
-section "flux-local (every Flux Kustomization + HelmRelease, charts rendered)"
-if have flux-local; then
-  flux-local test --enable-helm --all-namespaces --path clusters/prod -v || bad "flux-local test"
+section "flate (every Flux Kustomization + HelmRelease, charts rendered)"
+if have flate; then
+  flate test --path clusters/prod --kube-version "${KUBE_VERSION:-1.35.0}" --no-progress || bad "flate test"
 fi
 
 section "Pod security (no root unless excepted in policy/pod-security-exceptions.yaml)"
-if have flux-local; then
+if have flate; then
   rendered=$(mktemp)
-  if flux-local build all --enable-helm --skip-crds --skip-secrets clusters/prod > "$rendered" 2>/dev/null; then
+  if flate build all --path clusters/prod --kube-version "${KUBE_VERSION:-1.35.0}" --skip-kinds Secret,CustomResourceDefinition --no-progress > "$rendered" 2>/dev/null; then
     python3 scripts/check-pod-security.py "$rendered" || bad "pod security"
   else
-    bad "flux-local build all failed (see the flux-local test output above)"
+    bad "flate build all failed (see the flate test output above)"
   fi
   rm -f "$rendered"
 fi

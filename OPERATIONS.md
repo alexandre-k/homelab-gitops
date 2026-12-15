@@ -15,7 +15,7 @@ operational task is one `just` recipe (local) or one GitHub Actions
 | Health gate | `just health 600` | part of the workflows |
 
 Tools needed locally: `just`, `sops`, `kubectl`, `flux`, `yq`, `jq`, `python3` with PyYAML,
-and for `just validate` also `kustomize`, `kubeconform`, `helm`, `shellcheck`, `flux-local`.
+and for `just validate` also `kustomize`, `kubeconform`, `helm`, `shellcheck`, `flate`.
 
 ---
 
