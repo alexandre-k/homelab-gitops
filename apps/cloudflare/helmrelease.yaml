@@ -86,6 +86,13 @@ spec:
       # - hostname: karakeep.packetwraith.site
       #   edge: true   # via Traefik: access logs feed sec-sentinel
       #   service: http://karakeep.karakeep.svc.cluster.local:80
+      # Vikunja tasks (apps/vikunja). Its own login protects it, but registration must
+      # be closed first: create your account on http://vikunja.home.arpa, set
+      # VIKUNJA_SERVICE_ENABLEREGISTRATION: "false" and VIKUNJA_SERVICE_PUBLICURL to the
+      # https URL in apps/vikunja/configmap.yaml, and uncomment this in the same commit.
+      # - hostname: vikunja.packetwraith.site
+      #   edge: true   # via Traefik: access logs feed sec-sentinel
+      #   service: http://vikunja.vikunja.svc.cluster.local:80
       # Altera News, the balanced news site (apps/news). Reading is free; members sign in
       # with a billing key. /mcp serves the same stories to AI assistants.
       - hostname: news.packetwraith.site

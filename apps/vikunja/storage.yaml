@@ -1,0 +1,21 @@
+# Tasks DB (SQLite) + attachments, backgrounds and avatars. Back this folder up.
+# StorageClass app-data (infrastructure/app-data-storage) binds the PVC to its
+# existing folder, or creates it owned by uid 1000 (the image's user).
+# Folders are never deleted with the PVC.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: vikunja-appdata
+  namespace: vikunja
+  annotations:
+    app-data.home.arpa/path: vikunja
+    app-data.home.arpa/uid: "1000"
+    app-data.home.arpa/gid: "1000"
+    app-data.home.arpa/mode: "0750"
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: app-data
+  resources:
+    requests:
+      storage: 5Gi

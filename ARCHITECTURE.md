@@ -47,6 +47,7 @@ Everything is `prune: true`: deleting a manifest from Git deletes the resource f
 | `litellm` (ns `ai`) | `http://litellm.home.arpa` | Master-key protected; backed by CNPG `litellm` DB (`STORE_MODEL_IN_DB=True` for `/ui`); public callers only reach it via `llm-gateway` |
 | `tinyauth` | `http://auth.home.arpa` | Optional OAuth ForwardAuth gateway (`auth.packetwraith.site` commented out until OAuth credentials are set) |
 | `karakeep` | `http://karakeep.home.arpa` | Opt-in `karakeep.packetwraith.site` is commented out until admin user exists and `DISABLE_SIGNUPS: "true"` |
+| `vikunja` | `http://vikunja.home.arpa` | Tasks + CalDAV (`/dav/`). Opt-in `vikunja.packetwraith.site` is commented out until your account exists and `VIKUNJA_SERVICE_ENABLEREGISTRATION: "false"` |
 | `product-research` | `http://product-research.home.arpa` | `/ui/` returns 404 on tunnel traffic unless `ENABLE_PUBLIC_UI=true`; opt-in `research.packetwraith.site` commented out until `PAYMENT_BACKEND` is set |
 | `bitcoind` | `http://bitcoind.home.arpa` | Authenticated JSON-RPC and read-only `/rest/...` (`:8332`, `rpcallowip=10.42.0.0/16`) |
 | `bark-wallet` | `http://bark.home.arpa` (UI), `http://bark-api.home.arpa` (API) | Web UI (`:4004`) and REST API (`:4001`) |
@@ -89,5 +90,6 @@ OpenAI client ─► llm.packetwraith.site ────┼── mTLS (:8081 aut
    - **BTCPay API key:** Grant only `btcpay.store.cancreateinvoice` and `btcpay.store.canviewinvoices` scoped to the billing store — never `canmodifyinvoices`, store settings, or payout permissions.
    - **Liana Web:** Uses a `sendrawtransaction`-only `bitcoind` RPC user (`liana-broadcast` via `rpcwhitelist`) and a GET-only `/node/rest/*` nginx allowlist; protect `liana.packetwraith.site` with Cloudflare Access.
    - **Karakeep:** Never uncomment `karakeep.packetwraith.site` until your admin account is created on `http://karakeep.home.arpa` and `DISABLE_SIGNUPS: "true"` is committed in the same change.
+   - **Vikunja:** Never uncomment `vikunja.packetwraith.site` until your account is created on `http://vikunja.home.arpa` and `VIKUNJA_SERVICE_ENABLEREGISTRATION: "false"` is committed in the same change.
    - **llm-gateway:** Refuses plain HTTP to `billing:8081` and returns 404 for `/internal/*` on public hosts.
 7. **Runtime detection & emergency stop:** Tetragon eBPF `TracingPolicy` events and Loki logs feed `sec-sentinel` ([apps/security](apps/security/kustomization.yaml)), which alerts Hermes and can quarantine workloads (drop-all `NetworkPolicy` + `kustomize.toolkit.fluxcd.io/reconcile=disabled`) or trigger `just emergency-stop` / `!emergency-stop` (suspends Flux and sets GitHub `EMERGENCY_FREEZE=true`).

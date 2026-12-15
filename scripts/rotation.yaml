@@ -108,6 +108,13 @@ groups:
     targets:
       - {file: apps/karakeep/karakeep-secrets.sops.yaml, key: MEILI_MASTER_KEY}
 
+  vikunja-secret:
+    description: Vikunja JWT/session signing secret (rotation signs everyone out; CalDAV app passwords keep working)
+    auto: true
+    generator: {type: random, length: 48, charset: alnum}
+    targets:
+      - {file: apps/vikunja/vikunja-secrets.sops.yaml, key: VIKUNJA_SERVICE_SECRET}
+
   forgejo-admin:
     description: Forgejo admin password (chart passwordMode=keepUpdated re-applies it)
     auto: true
