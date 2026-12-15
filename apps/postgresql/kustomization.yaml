@@ -10,4 +10,5 @@ resources:
 - litellm-db-role.sops.yaml
 - btcpay-db-role.sops.yaml
 - nbxplorer-db-role.sops.yaml
+- news-db-role.sops.yaml
 - networkpolicy.yaml

@@ -1,0 +1,29 @@
+# Layer 3c: Altera News, the balanced news service (apps/news). Its own Flux Kustomization,
+# like billing: a failing rollout (e.g. image not built yet) cannot hold
+# the shared `apps` layer hostage. The database and role live in apps/postgresql.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: news
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  path: ./apps/news
+  prune: true
+  wait: false
+  healthChecks:
+    - apiVersion: apps/v1
+      kind: Deployment
+      name: news
+      namespace: news
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  decryption:
+    provider: sops
+    secretRef:
+      name: sops-age
+  dependsOn:
+    - name: infrastructure-config
