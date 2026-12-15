@@ -189,6 +189,7 @@ Every existing app was moved onto `app-data` with its folder pinned by
 | matrix | `continuwuity-appdata`, `matrix-{signal,linkedin,whatsapp,email}-appdata` | `matrix/continuwuity`, `matrix/matrix-{signal,linkedin,whatsapp,email}` |
 | product-research | `product-research-appdata` | `product-research` (new) |
 | vaultwarden | `vaultwarden-appdata` | `vaultwarden/data` |
+| vikunja | `vikunja-appdata` | `vikunja` (new) |
 
 PVC names changed (`…-appdata`) because a PVC's StorageClass cannot be edited in
 place: Flux/Helm create the new PVC and prune the old PVC and static PV. Deleting
