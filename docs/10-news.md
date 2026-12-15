@@ -62,13 +62,32 @@ kubectl exec -n news deploy/news -- /usr/local/bin/altera-news edition
 
 It prints each step. If the editor model's answer can't be read, stories are picked from the feeds instead; problems from the last build are listed on `/admin`, where a failing source can be switched off.
 
+## Reading other sites politely
+
+Every request to Google News, Google Trends, newspapers and the trend sources goes through
+one layer (altera-news `src/polite.rs`), with settings per source under *Polite reading*
+on `/admin`: a random pause between two requests to one site (Google: 3 to 8 s, one at a
+time; newspapers: 2 to 5 s per site), Retry-After and growing pauses after a 429,
+"changed since?" requests (304), robots.txt for newspapers, and an honest User-Agent
+(`AlteraNews/<version>`). The edition searches its topics five at a time, joined with OR.
+
+Everything read is kept in Postgres (`fetch_cache`, gzipped) and read from there instead
+of fetched again: article pages for 30 days, feeds until their reuse time passes. When a
+site is limiting or down, the stored copy answers. Copies older than 30 days are deleted
+every hour. The pod logs one line per request saying what it is for:
+
+```sh
+kubectl logs -n news deploy/news | grep '^fetch '
+```
+
 ## How a story is built (altera-news `src/pipeline.rs`)
 
 1. **Plan** (fast model): neutral headline, topic, origin country, search words, parties.
 2. **Gather**: general coverage, then the same search restricted to each rival country's
    outlets (`src/rivals.rs`: US → China, Iran, Russia; France → Russia; China → Japan…),
    then blogs, official pages and forums. At most 3 sources per site.
-3. **Read**: the first ~1,600 characters of each page. Article text is never stored.
+3. **Read**: the first ~1,600 characters of each page. Article text is never published;
+   the page itself is kept in the fetch cache for 30 days (see below), then deleted.
 4. **Weigh A**: what happened, what is confirmed (by sources that do not share a side),
    what is disputed and by whom, each party's view, open questions, the debate motion.
 5. **Weigh B**: the strongest case for and against, each point with its strongest
@@ -111,6 +130,9 @@ nothing.
 Stories, comments and votes live a year (`RETENTION_DAYS`), then 30 days in the
 archive (`ARCHIVE_GRACE_DAYS`) where any member can keep a story another year, then
 they are deleted together.
+
+Pages and feeds read from other sites stay in `fetch_cache` for 30 days (*Keep for* on
+`/admin`), then the hourly retention pass deletes them.
 
 ## MCP
 
