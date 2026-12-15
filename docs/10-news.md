@@ -34,6 +34,24 @@ SHA in `services/news/ALTERA_REF` and merge: `build-news.yaml` builds that commi
 Dockerfile (which runs the unit tests again), pushes `ghcr.io/<owner>/altera-news` and
 pins `apps/news/deployment.yaml` to the new tag@digest. A pull request here only builds.
 
+## Administrators
+
+An administrator picks, for every reader, which news sources are asked, their order, how
+they combine (`first`, `merge` or `agree`: stories several sources found come first) and the
+search languages, on the site at `/admin`. That choice is kept in Postgres and every pod
+reloads it each minute, so it needs no redeploy and wins over `SEARCH_BACKENDS`,
+`SEARCH_MODE` and `SEARCH_LANGS` in the configmap until *Back to the server's settings*.
+
+To become the first administrator, sign in on the site, then run:
+
+```sh
+kubectl exec -n news deploy/news -- /usr/local/bin/altera-news admin code
+```
+
+and enter the code under *Administrator* in Settings within 30 minutes (it works once).
+Admins make invite codes for others on the admin page. `admin list` and
+`admin remove HANDLE` work the same way through `kubectl exec`; the last admin stays.
+
 ## How a story is built (altera-news `src/pipeline.rs`)
 
 1. **Plan** (fast model): neutral headline, topic, origin country, search words, parties.
