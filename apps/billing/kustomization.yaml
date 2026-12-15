@@ -4,6 +4,7 @@ namespace: billing
 resources:
 - namespace.yaml
 - billing-secrets.sops.yaml
+- billing-news-token.sops.yaml
 - configmap.yaml
 - deployment.yaml
 - service.yaml

@@ -9,6 +9,7 @@
 #   vchord + pgvector -> Immich (smart search / face recognition)
 #   postgis           -> Martin (vector tiles)
 #   (none)            -> billing (prepaid ledger, plain SQL)
+#   (none)            -> news (balanced news: stories, comments, votes; plain SQL)
 #
 # Each application gets its own role + database (see databases.yaml). To add
 # another app: add a role below, a Database object, and a role secret.
@@ -91,6 +92,11 @@ spec:
         login: true
         passwordSecret:
           name: litellm-db-role
+      - name: news
+        ensure: present
+        login: true
+        passwordSecret:
+          name: news-db-role
 
   resources:
     requests:

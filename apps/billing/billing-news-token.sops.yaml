@@ -1,0 +1,26 @@
+# Service token of the news service on billing's service API (SERVICE_TOKEN_<NAME>
+# makes "news" a valid service scope). Same value as BILLING_SERVICE_TOKEN in
+# apps/news/news-secrets.sops.yaml; rotated together (scripts/rotation.yaml).
+apiVersion: v1
+kind: Secret
+metadata:
+    name: billing-news-token
+    namespace: billing
+type: Opaque
+stringData:
+    SERVICE_TOKEN_NEWS: ENC[AES256_GCM,data:nrzYklkmm3ljgeiynfHhH6hE/YTl81DzbhlubR0TY8K62mL/GOH402YnzlrQ0oN1,iv:UmOYoJD7zetYkEhVW6bArIvoGuyPIpyaXN9PhAdkI/U=,tag:lrmA3yQq5Ets3ohYXzglEg==,type:str]
+sops:
+    age:
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBCZUw1WStId1hCSWRWRVVR
+            dHN5cEpQQUhPaERYNUpiU2twbjY2cElsSlEwClhXanM4UFFzYzlzZktsWGRwcTRO
+            MGZRcWNBZVNvTmlPOGJsOTZ0QXFWQWcKLS0tIDZVN1JsQ1pQcFVKZzU1SmpEYncw
+            THQwR3NVanBBdVdJaDdXZFVTamVMajgKZowKI2B+JglSHHLNQyzo4q7J0Dz/IeYo
+            A1N8d/cN7cpqDbOJkD+PEFvxFegcYdnIuskIsYGhDQgyjUbgdYt2nQ==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age1fkr2l5egy2f6k7yn84vs7p3uyej3pfcjf4uk0xw95xra0t9pndpsrhary4
+    encrypted_regex: ^(data|stringData)$
+    lastmodified: "2026-12-15T04:11:20Z"
+    mac: ENC[AES256_GCM,data:0tpiChPYZdcBhN9866sCFLBMXoZcys1JSQ1ZjXNpXydNhz7wKGb9Yyr1kRIwwh/81l2MYrFS6sD2XtDJbWhyYkeW7jEHQPL4or4pZeFlrP3k8ocN0oB4PNBTHnV7grQM+10oCCpnbS5rbXL1VpEJW5sQv6uBOuCefngr1J1BK74=,iv:Ew5kgU10h2BPzFYJn86z8mArVBMU5vrc0J14NcQRkWQ=,tag:Iht9fp9U5iV8GMYFySvONg==,type:str]
+    version: 3.13.3

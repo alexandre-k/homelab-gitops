@@ -535,6 +535,46 @@ groups:
     targets:
       - {file: apps/billing/billing-secrets.sops.yaml, key: BTCPAY_WEBHOOK_SECRET}
 
+  billing-news-service-token:
+    description: Bearer token the news service uses on the billing service API (both ends rotate together)
+    auto: true
+    generator: {type: random, length: 48, charset: urlsafe}
+    targets:
+      - {file: apps/billing/billing-news-token.sops.yaml, key: SERVICE_TOKEN_NEWS}
+      - {file: apps/news/news-secrets.sops.yaml, key: BILLING_SERVICE_TOKEN}
+
+  # ── Altera News (apps/news, docs/10-news.md) ───────────────────────────────
+  news-db:
+    description: Postgres password of the news role (CNPG applies it to the role)
+    auto: true
+    generator: {type: random, length: 40, charset: alnum}
+    targets:
+      - {file: apps/postgresql/news-db-role.sops.yaml, key: password}
+      - {file: apps/news/news-secrets.sops.yaml, key: DATABASE_URL, pattern: '(postgres(?:ql)?://[^:/@]+:)[^@]*(?=@)'}
+
+  news-session-key:
+    description: Seals members' session cookies on the news site; rotating only signs everyone out
+    auto: true
+    generator: {type: random, length: 64, charset: hex}
+    targets:
+      - {file: apps/news/news-secrets.sops.yaml, key: SESSION_KEY}
+
+  news-house-key:
+    description: >
+      Billing bk_ key (llm scope) the news service spends for the edition, translations and
+      members' monthly allowance. Create it in the billing portal, fund it, paste it here.
+    auto: false
+    generator: {type: manual}
+    targets:
+      - {file: apps/news/news-secrets.sops.yaml, key: NEWS_HOUSE_KEY}
+
+  news-brave:
+    description: Optional Brave Search API key for the news service's coverage search
+    auto: false
+    generator: {type: manual}
+    targets:
+      - {file: apps/news/news-secrets.sops.yaml, key: BRAVE_API_KEY}
+
   # ── TinyAuth (apps/tinyauth) ───────────────────────────────────────────────
   tinyauth-secret:
     description: TinyAuth cookie/session signing secret
@@ -568,4 +608,5 @@ not_secret:
   - {file: apps/postgresql/martin-db-role.sops.yaml, keys: [username]}
   - {file: apps/postgresql/billing-db-role.sops.yaml, keys: [username]}
   - {file: apps/postgresql/litellm-db-role.sops.yaml, keys: [username]}
+  - {file: apps/postgresql/news-db-role.sops.yaml, keys: [username]}
   - {file: apps/liana-web/liana-web-google.sops.yaml, keys: [LIANA_GOOGLE_CLIENT_ID]}

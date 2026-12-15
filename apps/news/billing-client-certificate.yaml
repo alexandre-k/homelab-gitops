@@ -1,0 +1,22 @@
+# Client certificate the news service presents to billing's service API (mutual
+# TLS). Its ca.crt is also what news trusts for billing's server certificate.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: news-billing-client
+  namespace: news
+spec:
+  secretName: news-billing-client
+  duration: 2160h
+  renewBefore: 360h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  usages: [client auth, digital signature]
+  commonName: news.news
+  dnsNames:
+    - news.news.svc
+  issuerRef:
+    name: internal-services-ca-issuer
+    kind: ClusterIssuer
