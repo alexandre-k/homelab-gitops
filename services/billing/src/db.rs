@@ -130,6 +130,9 @@ CREATE TABLE oauth_links (
     created_on   DATE NOT NULL DEFAULT CURRENT_DATE
 );
 CREATE INDEX oauth_links_account ON oauth_links(account_id);
+"#,
+r#"
+ALTER TABLE payments ADD COLUMN app TEXT;
 "#];
 
 #[derive(Clone)]
@@ -160,6 +163,7 @@ pub struct Payment {
     pub amount_micros: i64,
     pub status: String,
     pub checkout_url: Option<String>,
+    pub app: Option<String>,
     pub created_at: i64,
     pub expires_at: i64,
 }
@@ -300,6 +304,19 @@ impl Db {
         let c = self.pool.get().await?;
         let r = c
             .query_one("SELECT COALESCE(SUM(amount), 0)::BIGINT FROM balances", &[])
+            .await?;
+        Ok(r.get(0))
+    }
+
+    /// Outstanding prepaid customer liability (wallets + active holds) in micro-USD.
+    pub async fn total_liability(&self) -> Result<i64> {
+        let c = self.pool.get().await?;
+        let r = c
+            .query_one(
+                "SELECT COALESCE(SUM(amount), 0)::BIGINT FROM balances
+                 WHERE account LIKE 'wallet:%' OR account = 'holds'",
+                &[],
+            )
             .await?;
         Ok(r.get(0))
     }
@@ -712,13 +729,14 @@ impl Db {
         external_id: &str,
         amount_micros: i64,
         checkout_url: Option<&str>,
+        app: Option<&str>,
         expires_at: i64,
     ) -> Result<()> {
         let c = self.pool.get().await?;
         c.execute(
-            "INSERT INTO payments (id, account_id, provider, external_id, amount_micros, checkout_url, expires_at)
-             VALUES ($1, $2, $3, $4, $5, $6, to_timestamp($7::BIGINT))",
-            &[&id, &account_id, &provider, &external_id, &amount_micros, &checkout_url, &expires_at],
+            "INSERT INTO payments (id, account_id, provider, external_id, amount_micros, checkout_url, app, expires_at)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, to_timestamp($8::BIGINT))",
+            &[&id, &account_id, &provider, &external_id, &amount_micros, &checkout_url, &app, &expires_at],
         )
         .await?;
         Ok(())
@@ -731,11 +749,12 @@ impl Db {
             amount_micros: r.get(2),
             status: r.get(3),
             checkout_url: r.get(4),
-            created_at: r.get(5),
-            expires_at: r.get(6),
+            app: r.get(5),
+            created_at: r.get(6),
+            expires_at: r.get(7),
         }
     }
-    const PAYMENT_COLS: &'static str = "id, provider, amount_micros, status, checkout_url, \
+    const PAYMENT_COLS: &'static str = "id, provider, amount_micros, status, checkout_url, app, \
         EXTRACT(EPOCH FROM created_at)::BIGINT, EXTRACT(EPOCH FROM expires_at)::BIGINT";
 
     pub async fn payment(&self, account_id: &str, id: &str) -> Result<Payment> {
@@ -805,22 +824,24 @@ impl Db {
     }
 
     /// Flip pending → settled and credit the wallet, atomically. Idempotent: a second
-    /// call (webhook racing the poller) is a no-op and returns false.
-    pub async fn settle_payment(&self, provider: &str, external_id: &str) -> Result<bool> {
+    /// call (webhook racing the poller) is a no-op and returns `Ok(None)`. Returns
+    /// `Ok(Some(app))` on the transition so metrics can credit the originating app.
+    pub async fn settle_payment(&self, provider: &str, external_id: &str) -> Result<Option<Option<String>>> {
         let mut c = self.pool.get().await?;
         let tx = c.transaction().await?;
         let Some(row) = tx
             .query_opt(
                 "UPDATE payments SET status = 'settled', settled_at = now()
                  WHERE provider = $1 AND external_id = $2 AND status IN ('pending', 'expired')
-                 RETURNING account_id, amount_micros",
+                 RETURNING account_id, amount_micros, app",
                 &[&provider, &external_id],
             )
             .await?
         else {
-            return Ok(false);
+            return Ok(None);
         };
-        let (account_id, amount): (String, i64) = (row.get(0), row.get(1));
+        let (account_id, amount, app): (String, i64, Option<String>) =
+            (row.get(0), row.get(1), row.get(2));
         Self::post(
             &tx,
             "topup",
@@ -832,7 +853,7 @@ impl Db {
         )
         .await?;
         tx.commit().await?;
-        Ok(true)
+        Ok(Some(app))
     }
 
     pub async fn expire_payment(&self, provider: &str, external_id: &str) -> Result<()> {
@@ -1135,6 +1156,7 @@ pub mod pg_tests {
             "ext_late",
             2_000_000,
             None,
+            None,
             crate::now() - 7200,
         )
         .await
@@ -1148,7 +1170,7 @@ pub mod pg_tests {
         db.expire_payment("fake", "ext_late").await.unwrap();
         assert!(mine(db.pending_payments(false).await.unwrap()).is_none());
         assert!(mine(db.pending_payments(true).await.unwrap()).is_some());
-        assert!(db.settle_payment("fake", "ext_late").await.unwrap());
+        assert_eq!(db.settle_payment("fake", "ext_late").await.unwrap(), Some(None));
         assert_eq!(db.balance(&id).await.unwrap(), 2_000_000);
         assert!(mine(db.pending_payments(true).await.unwrap()).is_none());
         assert_eq!(db.trial_balance().await.unwrap(), 0);
@@ -1165,15 +1187,22 @@ pub mod pg_tests {
             "ext1",
             5_000_000,
             Some("https://x"),
+            Some("trailgraph"),
             crate::now() + 60,
         )
         .await
         .unwrap();
         assert_eq!(db.pending_payments(false).await.unwrap().len(), 1);
-        assert!(db.settle_payment("fake", "ext1").await.unwrap());
-        assert!(!db.settle_payment("fake", "ext1").await.unwrap());
+        assert_eq!(
+            db.settle_payment("fake", "ext1").await.unwrap(),
+            Some(Some("trailgraph".into()))
+        );
+        assert_eq!(db.settle_payment("fake", "ext1").await.unwrap(), None);
         assert_eq!(db.balance(&id).await.unwrap(), 5_000_000);
-        assert_eq!(db.payment(&id, "pay_1").await.unwrap().status, "settled");
+        assert_eq!(db.total_liability().await.unwrap(), 5_000_000);
+        let p = db.payment(&id, "pay_1").await.unwrap();
+        assert_eq!(p.status, "settled");
+        assert_eq!(p.app.as_deref(), Some("trailgraph"));
         assert!(db.first_delivery("btcpay", "d1").await.unwrap());
         assert!(!db.first_delivery("btcpay", "d1").await.unwrap());
 
@@ -1203,10 +1232,10 @@ pub mod pg_tests {
         db.grant(&b, 500).await.unwrap();
         db.charge(&a, "llm", 100).await.unwrap();
         db.charge(&b, "game", 50).await.unwrap();
-        db.insert_payment("pay_old", &a, "fake", "old", 10, None, crate::now())
+        db.insert_payment("pay_old", &a, "fake", "old", 10, None, None, crate::now())
             .await
             .unwrap();
-        db.settle_payment("fake", "old").await.unwrap();
+        assert_eq!(db.settle_payment("fake", "old").await.unwrap(), Some(None));
         let c = db.pool.get().await.unwrap();
         c.batch_execute(
             "UPDATE entries SET at = now() - interval '200 days';
