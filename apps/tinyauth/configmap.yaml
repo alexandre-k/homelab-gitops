@@ -1,9 +1,15 @@
-# TinyAuth configuration. OAuth credentials live in tinyauth-secrets.sops.yaml.
+# TinyAuth configuration (v5 schema: every option is TINYAUTH_<SECTION>_<KEY>).
+# OAuth credentials live in tinyauth-secrets.sops.yaml and are mapped to the
+# v5 variable names in deployment.yaml.
 apiVersion: v1
 kind: ConfigMap
 metadata:
   name: tinyauth-config
   namespace: tinyauth
 data:
-  APP_URL: https://auth.packetwraith.site
-  DISABLE_CONTINUE: "true"
+  TINYAUTH_APPURL: https://auth.packetwraith.site
+  # Session store (SQLite) and resources live on the /data volume.
+  TINYAUTH_DATABASE_PATH: /data/tinyauth.db
+  TINYAUTH_RESOURCES_PATH: /data/resources
+  # v5 phones home with version info by default; keep it off like v3.
+  TINYAUTH_ANALYTICS_ENABLED: "false"
