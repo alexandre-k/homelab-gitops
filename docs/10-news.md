@@ -52,6 +52,16 @@ and enter the code under *Administrator* in Settings within 30 minutes (it works
 Admins make invite codes for others on the admin page. `admin list` and
 `admin remove HANDLE` work the same way through `kubectl exec`; the last admin stays.
 
+## The front page
+
+The server builds a front page every `EDITION_INTERVAL_MIN` minutes. Each story is published as soon as it's built, and the front page and `/admin` show which story is being built (`/api/edition/status`). To build one now, or follow the one already running:
+
+```sh
+kubectl exec -n news deploy/news -- /usr/local/bin/altera-news edition
+```
+
+It prints each step. If the editor model's answer can't be read, stories are picked from the feeds instead; problems from the last build are listed on `/admin`, where a failing source can be switched off.
+
 ## How a story is built (altera-news `src/pipeline.rs`)
 
 1. **Plan** (fast model): neutral headline, topic, origin country, search words, parties.
