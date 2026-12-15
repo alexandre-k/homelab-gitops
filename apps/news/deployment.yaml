@@ -1,0 +1,72 @@
+# quick-app-sandbox baseline: non-root, read-only rootfs, no caps, no SA token,
+# RuntimeDefault seccomp. Stateless: everything lives in the shared Postgres, so
+# more replicas are safe (the edition runs under a Postgres advisory lock).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: news
+  namespace: news
+  labels:
+    app.kubernetes.io/name: news
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: news
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: news
+        sandbox.homelab.dev/quick-app: "true"   # exec telemetry to sec-sentinel
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532     # lets the non-root user read the mounted certificate key
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: news
+          # Pinned to tag@digest by .github/workflows/build-news.yaml after each build of services/news/ALTERA_REF.
+          image: ghcr.io/alexandre-k/altera-news:ca5576bd-a513b4d3@sha256:1741954e246f564d6e9a7d6fe8f4ed63bd93601ebab59742ce3ed2af6cd89fcc
+          args: ["serve"]
+          envFrom:
+            - configMapRef:
+                name: news-config
+            - secretRef:
+                name: news
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet: {path: /readyz, port: http}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            privileged: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: billing-tls
+              mountPath: /billing-tls
+              readOnly: true
+          resources:
+            requests:
+              cpu: 20m
+              memory: 24Mi
+            limits:
+              memory: 128Mi
+      volumes:
+        - name: billing-tls
+          secret:
+            secretName: news-billing-client
+            defaultMode: 0440   # group-readable: fsGroup 65532
