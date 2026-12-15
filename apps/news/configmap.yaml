@@ -21,7 +21,7 @@ data:
   # edition, translations and members' monthly allowance; beyond it, members' own credit.
   LLM_URL: http://llm-gateway.ai-bridge.svc.cluster.local
   MODEL_ANALYSIS: openrouter/free
-  MODEL_FAST: lan/default
+  MODEL_FAST: openrouter/free
   MODEL_TRANSLATE: openrouter/free
 
   # Coverage search: GDELT needs no key; add SEARXNG_URL or BRAVE_API_KEY (secret) to widen it.
@@ -59,7 +59,7 @@ data:
   # rest: members from a monthly allowance of agent calls, then their own credit.
   # AGENT_MODEL must support tool calls. AGENT_FREE_CALLS > 0 lets visitors without an
   # account make that many calls a day per address on the house key (it spends money).
-  AGENT_MODEL: lan/default
+  AGENT_MODEL: openrouter/free
   AGENT_MAX_TOKENS: "1500"
   ALLOWANCE_AGENT: "300"
   AGENT_FREE_CALLS: "0"
