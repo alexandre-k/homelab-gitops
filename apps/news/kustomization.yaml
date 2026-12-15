@@ -10,3 +10,10 @@ resources:
 - billing-client-certificate.yaml
 - networkpolicy.yaml
 - ingress-lan.yaml
+configMapGenerator:
+- name: news-relations
+  files:
+  - relations.tsv
+  options:
+    # A fixed name, so an edit updates the mounted file in place (no restart).
+    disableNameSuffixHash: true

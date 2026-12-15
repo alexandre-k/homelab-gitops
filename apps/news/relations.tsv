@@ -1,0 +1,144 @@
+# Country pairs whose press tends to tell a story differently (src/rivals.rs).
+# One pair per line, tab-separated, order of the two countries does not matter:
+#   country  country  geopolitics  economy  society  culture  reviewed  why
+# Scores run 0 (no tension) to 3 (open conflict or rivalry). The topic of a story
+# decides which score counts most: world, politics and security use geopolitics,
+# economy, tech, crypto and climate use economy, society and health use society
+# and culture. Edit a line and its reviewed date when relations change; the server
+# rereads this file within a minute when RELATIONS_FILE points at it.
+#
+# third-view lists the countries added after the rivals as an outside look.
+third-view	qatar,india,singapore,turkey,brazil,south africa,switzerland
+#
+united states	china	3	3	2	2	2026-12-15	strategic rivalry, tariffs, tech export controls, Taiwan
+united states	russia	3	1	1	1	2026-12-15	Ukraine war, sanctions, nuclear arms control
+united states	iran	3	2	2	3	2026-12-15	sanctions, nuclear programme, proxies
+united states	north korea	3	1	1	2	2026-12-15	nuclear and missile programme
+united states	venezuela	3	2	1	1	2026-12-15	sanctions, oil, migration
+united states	cuba	2	2	1	2	2026-12-15	embargo
+united states	mexico	1	2	2	1	2026-12-15	migration, cartels, tariffs
+united states	canada	1	2	0	0	2026-12-15	tariffs, trade
+united states	european union	1	2	1	0	2026-12-15	tariffs, tech regulation
+united states	europe	1	2	1	0	2026-12-15	tariffs, tech regulation
+united states	qatar	1	0	1	2	2026-12-15	Gulf mediation, Al Jazeera framing
+united states	india	1	1	1	0	2026-12-15	trade, tariffs, Russia oil
+united states	brazil	1	2	1	0	2026-12-15	tariffs, courts
+united states	south africa	2	1	2	1	2026-12-15	Gaza case, land reform, BRICS
+united states	turkey	2	1	1	1	2026-12-15	Syria, NATO frictions
+united states	pakistan	1	0	1	1	2026-12-15	Afghanistan
+united states	nicaragua	2	1	1	1	2026-12-15	sanctions
+china	japan	3	2	2	3	2026-12-15	East China Sea, history, Taiwan
+china	taiwan	3	2	2	2	2026-12-15	sovereignty
+china	india	2	2	1	1	2026-12-15	border, trade
+china	philippines	3	1	1	1	2026-12-15	South China Sea
+china	vietnam	2	1	1	1	2026-12-15	South China Sea
+china	south korea	2	2	1	2	2026-12-15	THAAD, trade, culture
+china	australia	2	2	1	1	2026-12-15	trade, security pacts
+china	united kingdom	2	1	2	1	2026-12-15	Hong Kong, security
+china	european union	1	3	1	1	2026-12-15	EVs, overcapacity, trade defence
+china	europe	1	3	1	1	2026-12-15	EVs, overcapacity, trade defence
+china	germany	1	2	1	0	2026-12-15	autos, trade
+china	lithuania	2	1	0	1	2026-12-15	Taiwan office
+china	canada	2	2	1	1	2026-12-15	detentions, tariffs
+hong kong	united kingdom	2	1	2	1	2026-12-15	national security law
+hong kong	united states	2	1	2	1	2026-12-15	sanctions
+taiwan	japan	0	1	0	0	2026-12-15	third view on China
+russia	ukraine	3	2	2	3	2026-12-15	war
+russia	united kingdom	3	1	1	1	2026-12-15	sanctions, espionage
+russia	european union	3	2	1	1	2026-12-15	sanctions, energy
+russia	europe	3	2	1	1	2026-12-15	sanctions, energy
+russia	poland	3	1	1	2	2026-12-15	security, history
+russia	estonia	3	1	2	2	2026-12-15	security, minorities
+russia	latvia	3	1	2	2	2026-12-15	security, minorities
+russia	lithuania	3	1	1	2	2026-12-15	security, Kaliningrad
+russia	finland	3	1	1	1	2026-12-15	NATO border
+russia	sweden	2	1	1	1	2026-12-15	NATO, Baltic
+russia	germany	2	2	1	1	2026-12-15	energy, sanctions
+russia	france	3	1	1	1	2026-12-15	Africa, Ukraine
+russia	moldova	3	1	1	2	2026-12-15	Transnistria, elections
+russia	georgia	3	1	1	2	2026-12-15	occupied regions
+russia	azerbaijan	2	1	1	1	2026-12-15	airliner, diaspora
+russia	japan	2	1	0	1	2026-12-15	Kuril islands, sanctions
+russia	turkey	1	1	0	0	2026-12-15	Black Sea, energy
+russia	india	0	1	0	0	2026-12-15	third view
+ukraine	belarus	3	1	1	1	2026-12-15	war staging
+ukraine	hungary	2	1	1	2	2026-12-15	EU vetoes, minorities
+ukraine	poland	1	2	1	2	2026-12-15	grain, history
+belarus	poland	3	1	1	1	2026-12-15	border, migrants
+belarus	lithuania	3	1	1	1	2026-12-15	border, balloons
+japan	north korea	3	0	1	2	2026-12-15	missiles, abductions
+japan	south korea	1	1	1	3	2026-12-15	history, Dokdo
+south korea	north korea	3	0	2	2	2026-12-15	division
+israel	iran	3	1	2	3	2026-12-15	war, proxies
+israel	palestine	3	2	3	3	2026-12-15	occupation, Gaza
+israel	lebanon	3	0	2	2	2026-12-15	Hezbollah
+israel	syria	3	0	1	2	2026-12-15	Golan, strikes
+israel	turkey	2	1	1	2	2026-12-15	Gaza
+israel	qatar	2	0	1	2	2026-12-15	Hamas, Al Jazeera
+israel	yemen	3	1	1	2	2026-12-15	Houthis, Red Sea
+israel	south africa	2	0	1	2	2026-12-15	ICJ case
+israel	egypt	1	1	1	1	2026-12-15	Rafah, Sinai
+israel	jordan	1	0	2	1	2026-12-15	West Bank
+iran	saudi arabia	2	2	1	3	2026-12-15	regional rivalry, sectarian
+iran	united kingdom	2	1	1	2	2026-12-15	detentions, sanctions
+iran	united arab emirates	2	1	1	2	2026-12-15	islands
+iran	azerbaijan	2	1	1	2	2026-12-15	ethnic Azeris
+iran	iraq	1	1	1	1	2026-12-15	militias
+iran	bahrain	2	0	2	2	2026-12-15	sectarian
+iran	afghanistan	1	1	1	1	2026-12-15	water, refugees
+saudi arabia	qatar	1	1	0	1	2026-12-15	past blockade
+saudi arabia	united arab emirates	1	2	0	0	2026-12-15	Yemen, oil quotas
+saudi arabia	yemen	3	1	1	1	2026-12-15	war, Houthis
+united arab emirates	qatar	1	1	0	1	2026-12-15	past blockade
+united arab emirates	sudan	2	1	1	1	2026-12-15	RSF support
+qatar	egypt	1	0	0	1	2026-12-15	Muslim Brotherhood
+turkey	greece	2	1	1	2	2026-12-15	Aegean, Cyprus
+turkey	cyprus	3	1	1	2	2026-12-15	division
+turkey	armenia	2	1	1	3	2026-12-15	genocide recognition, border
+turkey	syria	2	1	2	1	2026-12-15	Kurds, refugees
+turkey	iraq	1	1	0	1	2026-12-15	PKK strikes
+turkey	egypt	1	1	0	1	2026-12-15	Libya
+armenia	azerbaijan	3	1	2	3	2026-12-15	Karabakh
+india	pakistan	3	1	2	3	2026-12-15	Kashmir, terrorism
+india	bangladesh	2	1	2	2	2026-12-15	border, minorities
+india	canada	2	1	2	1	2026-12-15	Sikh activists
+india	nepal	1	1	1	1	2026-12-15	border map
+india	sri lanka	1	1	1	1	2026-12-15	fisheries, China
+india	maldives	1	1	0	1	2026-12-15	China tilt
+pakistan	afghanistan	3	1	2	1	2026-12-15	TTP, border
+afghanistan	united states	2	1	2	2	2026-12-15	Taliban
+saudi arabia	united states	1	1	1	1	2026-12-15	third view
+egypt	ethiopia	2	1	0	1	2026-12-15	Nile dam
+ethiopia	eritrea	3	1	1	1	2026-12-15	Red Sea access
+ethiopia	somalia	2	1	1	1	2026-12-15	Somaliland port deal
+sudan	south sudan	2	2	1	1	2026-12-15	oil, borders
+democratic republic of the congo	rwanda	3	2	2	2	2026-12-15	M23, minerals
+rwanda	burundi	2	1	1	1	2026-12-15	border
+morocco	algeria	3	1	1	2	2026-12-15	Western Sahara
+france	algeria	2	1	2	3	2026-12-15	memory, migration
+france	mali	2	1	1	2	2026-12-15	Sahel withdrawal
+france	burkina faso	2	1	1	2	2026-12-15	Sahel withdrawal
+france	niger	2	2	1	2	2026-12-15	Sahel withdrawal, uranium
+france	united kingdom	1	1	1	1	2026-12-15	fisheries, Channel crossings
+france	turkey	2	1	1	2	2026-12-15	Eastern Mediterranean
+germany	poland	1	1	1	2	2026-12-15	reparations, history
+hungary	european union	2	2	2	2	2026-12-15	rule of law
+hungary	europe	2	2	2	2	2026-12-15	rule of law
+poland	european union	1	1	1	1	2026-12-15	courts
+serbia	kosovo	3	1	2	3	2026-12-15	recognition
+serbia	croatia	2	1	1	2	2026-12-15	history
+greece	north macedonia	1	0	1	2	2026-12-15	name dispute
+united kingdom	argentina	2	0	0	1	2026-12-15	Falklands
+united kingdom	european union	1	2	1	0	2026-12-15	post-Brexit
+united kingdom	europe	1	2	1	0	2026-12-15	post-Brexit
+united kingdom	ireland	1	1	0	1	2026-12-15	Northern Ireland
+spain	morocco	1	1	2	1	2026-12-15	migration, Ceuta
+spain	united kingdom	1	0	0	1	2026-12-15	Gibraltar
+venezuela	guyana	3	2	1	1	2026-12-15	Essequibo
+venezuela	colombia	2	1	2	1	2026-12-15	migration, border
+colombia	united states	1	1	2	0	2026-12-15	drugs, deportations
+mexico	ecuador	2	0	0	0	2026-12-15	embassy raid
+argentina	brazil	1	2	0	1	2026-12-15	Mercosur, politics
+chile	bolivia	1	1	0	1	2026-12-15	sea access
+peru	mexico	1	0	0	0	2026-12-15	diplomatic spat
+australia	indonesia	1	1	1	1	2026-12-15	third view

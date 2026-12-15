@@ -59,14 +59,21 @@ spec:
             - name: billing-tls
               mountPath: /billing-tls
               readOnly: true
+            # A directory mount, not subPath, so ConfigMap edits reach the running pod.
+            - name: relations
+              mountPath: /config/relations
+              readOnly: true
           resources:
             requests:
               cpu: 20m
               memory: 24Mi
             limits:
-              memory: 128Mi
+              memory: 192Mi   # room for the feed reader and a CC-NEWS import
       volumes:
         - name: billing-tls
           secret:
             secretName: news-billing-client
             defaultMode: 0440   # group-readable: fsGroup 65532
+        - name: relations
+          configMap:
+            name: news-relations

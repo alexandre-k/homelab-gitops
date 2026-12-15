@@ -594,6 +594,27 @@ groups:
     targets:
       - {file: apps/news/news-secrets.sops.yaml, key: BRAVE_API_KEY}
 
+  news-eventregistry:
+    description: Optional Event Registry (NewsAPI.ai) API key for the news service's coverage search
+    auto: false
+    generator: {type: manual}
+    targets:
+      - {file: apps/news/news-secrets.sops.yaml, key: EVENTREGISTRY_API_KEY}
+
+  news-newscatcher:
+    description: Optional NewsCatcher API key for the news service's coverage search
+    auto: false
+    generator: {type: manual}
+    targets:
+      - {file: apps/news/news-secrets.sops.yaml, key: NEWSCATCHER_API_KEY}
+
+  news-perigon:
+    description: Optional Perigon API key for the news service's coverage search
+    auto: false
+    generator: {type: manual}
+    targets:
+      - {file: apps/news/news-secrets.sops.yaml, key: PERIGON_API_KEY}
+
   # ── TinyAuth (apps/tinyauth) ───────────────────────────────────────────────
   tinyauth-secret:
     description: TinyAuth cookie/session signing secret

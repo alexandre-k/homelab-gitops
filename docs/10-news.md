@@ -1,6 +1,6 @@
 # 10 · Altera News: balanced news that hears the other side
 
-`news` runs Altera News, a small Rust service (Axum + PostgreSQL, 128 Mi memory limit) behind
+`news` runs Altera News, a small Rust service (Axum + PostgreSQL, 192 Mi memory limit) behind
 `news.<zone>`. It builds a front page of stories, each weighed against reporting from
 rival and non-aligned countries, and lets members bring in their own stories, ask
 questions, comment, vote and agree or disagree with each claim's verdict.
@@ -8,7 +8,8 @@ questions, comment, vote and agree or disagree with each claim's verdict.
 ```
  reader ──► news.<zone> ──► news :8080 ──► Postgres (stories, editions, translations,
                                │              members, comments, votes, claim votes)
-                               ├──► GDELT / SearXNG / Brave, feeds, free trend APIs (:443)
+                               ├──► GDELT, Google News, NewsMCP, Event Registry, NewsCatcher, Perigon,
+                               │    SearXNG / Brave, ~1,500 outlets' feeds, CC-NEWS, trend APIs (:443/:80)
                                ├──► llm-gateway (house key or the member's own bk_ key)
                                └──► billing :8081 (mTLS: verify keys, charge memberships)
  AI assistant ──► news.<zone>/mcp (same data, as MCP tools)
@@ -120,13 +121,22 @@ plain-text versions of the pages.
 2. In the billing portal, create a key with the `llm` scope, fund it, and put it in
    `NEWS_HOUSE_KEY`: `just rotate-secret news-house-key --manual`.
 3. Set `FEEDS` (and `FEED_MODE`) in `apps/news/configmap.yaml`.
-4. Optional: `BRAVE_API_KEY` (`just rotate-secret news-brave --manual`) or `SEARXNG_URL` for
-   wider coverage search. GDELT works without a key.
+4. Optional, for wider coverage search: `EVENTREGISTRY_API_KEY`, `NEWSCATCHER_API_KEY`,
+   `PERIGON_API_KEY` and `BRAVE_API_KEY` (`just rotate-secret news-eventregistry --manual`,
+   `news-newscatcher`, `news-perigon`, `news-brave`), or `SEARXNG_URL`. GDELT, the local
+   feed index, Google News and NewsMCP work without a key. To see which finds the most in
+   each language: `kubectl exec -n news deploy/news -- /usr/local/bin/altera-news compare "keywords"`.
+5. Country rivalries are in `apps/news/relations.tsv`: edit a pair's scores and its
+   reviewed date, and the app picks the change up within a minute once Flux applies it.
+   `altera-news relations` lists pairs not reviewed for a year.
 
 ## Limits
 
 - X/Twitter has no free API, so it is not a trend source (Mastodon and Bluesky are).
 - GDELT allows about one request every 5 seconds; heavy reader traffic queues behind it.
+  With `SEARCH_MODE: merge` the other options answer meanwhile, and an option that times
+  out or is rate-limited rests 10 minutes.
+- CC-NEWS files are about 1 GB each, so `CCNEWS_FILES_PER_DAY` is off by default.
 - Comments are shown in the language they were written in.
 - Analyses are written by a language model from the linked reporting: the page says
   so, and every point links its sources.
