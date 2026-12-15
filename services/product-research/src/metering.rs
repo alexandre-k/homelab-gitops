@@ -19,10 +19,20 @@ use std::sync::Arc;
 use std::time::Duration;
 
 /// Prices in micro-USD per million tokens: (input, output).
+///
+/// Keys are exact LiteLLM model names, or patterns with one `*` (`openrouter/*:free`).
+/// An exact key wins; otherwise the matching pattern with the most literal characters
+/// wins; otherwise `default`. A value of `deny` refuses the model for metered callers
+/// (the owner key is not metered and is never refused).
+/// (input, output) micro-USD per million tokens; `None` = denied.
+pub type Price = Option<(u64, u64)>;
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Prices {
     pub default: (u64, u64),
-    pub models: HashMap<String, (u64, u64)>,
+    pub models: HashMap<String, Price>,
+    /// (prefix, suffix, price), from keys containing `*`.
+    pub patterns: Vec<(String, String, Price)>,
 }
 
 fn usd_to_micros(s: &str) -> Option<u64> {
@@ -31,34 +41,67 @@ fn usd_to_micros(s: &str) -> Option<u64> {
 }
 
 impl Prices {
-    /// `default=0.20/0.60,qwen3-8b=0.10/0.30`: USD per million input/output tokens.
+    /// `default=0.20/0.60,qwen3-8b=0.10/0.30,openrouter/*:free=0/0,openrouter/*=deny`:
+    /// USD per million input/output tokens.
     pub fn parse(s: &str) -> Result<Self, String> {
         let mut p = Prices {
             default: (200_000, 600_000),
             models: HashMap::new(),
+            patterns: Vec::new(),
         };
         for item in s.split(',').map(str::trim).filter(|i| !i.is_empty()) {
             let (model, pair) = item
                 .split_once('=')
                 .ok_or(format!("LLM_PRICES: expected model=in/out, got {item}"))?;
-            let (i, o) = pair
-                .split_once('/')
-                .ok_or(format!("LLM_PRICES: expected in/out, got {pair}"))?;
-            let v = (
-                usd_to_micros(i).ok_or(format!("LLM_PRICES: bad price {i}"))?,
-                usd_to_micros(o).ok_or(format!("LLM_PRICES: bad price {o}"))?,
-            );
-            if model.trim() == "default" {
-                p.default = v;
+            let model = model.trim();
+            let v = if pair.trim() == "deny" {
+                None
             } else {
-                p.models.insert(model.trim().to_string(), v);
+                let (i, o) = pair
+                    .split_once('/')
+                    .ok_or(format!("LLM_PRICES: expected in/out or deny, got {pair}"))?;
+                Some((
+                    usd_to_micros(i).ok_or(format!("LLM_PRICES: bad price {i}"))?,
+                    usd_to_micros(o).ok_or(format!("LLM_PRICES: bad price {o}"))?,
+                ))
+            };
+            if model == "default" {
+                p.default = v.ok_or("LLM_PRICES: default cannot be deny")?;
+            } else if let Some((pre, suf)) = model.split_once('*') {
+                if suf.contains('*') {
+                    return Err(format!("LLM_PRICES: at most one * per key, got {model}"));
+                }
+                p.patterns.push((pre.to_string(), suf.to_string(), v));
+            } else {
+                p.models.insert(model.to_string(), v);
             }
         }
         Ok(p)
     }
 
+    /// The price of `model`, or `None` when it is denied.
+    pub fn lookup(&self, model: &str) -> Option<(u64, u64)> {
+        if let Some(v) = self.models.get(model) {
+            return *v;
+        }
+        self.patterns
+            .iter()
+            .filter(|(pre, suf, _)| {
+                model.len() >= pre.len() + suf.len()
+                    && model.starts_with(pre.as_str())
+                    && model.ends_with(suf.as_str())
+            })
+            .max_by_key(|(pre, suf, _)| pre.len() + suf.len())
+            .map_or(Some(self.default), |(_, _, v)| *v)
+    }
+
+    pub fn allowed(&self, model: &str) -> bool {
+        self.lookup(model).is_some()
+    }
+
     pub fn cost(&self, model: &str, input: u64, output: u64) -> i64 {
-        let (pi, po) = self.models.get(model).copied().unwrap_or(self.default);
+        // Denied models never reach a hold; price them at default just in case.
+        let (pi, po) = self.lookup(model).unwrap_or(self.default);
         let n = (input as u128) * (pi as u128) + (output as u128) * (po as u128);
         n.div_ceil(1_000_000).min(i64::MAX as u128) as i64
     }
@@ -423,6 +466,33 @@ mod tests {
         assert!(Prices::parse("x=1").is_err());
         assert!(Prices::parse("x=a/b").is_err());
         assert_eq!(Prices::parse("").unwrap().default, (200_000, 600_000));
+    }
+
+    #[test]
+    fn price_patterns_and_deny() {
+        let p = Prices::parse(
+            "default=0.20/0.60,openrouter/free=0/0,openrouter/*:free=0/0,openrouter/*=deny",
+        )
+        .unwrap();
+        // exact key beats the deny pattern
+        assert_eq!(p.lookup("openrouter/free"), Some((0, 0)));
+        // the longer pattern wins
+        assert_eq!(
+            p.lookup("openrouter/google/gemma-3-27b-it:free"),
+            Some((0, 0))
+        );
+        assert_eq!(
+            p.cost("openrouter/google/gemma-3-27b-it:free", 1000, 1000),
+            0
+        );
+        assert!(!p.allowed("openrouter/openai/gpt-5"));
+        // no pattern match: default
+        assert!(p.allowed("lan/default"));
+        assert_eq!(p.cost("lan/default", 1_000_000, 0), 200_000);
+        // prefix and suffix must not overlap
+        assert!(Prices::parse("a*a=deny").unwrap().allowed("a"));
+        assert!(Prices::parse("default=deny").is_err());
+        assert!(Prices::parse("a*b*c=0/0").is_err());
     }
 
     #[test]

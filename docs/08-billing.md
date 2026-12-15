@@ -177,6 +177,14 @@ entitlement) is a natural next addition if it is needed.
 - Prices: `LLM_PRICES` in `apps/ai-bridge/gateway.yaml`, USD per million input/output
   tokens, per llama-swap model key: `default=0.20/0.60,qwen3-8b=0.10/0.30`.
   `LLM_REQUEST_FEE_MICROS` adds a flat fee per call.
+  Keys may contain one `*` (`openrouter/*:free=0/0`): an exact name wins, then the
+  longest matching pattern, then `default`. A value of `deny` (`openrouter/*=deny`)
+  refuses the model for customers and hides it from their `/v1/models`, so the
+  LiteLLM `openrouter/*` wildcard only exposes OpenRouter's free models to `bk_` keys:
+  ```bash
+  curl -s https://llm.packetwraith.site/v1/models -H "Authorization: Bearer bk_…" \
+    | jq -r '.data[].id | select(endswith(":free"))'
+  ```
 - Upstream: the workstation llama-swap (`llama-swap-upstream`). To serve the in-cluster
   one instead set `LLM_UPSTREAM_URL: http://llama-swap.ai.svc.cluster.local:9931` in
   `apps/ai-bridge/gateway.yaml` (the NetworkPolicies already allow it).

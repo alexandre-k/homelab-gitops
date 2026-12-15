@@ -561,13 +561,31 @@ async fn metered(
             gw.denied.fetch_add(1, Ordering::Relaxed);
             return denied_response(d);
         }
-        return match gw
+        let resp = match gw
             .forward(&parts, reqwest::Body::from(Vec::new()), false)
             .await
         {
-            Ok(r) => passthrough(r),
-            Err(e) => e,
+            Ok(r) => r,
+            Err(e) => return e,
         };
+        if !resp.status().is_success() {
+            return passthrough(resp);
+        }
+        let head = response_head(&resp);
+        let body = match resp.bytes().await {
+            Ok(b) => b,
+            Err(e) => {
+                return oai_error(
+                    StatusCode::BAD_GATEWAY,
+                    &format!("litellm: {e}"),
+                    "upstream_error",
+                );
+            }
+        };
+        let body = filter_models(&billing.cfg.prices, &body).unwrap_or_else(|| body.to_vec());
+        return head
+            .body(Body::from(body))
+            .unwrap_or_else(|_| StatusCode::BAD_GATEWAY.into_response());
     }
     if parts.method != Method::POST || !METERED.contains(&path.as_str()) {
         return oai_error(StatusCode::NOT_FOUND, "not available", "not_found");
@@ -586,6 +604,14 @@ async fn metered(
         Ok(p) => p,
         Err(e) => return oai_error(StatusCode::BAD_REQUEST, &e, "invalid_request_error"),
     };
+    if !billing.cfg.prices.allowed(&p.model) {
+        gw.denied.fetch_add(1, Ordering::Relaxed);
+        return oai_error(
+            StatusCode::NOT_FOUND,
+            &format!("model {} is not available with this key", p.model),
+            "model_not_found",
+        );
+    }
     let hold_amount = billing
         .cfg
         .prices
@@ -651,9 +677,40 @@ async fn metered(
         .unwrap_or_else(|_| StatusCode::BAD_GATEWAY.into_response())
 }
 
+/// Drop the models a metered caller may not use (LLM_PRICES `deny`) from a
+/// `/v1/models` reply. `None` when the body is not the expected JSON.
+fn filter_models(prices: &crate::metering::Prices, body: &[u8]) -> Option<Vec<u8>> {
+    let mut v: Value = serde_json::from_slice(body).ok()?;
+    v.get_mut("data")?
+        .as_array_mut()?
+        .retain(|m| m["id"].as_str().is_some_and(|id| prices.allowed(id)));
+    serde_json::to_vec(&v).ok()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn models_list_hides_denied() {
+        let p = crate::metering::Prices::parse(
+            "openrouter/free=0/0,openrouter/*:free=0/0,openrouter/*=deny",
+        )
+        .unwrap();
+        let body = br#"{"object":"list","data":[{"id":"lan/default"},{"id":"openrouter/free"},{"id":"openrouter/a/b:free"},{"id":"openrouter/openai/gpt-5"}]}"#;
+        let out: Value = serde_json::from_slice(&filter_models(&p, body).unwrap()).unwrap();
+        let ids: Vec<&str> = out["data"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|m| m["id"].as_str().unwrap())
+            .collect();
+        assert_eq!(
+            ids,
+            ["lan/default", "openrouter/free", "openrouter/a/b:free"]
+        );
+        assert!(filter_models(&p, b"not json").is_none());
+    }
 
     #[test]
     fn cidr_math() {
