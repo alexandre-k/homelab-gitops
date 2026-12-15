@@ -67,6 +67,8 @@ jobs:
           platforms: linux/amd64
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ env.IMAGE }}:${{ steps.meta.outputs.tag }}
+          # The commit the site shows in its footer, on /admin and in `altera-news version`.
+          build-args: ALTERA_COMMIT=${{ steps.meta.outputs.ref }}
           labels: |
             org.opencontainers.image.source=https://github.com/${{ env.SOURCE }}
             org.opencontainers.image.revision=${{ steps.meta.outputs.ref }}
