@@ -1,0 +1,26 @@
+apiVersion: v1
+kind: Secret
+metadata:
+    name: btcpay-db-role
+    namespace: postgresql
+    labels:
+        cnpg.io/reload: "true"
+type: kubernetes.io/basic-auth
+stringData:
+    username: ENC[AES256_GCM,data:yDPDM68B,iv:V5wdi2yZUV2FkOGhac37OvPIPq36OmL01fJ9uqQGBLw=,tag:buB7Z2sjZvPGEjtEXXeh5g==,type:str]
+    password: ENC[AES256_GCM,data:Rs02Tdm9EUS4tTdfnPssHGevyyxwAqOAuEocALNk8xi/aKP6Kdup7A==,iv:HW81rQSGhFpa/QJ1/lwd95NnTqB5RjF01BaWlyHOkA0=,tag:0EIy+TANIYcJNajEzgWk2A==,type:str]
+sops:
+    age:
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBhZHpWQ3VobXRqd095RVNK
+            Nkwwd2MyR1MrK0JWTU8xZ3c0NzVRV3o0MGh3CmxmWm9GeDhlQUhHTVo4UVByd0w5
+            MXFpYnlIaEM5cjNuVXlyOC9NVFNVZ1EKLS0tIEtMcXZjMGlXZHRRV055TUlaSnZY
+            enhtbVpQalBaOVZIenJ2ejFwejZhMFUKRcNPfJM2vUrG3cnAGSsq5SnkFSFT96S+
+            JSRlwDU0Gnmg80vHGh1ggBCfJywLROdM79P+DIMN4K8TwjAiZOcImg==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age1fkr2l5egy2f6k7yn84vs7p3uyej3pfcjf4uk0xw95xra0t9pndpsrhary4
+    encrypted_regex: ^(data|stringData)$
+    lastmodified: "2026-12-15T05:06:48Z"
+    mac: ENC[AES256_GCM,data:0GxouLUkVor/Ub7dv3q9IzVrgP73xVLQU9zhEUhMv1qx2s+moVNmwdsL6kgk8ltdRNTY8RgV5YWq500nrrBFiovTY/6p5cMeYJnLJ/3AXOPavSt2n2P3znTW1Rq6vUbKWLfl1zAlYMTV06warAPnl4CfdS0vbvIWuBsx3IOhSoo=,iv:soeuJ1VDW8yvpArHsckOzmQxEnm6CU/OolRCGvyGdTg=,tag:8neGUHM0ZqZpgh7UoDjFTQ==,type:str]
+    version: 3.13.3

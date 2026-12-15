@@ -1,0 +1,182 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nbxplorer
+  namespace: btcpay
+  labels:
+    app.kubernetes.io/name: nbxplorer
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: nbxplorer
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: nbxplorer
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1654
+        runAsGroup: 1654
+        fsGroup: 1654
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: nbxplorer
+          image: nicolasdorier/nbxplorer:2.6.26@sha256:ebe938afcc58c2ad95fb6082f1882ae901044209277f1441a51eb856ca7730f0
+          envFrom:
+            - configMapRef:
+                name: nbxplorer-config
+          env:
+            - name: NBXPLORER_POSTGRES
+              valueFrom:
+                secretKeyRef:
+                  name: btcpay-secrets
+                  key: NBXPLORER_POSTGRES
+            - name: NBXPLORER_BTCRPCPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: btcpay-secrets
+                  key: NBXPLORER_BTCRPCPASSWORD
+          ports:
+            - name: http
+              containerPort: 32838
+              protocol: TCP
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            privileged: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: data
+              mountPath: /datadir
+            - name: tmp
+              mountPath: /tmp
+          startupProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 10
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /v1/cryptos/btc/status
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: 25m
+              memory: 256Mi
+            limits:
+              memory: 512Mi
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: nbxplorer-appdata
+        - name: tmp
+          emptyDir:
+            sizeLimit: 128Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: btcpay
+  namespace: btcpay
+  labels:
+    app.kubernetes.io/name: btcpay
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: btcpay
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: btcpay
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1654
+        runAsGroup: 1654
+        fsGroup: 1654
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: btcpay
+          image: btcpayserver/btcpayserver:2.5.0@sha256:2b3ab8425e5ad5eb3d7957903180318debd31ef05a403e801f416cb540c2ec8a
+          # Bypass docker-entrypoint.sh (uses su-exec to chown as root) and run directly as APP_UID 1654.
+          command: ["dotnet", "BTCPayServer.dll"]
+          envFrom:
+            - configMapRef:
+                name: btcpay-config
+          env:
+            - name: BTCPAY_POSTGRES
+              valueFrom:
+                secretKeyRef:
+                  name: btcpay-secrets
+                  key: BTCPAY_POSTGRES
+            - name: BTCPAY_EXPLORERPOSTGRES
+              valueFrom:
+                secretKeyRef:
+                  name: btcpay-secrets
+                  key: BTCPAY_EXPLORERPOSTGRES
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            privileged: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: data
+              mountPath: /datadir
+            - name: tmp
+              mountPath: /tmp
+          startupProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 10
+            failureThreshold: 30
+          readinessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: 50m
+              memory: 512Mi
+            limits:
+              memory: 1536Mi
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: btcpay-appdata
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi

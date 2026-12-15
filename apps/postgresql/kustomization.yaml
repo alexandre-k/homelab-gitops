@@ -8,4 +8,6 @@ resources:
 - martin-db-role.sops.yaml
 - billing-db-role.sops.yaml
 - litellm-db-role.sops.yaml
+- btcpay-db-role.sops.yaml
+- nbxplorer-db-role.sops.yaml
 - networkpolicy.yaml

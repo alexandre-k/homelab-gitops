@@ -29,6 +29,7 @@ groups:
       - {file: apps/bitcoind/bitcoind-secrets.sops.yaml, key: RPC_PASSWORD}
       - {file: apps/fulcrum/fulcrum-secrets.sops.yaml, key: fulcrum.conf, pattern: '(?m)^(rpcpassword\s*=\s*).*$'}
       - {file: apps/peer-observer-exporter/peer-observer-secrets.sops.yaml, key: rpc-password}
+      - {file: apps/btcpay/btcpay-secrets.sops.yaml, key: NBXPLORER_BTCRPCPASSWORD}
 
   liana-broadcast-rpc:
     description: >-
@@ -535,6 +536,24 @@ groups:
     targets:
       - {file: apps/billing/billing-secrets.sops.yaml, key: BTCPAY_WEBHOOK_SECRET}
 
+  # ── self-hosted BTCPay & NBXplorer (apps/btcpay) ───────────────────────────
+  btcpay-db:
+    description: Postgres password of the btcpay role (CNPG applies it to the role)
+    auto: true
+    generator: {type: random, length: 40, charset: alnum}
+    targets:
+      - {file: apps/postgresql/btcpay-db-role.sops.yaml, key: password}
+      - {file: apps/btcpay/btcpay-secrets.sops.yaml, key: BTCPAY_POSTGRES, pattern: '(Password=)[^;]*'}
+
+  nbxplorer-db:
+    description: Postgres password of the nbxplorer role (CNPG applies it to the role)
+    auto: true
+    generator: {type: random, length: 40, charset: alnum}
+    targets:
+      - {file: apps/postgresql/nbxplorer-db-role.sops.yaml, key: password}
+      - {file: apps/btcpay/btcpay-secrets.sops.yaml, key: NBXPLORER_POSTGRES, pattern: '(Password=)[^;]*'}
+      - {file: apps/btcpay/btcpay-secrets.sops.yaml, key: BTCPAY_EXPLORERPOSTGRES, pattern: '(Password=)[^;]*'}
+
   # ── TinyAuth (apps/tinyauth) ───────────────────────────────────────────────
   tinyauth-secret:
     description: TinyAuth cookie/session signing secret
@@ -568,4 +587,6 @@ not_secret:
   - {file: apps/postgresql/martin-db-role.sops.yaml, keys: [username]}
   - {file: apps/postgresql/billing-db-role.sops.yaml, keys: [username]}
   - {file: apps/postgresql/litellm-db-role.sops.yaml, keys: [username]}
+  - {file: apps/postgresql/btcpay-db-role.sops.yaml, keys: [username]}
+  - {file: apps/postgresql/nbxplorer-db-role.sops.yaml, keys: [username]}
   - {file: apps/liana-web/liana-web-google.sops.yaml, keys: [LIANA_GOOGLE_CLIENT_ID]}

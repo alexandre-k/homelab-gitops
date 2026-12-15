@@ -1,0 +1,38 @@
+# Persistent data for BTCPay Server (settings, plugins incl. Bark & USDt, DataProtection
+# keys) and NBXplorer (local UTXO/descriptor cache). StorageClass app-data creates the
+# folders owned by UID/GID 1654 (.NET APP_UID). Folders are never deleted with the PVC.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: btcpay-appdata
+  namespace: btcpay
+  annotations:
+    app-data.home.arpa/path: btcpay/data
+    app-data.home.arpa/uid: "1654"
+    app-data.home.arpa/gid: "1654"
+    app-data.home.arpa/mode: "0750"
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: app-data
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: nbxplorer-appdata
+  namespace: btcpay
+  annotations:
+    app-data.home.arpa/path: btcpay/nbxplorer
+    app-data.home.arpa/uid: "1654"
+    app-data.home.arpa/gid: "1654"
+    app-data.home.arpa/mode: "0750"
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: app-data
+  resources:
+    requests:
+      storage: 5Gi

@@ -91,6 +91,16 @@ spec:
         login: true
         passwordSecret:
           name: litellm-db-role
+      - name: btcpay
+        ensure: present
+        login: true
+        passwordSecret:
+          name: btcpay-db-role
+      - name: nbxplorer
+        ensure: present
+        login: true
+        passwordSecret:
+          name: nbxplorer-db-role
 
   resources:
     requests:

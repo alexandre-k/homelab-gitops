@@ -1,0 +1,149 @@
+# Public lockdown on btcpay.packetwraith.site: blocks admin, signup, login, account,
+# store-management, wallet, payout, and server API paths so only checkout pages and
+# store-scoped invoice API calls are reachable through the Cloudflare tunnel.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: btcpay-public-lockdown
+  namespace: btcpay
+  annotations:
+    traefik.ingress.kubernetes.io/router.middlewares: btcpay-pay-only-deny@kubernetescrd
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: btcpay.packetwraith.site
+      http:
+        paths:
+          - path: /
+            pathType: Exact
+            backend:
+              service:
+                name: btcpay
+                port:
+                  number: 80
+          - path: /register
+            pathType: Prefix
+            backend:
+              service:
+                name: btcpay
+                port:
+                  number: 80
+          - path: /login
+            pathType: Prefix
+            backend:
+              service:
+                name: btcpay
+                port:
+                  number: 80
+          - path: /logout
+            pathType: Prefix
+            backend:
+              service:
+                name: btcpay
+                port:
+                  number: 80
+          - path: /account
+            pathType: Prefix
+            backend:
+              service:
+                name: btcpay
+                port:
+                  number: 80
+          - path: /manage
+            pathType: Prefix
+            backend:
+              service:
+                name: btcpay
+                port:
+                  number: 80
+          - path: /server
+            pathType: Prefix
+            backend:
+              service:
+                name: btcpay
+                port:
+                  number: 80
+          - path: /stores
+            pathType: Prefix
+            backend:
+              service:
+                name: btcpay
+                port:
+                  number: 80
+          - path: /wallets
+            pathType: Prefix
+            backend:
+              service:
+                name: btcpay
+                port:
+                  number: 80
+          - path: /users
+            pathType: Prefix
+            backend:
+              service:
+                name: btcpay
+                port:
+                  number: 80
+          - path: /views
+            pathType: Prefix
+            backend:
+              service:
+                name: btcpay
+                port:
+                  number: 80
+          - path: /notifications
+            pathType: Prefix
+            backend:
+              service:
+                name: btcpay
+                port:
+                  number: 80
+          - path: /pull-payments
+            pathType: Prefix
+            backend:
+              service:
+                name: btcpay
+                port:
+                  number: 80
+          - path: /payouts
+            pathType: Prefix
+            backend:
+              service:
+                name: btcpay
+                port:
+                  number: 80
+          - path: /swagger
+            pathType: Prefix
+            backend:
+              service:
+                name: btcpay
+                port:
+                  number: 80
+          - path: /docs
+            pathType: Prefix
+            backend:
+              service:
+                name: btcpay
+                port:
+                  number: 80
+          - path: /api/v1/users
+            pathType: Prefix
+            backend:
+              service:
+                name: btcpay
+                port:
+                  number: 80
+          - path: /api/v1/api-keys
+            pathType: Prefix
+            backend:
+              service:
+                name: btcpay
+                port:
+                  number: 80
+          - path: /api/v1/server
+            pathType: Prefix
+            backend:
+              service:
+                name: btcpay
+                port:
+                  number: 80

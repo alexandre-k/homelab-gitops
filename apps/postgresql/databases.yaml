@@ -57,3 +57,25 @@ spec:
     name: postgres
   name: litellm
   owner: litellm
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: btcpay
+  namespace: postgresql
+spec:
+  cluster:
+    name: postgres
+  name: btcpay
+  owner: btcpay
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: nbxplorer
+  namespace: postgresql
+spec:
+  cluster:
+    name: postgres
+  name: nbxplorer
+  owner: nbxplorer

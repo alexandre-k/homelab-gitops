@@ -27,6 +27,12 @@ spec:
           podSelector:
             matchLabels:
               app.kubernetes.io/name: cloudflare-tunnel
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: btcpay
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: btcpay
       ports:
         - {protocol: TCP, port: 8080}
     - from:
@@ -58,7 +64,16 @@ spec:
               kubernetes.io/metadata.name: postgresql
       ports:
         - {protocol: TCP, port: 5432}
-    # BTCPay Server (hosted or on a VPS). For an in-cluster BTCPay, add a namespace rule.
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: btcpay
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: btcpay
+      ports:
+        - {protocol: TCP, port: 8080}
+    # BTCPay Server (hosted or public edge URL).
     - to:
         - ipBlock:
             cidr: 0.0.0.0/0
