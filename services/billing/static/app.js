@@ -5,16 +5,16 @@
 const $ = (id) => document.getElementById(id);
 const show = (id) => { for (const s of ["welcome", "created", "dashboard"]) $(s).hidden = s !== id; };
 const usd = (micros) => (micros / 1e6).toLocaleString(undefined, { style: "currency", currency: "USD" });
-let config = { payments: null, presets_cents: [], min_cents: 100, max_cents: 50000, oauth: false, connect_allowed_origins: [] };
-let lastBalanceMicros = 0;
+let config = { payments: null, presets_cents: [], min_cents: 100, max_cents: 50000, oauth: false, apps: [] };
 let connectReq = null;
+let connectInfo = null;
 
 function loadConnectParams() {
   const qs = new URLSearchParams(window.location.search);
   const app = (qs.get("connect") || "").trim();
   const origin = (qs.get("origin") || "").trim().replace(/\/+$/, "");
   const services = (qs.get("services") || "").split(",").map((s) => s.trim()).filter(Boolean);
-  if (app && origin) {
+  if (app) {
     const req = { app, origin, services };
     try { sessionStorage.setItem("billing_connect", JSON.stringify(req)); } catch (_) {}
     return req;
@@ -27,18 +27,47 @@ function loadConnectParams() {
 
 function clearConnectParams() {
   connectReq = null;
+  connectInfo = null;
   try { sessionStorage.removeItem("billing_connect"); } catch (_) {}
   $("connect-card").hidden = true;
+  $("ecosystem-card").hidden = true;
+}
+
+function renderEcosystem(apps) {
+  const list = $("ecosystem-apps");
+  list.replaceChildren();
+  for (const a of apps || []) {
+    const li = el("li", undefined, { class: "app-item" });
+    const img = el("img", undefined, { src: a.icon, alt: "", width: "28", height: "28", class: "app-icon" });
+    const meta = el("div");
+    meta.append(el("strong", a.name), el("p", a.description, { class: "hint app-item-desc" }));
+    li.append(img, meta);
+    list.append(li);
+  }
+  $("ecosystem-card").hidden = !(apps && apps.length);
 }
 
 function renderConnectCard() {
-  const allowed = connectReq && config.connect_allowed_origins.includes(connectReq.origin);
-  $("connect-card").hidden = !allowed;
-  if (!allowed) return;
-  const scopeText = connectReq.services.length ? connectReq.services.join(", ") : "all services";
-  $("connect-title").textContent = "Connect " + connectReq.app;
-  $("connect-desc").textContent = "Create a key scoped to " + scopeText + " and send it back to " + connectReq.origin + ".";
-  $("connect-confirm").textContent = "Connect & return to " + connectReq.app;
+  if (!connectReq) {
+    $("connect-card").hidden = true;
+    $("ecosystem-card").hidden = true;
+    return;
+  }
+  if (!connectInfo || !connectInfo.valid) {
+    $("connect-card").hidden = true;
+    renderEcosystem(connectInfo && connectInfo.apps ? connectInfo.apps : config.apps);
+    return;
+  }
+  $("ecosystem-card").hidden = true;
+  $("connect-card").hidden = false;
+  const a = connectInfo.app;
+  const scopeText = connectInfo.scopes.length ? connectInfo.scopes.join(", ") : "all services";
+  $("connect-icon").setAttribute("src", a.icon);
+  $("connect-icon").hidden = false;
+  $("connect-title").textContent = "Connect " + a.name;
+  $("connect-app-desc").textContent = a.description;
+  $("connect-desc").textContent = "Create a key scoped to " + scopeText + " and send it back to " + connectInfo.target_origin + ".";
+  $("connect-confirm").textContent = "Connect & return to " + a.name;
 }
 
 function flash(msg, kind) {
@@ -73,7 +102,6 @@ function el(tag, text, attrs) {
 
 async function loadDashboard() {
   const me = await api("GET", "/api/v1/me");
-  lastBalanceMicros = me.balance_micros;
   $("balance").textContent = usd(me.balance_micros);
   renderConnectCard();
 
@@ -204,17 +232,20 @@ function setup() {
     } catch (e) { flash(e.message, "err"); }
   });
   $("connect-confirm").addEventListener("click", async () => {
-    if (!connectReq) return;
+    if (!connectInfo || !connectInfo.valid) return;
     try {
-      const k = await api("POST", "/api/v1/keys", { label: connectReq.app, services: connectReq.services });
-      const payload = { type: "billing:connected", app: connectReq.app, api_key: k.api_key, balance_micros: lastBalanceMicros };
-      const origin = connectReq.origin;
+      const res = await api("POST", "/api/v1/connect", {
+        app: connectInfo.app.id,
+        origin: connectInfo.target_origin,
+        services: connectReq ? connectReq.services : [],
+      });
+      const payload = { type: "billing:connected", app: res.app, api_key: res.api_key, balance_micros: res.balance_micros };
       clearConnectParams();
       if (window.opener) {
-        window.opener.postMessage(payload, origin);
+        window.opener.postMessage(payload, res.target_origin);
         window.close();
       } else {
-        $("key-once").textContent = "Copy this key now, it is shown only once: " + k.api_key;
+        $("key-once").textContent = "Copy this key now, it is shown only once: " + res.api_key;
         $("key-once").hidden = false;
         loadDashboard();
       }
@@ -230,8 +261,15 @@ async function init() {
   setup();
   connectReq = loadConnectParams();
   try { config = await api("GET", "/api/v1/config"); } catch (_) { /* keep defaults */ }
+  if (connectReq) {
+    const p = new URLSearchParams();
+    p.set("connect", connectReq.app);
+    if (connectReq.origin) p.set("origin", connectReq.origin);
+    if (connectReq.services && connectReq.services.length) p.set("services", connectReq.services.join(","));
+    try { connectInfo = await api("GET", "/api/v1/connect?" + p.toString()); } catch (_) {}
+  }
   $("oauth-card").hidden = !config.oauth;
-  if (config.oauth && connectReq && config.connect_allowed_origins.includes(connectReq.origin)) {
+  if (config.oauth && connectInfo && connectInfo.valid) {
     const next = window.location.pathname + window.location.search;
     $("oauth-login").href = "/api/v1/login/oauth?next=" + encodeURIComponent(next);
   }
@@ -242,6 +280,9 @@ async function init() {
     const b = el("button", usd(c * 1e4).replace(/\.00$/, ""));
     b.addEventListener("click", () => startTopup(c));
     presets.append(b);
+  }
+  if (connectReq && (!connectInfo || !connectInfo.valid)) {
+    renderEcosystem(connectInfo && connectInfo.apps ? connectInfo.apps : config.apps);
   }
   try {
     await loadDashboard();

@@ -9,6 +9,7 @@
 //! Run the admin commands with `kubectl -n billing exec deploy/billing -- billing …`.
 
 mod app;
+mod apps;
 mod config;
 mod db;
 mod ids;
