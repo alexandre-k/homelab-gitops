@@ -14,6 +14,12 @@
 
   <p id="flash" class="flash" role="status" hidden></p>
 
+  <div id="ecosystem-card" class="card" hidden>
+    <h2>Shared homelab wallet</h2>
+    <p class="hint">One prepaid balance works across these apps:</p>
+    <ul id="ecosystem-apps" class="app-list"></ul>
+  </div>
+
   <section id="welcome" hidden>
     <div class="card">
       <h2>New here?</h2>
@@ -50,7 +56,13 @@
 
   <section id="dashboard" hidden>
     <div id="connect-card" class="card" hidden>
-      <h2 id="connect-title">Connect app</h2>
+      <div class="app-head">
+        <img id="connect-icon" class="app-icon" alt="" width="36" height="36" hidden>
+        <div>
+          <h2 id="connect-title">Connect app</h2>
+          <p id="connect-app-desc" class="hint"></p>
+        </div>
+      </div>
       <p id="connect-desc" class="hint"></p>
       <button id="connect-confirm" class="big">Connect &amp; return</button>
       <button id="connect-cancel" class="secondary">Cancel</button>

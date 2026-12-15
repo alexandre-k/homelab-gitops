@@ -263,10 +263,13 @@ pub fn public_router(app: Arc<App>) -> Router {
             "/app.css",
             get(|| static_file("text/css; charset=utf-8", APP_CSS)),
         )
+        .route("/icons/{name}", get(icon_asset))
         .route("/healthz", get(|| async { "ok" }))
         // Kubelet probes land here: the internal port requires a client certificate.
         .route("/readyz", get(readyz_public))
         .route("/api/v1/config", get(public_config))
+        .route("/api/v1/apps", get(list_apps))
+        .route("/api/v1/connect", get(check_connect).post(complete_connect))
         .route("/api/v1/accounts", post(create_account))
         .route("/api/v1/login", post(login))
         .route("/api/v1/login/oauth", get(oauth_login))
@@ -318,12 +321,34 @@ async fn security_headers(mut r: Response) -> Response {
 const INDEX_HTML: &str = include_str!("../static/index.html");
 const APP_JS: &str = include_str!("../static/app.js");
 const APP_CSS: &str = include_str!("../static/app.css");
+const ICON_TRAILGRAPH: &str = include_str!("../static/icons/trailgraph.svg");
+const ICON_PRODUCT_RESEARCH: &str = include_str!("../static/icons/product-research.svg");
+const ICON_NEWS: &str = include_str!("../static/icons/news.svg");
 
 async fn index() -> Response {
     static_file("text/html; charset=utf-8", INDEX_HTML).await
 }
 async fn static_file(ct: &'static str, body: &'static str) -> Response {
     ([(header::CONTENT_TYPE, ct)], body).into_response()
+}
+async fn icon_asset(Path(name): Path<String>) -> Response {
+    let body = match name.as_str() {
+        "trailgraph.svg" => ICON_TRAILGRAPH,
+        "product-research.svg" => ICON_PRODUCT_RESEARCH,
+        "news.svg" => ICON_NEWS,
+        _ => return err(StatusCode::NOT_FOUND, "not found").into_response(),
+    };
+    (
+        [
+            (header::CONTENT_TYPE, "image/svg+xml; charset=utf-8"),
+            (
+                header::HeaderName::from_static("cross-origin-resource-policy"),
+                "cross-origin",
+            ),
+        ],
+        body,
+    )
+        .into_response()
 }
 
 // ── public handlers ─────────────────────────────────────────────────────────────
@@ -336,8 +361,119 @@ async fn public_config(State(app): St) -> Json<Value> {
         "max_cents": app.cfg.topup_max_cents,
         "currency": "USD",
         "oauth": app.cfg.oauth_enabled,
-        "connect_allowed_origins": app.cfg.connect_allowed_origins,
+        "apps": app.cfg.apps.public_list(),
     }))
+}
+
+async fn list_apps(State(app): St) -> Response {
+    (
+        [
+            (header::ACCESS_CONTROL_ALLOW_ORIGIN, "*"),
+            (
+                header::HeaderName::from_static("cross-origin-resource-policy"),
+                "cross-origin",
+            ),
+        ],
+        Json(app.cfg.apps.public_list()),
+    )
+        .into_response()
+}
+
+#[derive(Deserialize)]
+struct ConnectQuery {
+    connect: Option<String>,
+    origin: Option<String>,
+    services: Option<String>,
+}
+
+async fn check_connect(
+    State(app): St,
+    Query(q): Query<ConnectQuery>,
+    h: HeaderMap,
+) -> Json<Value> {
+    let Some(id) = q.connect.as_deref().map(str::trim).filter(|s| !s.is_empty()) else {
+        return Json(json!({
+            "valid": false,
+            "apps": app.cfg.apps.public_list(),
+        }));
+    };
+    let req_services: Vec<String> = q
+        .services
+        .as_deref()
+        .unwrap_or("")
+        .split(',')
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .collect();
+    match app
+        .cfg
+        .apps
+        .resolve_connect(id, q.origin.as_deref(), &req_services, via_https(&h))
+    {
+        Ok(res) => Json(json!({
+            "valid": true,
+            "app": res.app,
+            "target_origin": res.target_origin,
+            "scopes": res.scopes,
+        })),
+        Err(_) => Json(json!({
+            "valid": false,
+            "apps": app.cfg.apps.public_list(),
+        })),
+    }
+}
+
+#[derive(Deserialize)]
+struct CompleteConnect {
+    app: String,
+    #[serde(default)]
+    origin: Option<String>,
+    #[serde(default)]
+    services: Vec<String>,
+}
+
+async fn complete_connect(
+    State(app): St,
+    h: HeaderMap,
+    Json(b): Json<CompleteConnect>,
+) -> R<Json<Value>> {
+    let id = account(&app, &h, true).await?;
+    let res = app
+        .cfg
+        .apps
+        .resolve_connect(&b.app, b.origin.as_deref(), &b.services, via_https(&h))
+        .map_err(|msg| {
+            let status = if msg == "unregistered origin" {
+                StatusCode::FORBIDDEN
+            } else {
+                StatusCode::BAD_REQUEST
+            };
+            err(status, msg)
+        })?;
+    for s in &res.scopes {
+        if !app.cfg.service_tokens.is_empty() && !app.cfg.service_tokens.contains_key(s) {
+            return Err(err(
+                StatusCode::BAD_REQUEST,
+                &format!("unknown service {s}"),
+            ));
+        }
+    }
+    let e = dbe(&app);
+    let (kid, key) = app
+        .db
+        .create_api_key(&id, &res.app.id, &res.scopes)
+        .await
+        .map_err(&e)?;
+    let balance = app.db.balance(&id).await.map_err(&e)?;
+    Ok(Json(json!({
+        "id": kid,
+        "api_key": key,
+        "app": res.app.id,
+        "label": res.app.id,
+        "services": res.scopes,
+        "target_origin": res.target_origin,
+        "balance_micros": balance,
+    })))
 }
 
 async fn create_account(
@@ -866,5 +1002,162 @@ mod tests {
         assert_eq!(sanitize_next(Some("https://evil.example")), "/");
         assert_eq!(sanitize_next(Some("//evil.example")), "/");
         assert_eq!(sanitize_next(Some("/bad\r\nheader")), "/");
+    }
+
+    async fn test_app() -> Arc<App> {
+        let apps = crate::apps::AppRegistry::parse_json(
+            r#"[
+              {
+                "id": "trailgraph",
+                "name": "TrailGraph",
+                "description": "Trail maps to GPS.",
+                "icon": "/icons/trailgraph.svg",
+                "allowed_origins": ["https://trailgraph.packetwraith.site", "http://trailgraph.home.arpa"],
+                "allowed_return_prefixes": ["https://trailgraph.packetwraith.site/", "http://trailgraph.home.arpa/"],
+                "default_scopes": ["llm"]
+              },
+              {
+                "id": "product-research",
+                "name": "Product Research",
+                "description": "Research engine.",
+                "icon": "/icons/product-research.svg",
+                "allowed_origins": ["https://research.packetwraith.site"],
+                "allowed_return_prefixes": ["https://research.packetwraith.site/"],
+                "default_scopes": ["llm"]
+              }
+            ]"#,
+        )
+        .unwrap();
+        let cfg = Config {
+            listen: "127.0.0.1:0".into(),
+            internal_listen: "127.0.0.1:0".into(),
+            internal_tls: None,
+            database_url: "postgres://u:p@127.0.0.1:5432/db".into(),
+            db_pool_size: 1,
+            account_pepper: b"pepper-pepper-pepper-pepper-pepper".to_vec(),
+            session_key: b"session-session-session-session-key".to_vec(),
+            service_tokens: [("llm".into(), "tok_123456789012345678901234".into())].into(),
+            public_url: "https://pay.packetwraith.site".into(),
+            payment_backend: "fake".into(),
+            btcpay_url: None,
+            btcpay_store_id: None,
+            btcpay_api_key: None,
+            btcpay_webhook_secret: None,
+            topup_min_cents: 100,
+            topup_max_cents: 50_000,
+            topup_presets: vec![500, 1000, 2500],
+            hold_ttl_secs: 900,
+            session_ttl_secs: 3600,
+            payment_retention_days: 30,
+            ledger_detail_days: 90,
+            inactive_purge_days: 365,
+            accounts_per_ip_per_hour: 5,
+            accounts_global_per_hour: 120,
+            insecure_cookies: true,
+            apps,
+            oauth_enabled: false,
+            oauth_user_header: "remote-user".into(),
+        };
+        let db = Db::connect(&cfg.database_url, 1, cfg.account_pepper.clone()).await.unwrap();
+        let provider = crate::pay::Provider::from_config(&cfg).unwrap();
+        Arc::new(App::new(cfg, db, provider))
+    }
+
+    async fn spawn_public(app: Arc<App>) -> String {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            axum::serve(
+                listener,
+                public_router(app).into_make_service_with_connect_info::<SocketAddr>(),
+            )
+            .await
+            .unwrap();
+        });
+        format!("http://{addr}")
+    }
+
+    #[tokio::test]
+    async fn apps_and_connect_endpoints() {
+        let app = test_app().await;
+        let base = spawn_public(app).await;
+        let http = reqwest::Client::new();
+
+        // GET /api/v1/apps returns only public fields
+        let apps: Value = http
+            .get(format!("{base}/api/v1/apps"))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        let arr = apps.as_array().unwrap();
+        assert_eq!(arr.len(), 2);
+        assert_eq!(arr[0], json!({
+            "id": "trailgraph",
+            "name": "TrailGraph",
+            "description": "Trail maps to GPS.",
+            "icon": "/icons/trailgraph.svg",
+        }));
+        assert!(arr[0].get("allowed_origins").is_none());
+
+        // SVG icon route
+        let svg = http
+            .get(format!("{base}/icons/trailgraph.svg"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(svg.status(), 200);
+        assert!(svg.text().await.unwrap().contains("<svg"));
+
+        // Valid TrailGraph connect query (legacy origin + services)
+        let ok: Value = http
+            .get(format!("{base}/api/v1/connect?connect=trailgraph&origin=https://trailgraph.packetwraith.site&services=llm"))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(ok["valid"], true);
+        assert_eq!(ok["app"]["name"], "TrailGraph");
+        assert_eq!(ok["target_origin"], "https://trailgraph.packetwraith.site");
+
+        // Unregistered origin is rejected
+        let bad_origin: Value = http
+            .get(format!("{base}/api/v1/connect?connect=trailgraph&origin=https://evil.example"))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(bad_origin["valid"], false);
+
+        // Unknown app id never echoes the raw parameter
+        let unknown_raw = "EvilAppName123";
+        let unknown_res = http
+            .get(format!("{base}/api/v1/connect?connect={unknown_raw}&origin=https://evil.example"))
+            .send()
+            .await
+            .unwrap();
+        let text = unknown_res.text().await.unwrap();
+        assert!(!text.contains(unknown_raw));
+        let v: Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(v["valid"], false);
+        assert_eq!(v["apps"].as_array().unwrap().len(), 2);
+
+        // Portal HTML title stays static regardless of query parameter
+        let html = http
+            .get(format!("{base}/?connect={unknown_raw}"))
+            .send()
+            .await
+            .unwrap()
+            .text()
+            .await
+            .unwrap();
+        assert!(html.contains("<title>Account</title>"));
+        assert!(!html.contains(unknown_raw));
     }
 }
