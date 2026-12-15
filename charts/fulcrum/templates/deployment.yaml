@@ -20,7 +20,7 @@ spec:
         {{- if not .Values.fulcrum.existingConfigSecret }}
         # Forces a rollout whenever fulcrum.conf changes, since Fulcrum won't
         # pick up a changed subPath-mounted file without a pod restart.
-        checksum/config: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+        checksum/config: {{ (include (print $.Template.BasePath "/secret.yaml") . | fromYaml).stringData | toYaml | sha256sum }}
         {{- end }}
     spec:
       {{- with .Values.nodeSelector }}

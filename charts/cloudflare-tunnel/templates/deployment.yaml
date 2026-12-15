@@ -23,7 +23,7 @@ spec:
         {{- include "cft.selector" . | nindent 8 }}
       annotations:
         # Route list change -> new pod template -> rolling restart.
-        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        checksum/config: {{ (include (print $.Template.BasePath "/configmap.yaml") . | fromYaml).data | toYaml | sha256sum }}
         {{- with .Values.podAnnotations }}
         {{- toYaml . | nindent 8 }}
         {{- end }}

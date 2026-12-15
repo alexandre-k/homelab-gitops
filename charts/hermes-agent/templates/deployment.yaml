@@ -15,7 +15,10 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        # Hash only the ConfigMap's data. Its labels carry helm.sh/chart, and Flux's
+        # reconcileStrategy: Revision makes the chart version 0.1.0+<git sha>, so hashing
+        # the whole manifest recreated the pod on every commit to this repo.
+        checksum/config: {{ (include (print $.Template.BasePath "/configmap.yaml") . | fromYaml).data | toYaml | sha256sum }}
         {{- with .Values.podAnnotations }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
