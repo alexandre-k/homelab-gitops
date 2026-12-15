@@ -6,7 +6,8 @@
 # 2. Writes as_token / hs_token from the bridge's SOPS secret
 #    (mautrix-<bridge>-appservice) into config.yaml and registration.yaml on
 #    every start. Git is the source of truth, so `just rotate-secret` works.
-# 3. When registration.yaml changed since the last successful registration,
+# 3. Turns on end-to-bridge encryption (allow + default + self_sign).
+# 4. When registration.yaml changed since the last successful registration,
 #    logs in as the bridge-registrar admin bot (matrix-bridge-registrar secret)
 #    and sends `!admin appservices register` to #admins, then waits until
 #    continuwuity accepts the new as_token. Rotation needs no manual step.
@@ -37,7 +38,24 @@ data:
     yq -i '.appservice.as_token = strenv(AS_TOKEN) | .appservice.hs_token = strenv(HS_TOKEN)' "$cfg"
     yq -i '.as_token = strenv(AS_TOKEN) | .hs_token = strenv(HS_TOKEN)' "$reg"
 
-    # 3. Register with continuwuity when the registration changed
+    # 3. End-to-bridge encryption, on every start: encrypted rooms work, new
+    #    portals are created encrypted, and the bot cross-signs its own device.
+    #    The pickle key encrypts the bridge's Olm/Megolm keys in its database:
+    #    generated once here, then never changed (a new one loses those keys).
+    yq -i '
+      .encryption.allow = true |
+      .encryption.default = true |
+      .encryption.self_sign = true |
+      .appservice.ephemeral_events = true
+    ' "$cfg"
+    pk=$(yq '.encryption.pickle_key // ""' "$cfg")
+    if [ -z "$pk" ] || [ "$pk" = "generate" ]; then
+      PICKLE_KEY=$(head -c 48 /dev/urandom | base64 | tr -d '\n/+=' | cut -c1-48) \
+        yq -i '.encryption.pickle_key = strenv(PICKLE_KEY)' "$cfg"
+    fi
+    yq -i '.receive_ephemeral = true | ."de.sorunome.msc2409.push_ephemeral" = true' "$reg"
+
+    # 4. Register with continuwuity when the registration changed
     sha=$(sha256sum "$reg" | cut -d' ' -f1)
     if [ -f "$stamp" ] && [ "$(cat "$stamp")" = "$sha" ]; then
       echo "registration unchanged, already registered"
