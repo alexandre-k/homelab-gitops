@@ -111,7 +111,7 @@ spec:
             # hold one `*`; exact names win, then the longest pattern. `deny` refuses
             # a model for bk_ keys and hides it from their /v1/models.
             - name: LLM_PRICES
-              value: "default=0.20/0.60,lan/default=0.10/0.30,vlm/default=0.15/0.45,openrouter/free=0/0,openrouter/*:free=0/0,openrouter/*=deny"
+              value: "default=0.20/0.60,llama-swap/*=0/0,vlm/default=0.15/0.45,openrouter/free=0/0,openrouter/*:free=0/0,openrouter/*=deny"
             # Output cap per request (also sizes the hold taken before each call).
             - name: LLM_MAX_OUTPUT_TOKENS
               value: "4096"

@@ -18,19 +18,19 @@ data:
         litellm_params:
           model: openai/*
           api_base: http://192.168.8.176:9931/v1
-          api_key: "sk-no-key-required"
+          api_key: os.environ/LLAMA_API_KEY
 
       - model_name: lan/default
         litellm_params:
           model: openai/qwen3-8b
-          api_base: http://llama-swap-upstream.ai-bridge.svc.cluster.local:8080/v1
-          api_key: "none"
+          api_base: http://192.168.8.176:9931/v1
+          api_key: os.environ/LLAMA_API_KEY
 
       - model_name: vlm/default
         litellm_params:
-          model: openai/gemma-3-12b-it-Q4_K_M
-          api_base: http://llama-swap-upstream.ai-bridge.svc.cluster.local:8080/v1
-          api_key: "none"
+          model: openai/qwen3-8b
+          api_base: http://192.168.8.176:9931/v1
+          api_key: os.environ/LLAMA_API_KEY
 
       - model_name: openrouter/free
         litellm_params:
