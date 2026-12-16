@@ -14,6 +14,12 @@ data:
     #     model: openrouter/<provider>/<model>
     #     api_key: os.environ/OPENROUTER_API_KEY
     model_list:
+      - model_name: llama-swap/*
+        litellm_params:
+          model: openai/*
+          api_base: http://192.168.8.176:9931/v1
+          api_key: "sk-no-key-required"
+
       - model_name: lan/default
         litellm_params:
           model: openai/qwen3-8b
