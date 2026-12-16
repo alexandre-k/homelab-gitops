@@ -300,7 +300,10 @@ pub fn router(gw: Arc<Gw>) -> Router {
         .route("/metrics", get(metrics))
         .route("/internal/update-upstream", post(update_upstream))
         .route("/internal/upstream", get(upstream_status))
-        .route("/v1/{*rest}", any(proxy))
+        .route(
+            "/v1/{*rest}",
+            any(proxy).layer(axum::middleware::from_fn(cors)),
+        )
         .fallback(|| async { (StatusCode::NOT_FOUND, "not found") })
         .with_state(gw)
 }
@@ -419,6 +422,34 @@ const HOP: [&str; 9] = [
     "upgrade",
     "host",
 ];
+
+/// Browsers call /v1 directly from a page that runs its own assistant (an nsdeploy
+/// site with the visitor's key, as with Otari or OpenRouter). Their preflight carries
+/// no key, so it is answered before auth, and every reply, errors included, carries
+/// the CORS headers. Any origin is fine: the key travels in `Authorization`, never in
+/// a cookie, so a page cannot spend a key it was not given.
+async fn cors(req: Request, next: axum::middleware::Next) -> Response {
+    let mut r = if req.method() == axum::http::Method::OPTIONS {
+        StatusCode::NO_CONTENT.into_response()
+    } else {
+        next.run(req).await
+    };
+    let h = r.headers_mut();
+    for (k, v) in [
+        ("access-control-allow-origin", "*"),
+        ("access-control-allow-methods", "GET, POST, OPTIONS"),
+        (
+            "access-control-allow-headers",
+            "authorization, content-type, x-stainless-arch, x-stainless-lang, x-stainless-os, \
+             x-stainless-package-version, x-stainless-retry-count, x-stainless-runtime, \
+             x-stainless-runtime-version, x-stainless-timeout",
+        ),
+        ("access-control-max-age", "86400"),
+    ] {
+        h.insert(HeaderName::from_static(k), axum::http::HeaderValue::from_static(v));
+    }
+    r
+}
 
 fn oai_error(status: StatusCode, msg: &str, kind: &str) -> Response {
     (
@@ -710,6 +741,36 @@ mod tests {
             ["lan/default", "openrouter/free", "openrouter/a/b:free"]
         );
         assert!(filter_models(&p, b"not json").is_none());
+    }
+
+    #[tokio::test]
+    async fn browsers_may_call_v1() {
+        use tower::ServiceExt;
+        let app = Router::new().route(
+            "/v1/{*rest}",
+            any(|| async { (StatusCode::UNAUTHORIZED, "no key") })
+                .layer(axum::middleware::from_fn(cors)),
+        );
+        let pre = axum::http::Request::options("/v1/chat/completions")
+            .header("origin", "http://localhost:8080")
+            .header("access-control-request-method", "POST")
+            .body(Body::empty())
+            .unwrap();
+        let r = app.clone().oneshot(pre).await.unwrap();
+        assert_eq!(r.status(), StatusCode::NO_CONTENT);
+        assert_eq!(r.headers()["access-control-allow-origin"], "*");
+        assert!(
+            r.headers()["access-control-allow-headers"]
+                .to_str()
+                .unwrap()
+                .contains("authorization")
+        );
+        let post = axum::http::Request::post("/v1/chat/completions")
+            .body(Body::empty())
+            .unwrap();
+        let r = app.oneshot(post).await.unwrap();
+        assert_eq!(r.status(), StatusCode::UNAUTHORIZED);
+        assert_eq!(r.headers()["access-control-allow-origin"], "*");
     }
 
     #[test]

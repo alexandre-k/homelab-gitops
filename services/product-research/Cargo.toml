@@ -27,3 +27,6 @@ lto = true
 codegen-units = 1
 panic = "abort"
 strip = true
+
+[dev-dependencies]
+tower = { version = "0.5", default-features = false, features = ["util"] }
