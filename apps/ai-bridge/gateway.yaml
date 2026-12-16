@@ -65,7 +65,7 @@ spec:
       containers:
         - name: gateway
           # Tag bumped by .github/workflows/build-product-research.yaml after each build.
-          image: ghcr.io/alexandre-k/product-research:0.1.0-555f102a@sha256:6936ecbbd0bd0214911b3e1c6645f71d3370732b764882aa8a3cff3c6892f2ea
+          image: ghcr.io/alexandre-k/product-research:0.1.0-e4ed7cfd@sha256:814c33141b4d6e8a6e66d520dd590d4dd89b36736bd844b074e6f017499b8806
           args: ["gateway"]
           env:
             - name: LLM_UPSTREAM_URL
