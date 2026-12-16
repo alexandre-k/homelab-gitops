@@ -67,6 +67,13 @@ spec:
             cidr: 192.168.8.0/24
       ports:
         - {protocol: TCP, port: 8080}
+
+    - ports:
+        - port: 9931
+          protocol: TCP
+      to:
+        - ipBlock:
+            cidr: 192.168.8.176/32
     # Internet LLM providers (OpenRouter, OpenAI, Anthropic, etc.)
     - to:
         - ipBlock:
