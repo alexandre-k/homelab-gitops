@@ -14,6 +14,30 @@ data:
     #     model: openrouter/<provider>/<model>
     #     api_key: os.environ/OPENROUTER_API_KEY
     model_list:
+      - model_name: lan/*
+        litellm_params:
+          model: openai/*
+          api_base: http://192.168.8.176:9931/v1
+          api_key: os.environ/LLAMA_API_KEY
+
+      - model_name: vaaya/free
+        litellm_params:
+          model: vaaya/free
+          api_base: https://vaaya.ai/api/llm/v1
+          api_key: os.environ/VAAYA_API_KEY
+
+      - model_name: cloudflare/*
+        litellm_params:
+          model: cloudflare/@cf/*
+          api_base: https://api.cloudflare.com/client/v4/accounts/d915b1796d75c0b436f07ff80301a24d/ai/v1
+          api_key: os.environ/CLOUDFLARE_API_TOKEN
+
+      - model_name: google/gemini-4-hydrogen
+        litellm_params:
+          model: gemini-4-hydrogen
+          api_base: https://generativelanguage.googleapis.com/v1beta/openai
+          api_key: os.environ/GOOGLE_AISTUDIO_API_KEY
+
       - model_name: llama-swap/*
         litellm_params:
           model: openai/*
