@@ -479,6 +479,34 @@ groups:
     targets:
       - {file: apps/litellm/litellm-secrets.sops.yaml, key: OPENROUTER_API_KEY}
 
+  litellm-llama-api-key:
+    description: API key of the local llama-swap server used by LiteLLM (apps/litellm)
+    auto: false
+    generator: {type: manual}
+    targets:
+      - {file: apps/litellm/litellm-secrets.sops.yaml, key: LLAMA_API_KEY}
+
+  litellm-vaaya-api-key:
+    description: Vaaya API key used by LiteLLM (apps/litellm) for vaaya/free
+    auto: false
+    generator: {type: manual}
+    targets:
+      - {file: apps/litellm/litellm-secrets.sops.yaml, key: VAAYA_API_KEY}
+
+  litellm-cloudflare-api-token:
+    description: Cloudflare Workers AI token used by LiteLLM (apps/litellm) for cloudflare/* models
+    auto: false
+    generator: {type: manual}
+    targets:
+      - {file: apps/litellm/litellm-secrets.sops.yaml, key: CLOUDFLARE_API_TOKEN}
+
+  litellm-google-aistudio-api-key:
+    description: Google AI Studio API key used by LiteLLM (apps/litellm) for Gemini models
+    auto: false
+    generator: {type: manual}
+    targets:
+      - {file: apps/litellm/litellm-secrets.sops.yaml, key: GOOGLE_AISTUDIO_API_KEY}
+
   litellm-db:
     description: Postgres password of the litellm role (CNPG applies it to the role)
     auto: true
