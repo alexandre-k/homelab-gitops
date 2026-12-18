@@ -14,6 +14,44 @@ data:
     #     model: openrouter/<provider>/<model>
     #     api_key: os.environ/OPENROUTER_API_KEY
     model_list:
+      # ── Shared model names ──────────────────────────────────────────────
+      # Apps ask for one of these instead of a provider's model, so every app
+      # needs only the gateway's address, one key and a name:
+      #   fast   quick, short answers (planning, picking, labels)
+      #   smart  longer analysis and translation
+      #   tools  must support tool calls (assistants, agents)
+      # To switch every app at once, change `model:` below (and api_base/api_key
+      # if the provider changes). To switch one app, change the name it asks for.
+      # Each name falls back to the workstation (lan/default) when its model
+      # errors or is rate-limited (litellm_settings.fallbacks).
+      # llm-gateway bills metered (bk_) keys by the name asked for, so when one
+      # of these points at a paid model, set its price in LLM_PRICES
+      # (apps/ai-bridge/gateway.yaml); it is 0/0 today. `default` can't be used
+      # as a name: LLM_PRICES reserves it for the catch-all price.
+      # A paid model gets its own name the same way, e.g.
+      #   - model_name: claude
+      #     litellm_params:
+      #       model: openrouter/anthropic/<model id from openrouter.ai/models>
+      #       api_key: os.environ/OPENROUTER_API_KEY
+      # plus `claude=<in>/<out>` (USD per million tokens) or `claude=deny` in LLM_PRICES.
+      - model_name: fast
+        litellm_params:
+          model: openrouter/openrouter/free
+          api_key: os.environ/OPENROUTER_API_KEY
+
+      - model_name: smart
+        litellm_params:
+          model: openrouter/openrouter/free
+          api_key: os.environ/OPENROUTER_API_KEY
+
+      - model_name: tools
+        litellm_params:
+          model: openrouter/openrouter/free
+          api_key: os.environ/OPENROUTER_API_KEY
+
+      # ── Providers ───────────────────────────────────────────────────────
+      # A new provider: its key goes in litellm-secrets.sops.yaml (and
+      # scripts/rotation.yaml), its entry here with api_key: os.environ/<NAME>.
       - model_name: lan/*
         litellm_params:
           model: openai/*
@@ -80,6 +118,12 @@ data:
       drop_params: true
       # Expand wildcard entries (openrouter/*) into the provider's model list.
       check_provider_endpoint: true
+      # When a shared name's model errors (rate limit, outage), retry once on the
+      # workstation. A reply that is merely bad (e.g. no JSON) is not an error.
+      fallbacks:
+        - fast: ["lan/default"]
+        - smart: ["lan/default"]
+        - tools: ["lan/default"]
 
     general_settings:
       master_key: os.environ/LITELLM_MASTER_KEY
