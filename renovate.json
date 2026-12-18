@@ -149,9 +149,10 @@
       ]
     },
     {
-      "description": "CNPG PostgreSQL majors move together with the PG-major-specific extension images (vchord, pgvector, postgis) and need an offline major upgrade: never proposed automatically",
+      "description": "PostgreSQL majors move together with the PG-major-specific extension images (vchord, pgvector, postgis) and need an offline major upgrade: never proposed automatically. Docker Hub postgres (billing CI) stays on the same major as the CNPG cluster",
       "matchPackageNames": [
-        "ghcr.io/cloudnative-pg/postgresql"
+        "ghcr.io/cloudnative-pg/postgresql",
+        "postgres"
       ],
       "matchUpdateTypes": [
         "major"
