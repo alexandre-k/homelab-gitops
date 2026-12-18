@@ -20,9 +20,12 @@ data:
   # Inference through llm-gateway. The house key (NEWS_HOUSE_KEY) pays for the
   # edition, translations and members' monthly allowance; beyond it, members' own credit.
   LLM_URL: http://llm-gateway.ai-bridge.svc.cluster.local
-  MODEL_ANALYSIS: openrouter/free
-  MODEL_FAST: openrouter/free
-  MODEL_TRANSLATE: openrouter/free
+  # Shared model names from apps/litellm/configmap.yaml (docs/11-shared-llm-models.md):
+  # change what fast/smart/tools point at there to move every app, or a name here to move
+  # only this one.
+  MODEL_ANALYSIS: smart
+  MODEL_FAST: fast
+  MODEL_TRANSLATE: smart
 
   # Coverage search, in this order. No key needed: gdelt, local (the app's own index of
   # about 1,500 outlets' feeds), googlenews (Google News RSS), newsmcp. Skipped until their
@@ -82,7 +85,7 @@ data:
   # rest: members from a monthly allowance of agent calls, then their own credit.
   # AGENT_MODEL must support tool calls. AGENT_FREE_CALLS > 0 lets visitors without an
   # account make that many calls a day per address on the house key (it spends money).
-  AGENT_MODEL: openrouter/free
+  AGENT_MODEL: tools
   AGENT_MAX_TOKENS: "1500"
   ALLOWANCE_AGENT: "300"
   AGENT_FREE_CALLS: "0"
