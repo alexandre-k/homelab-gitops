@@ -110,8 +110,10 @@ spec:
             # USD per million input/output tokens, by LiteLLM model name. Keys may
             # hold one `*`; exact names win, then the longest pattern. `deny` refuses
             # a model for bk_ keys and hides it from their /v1/models.
+            # fast, smart and tools are the shared names in apps/litellm/configmap.yaml:
+            # update their price here when they move to a paid model.
             - name: LLM_PRICES
-              value: "default=0.20/0.60,llama-swap/*=0/0,vlm/default=0.15/0.45,openrouter/free=0/0,openrouter/*:free=0/0,openrouter/*=deny"
+              value: "default=0.20/0.60,fast=0/0,smart=0/0,tools=0/0,llama-swap/*=0/0,vlm/default=0.15/0.45,openrouter/free=0/0,openrouter/*:free=0/0,openrouter/*=deny"
             # Output cap per request (also sizes the hold taken before each call).
             - name: LLM_MAX_OUTPUT_TOKENS
               value: "4096"
