@@ -334,6 +334,7 @@ const APP_CSS: &str = include_str!("../static/app.css");
 const ICON_TRAILGRAPH: &str = include_str!("../static/icons/trailgraph.svg");
 const ICON_PRODUCT_RESEARCH: &str = include_str!("../static/icons/product-research.svg");
 const ICON_NEWS: &str = include_str!("../static/icons/news.svg");
+const ICON_PORTFOLIO: &str = include_str!("../static/icons/portfolio.svg");
 
 async fn index() -> Response {
     static_file("text/html; charset=utf-8", INDEX_HTML).await
@@ -349,6 +350,7 @@ async fn icon_asset(Path(name): Path<String>) -> Response {
         "trailgraph.svg" => ICON_TRAILGRAPH,
         "product-research.svg" => ICON_PRODUCT_RESEARCH,
         "news.svg" => ICON_NEWS,
+        "portfolio.svg" => ICON_PORTFOLIO,
         _ => return err(StatusCode::NOT_FOUND, "not found").into_response(),
     };
     (
@@ -1079,6 +1081,22 @@ async fn metrics(State(app): St) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn every_app_icon_is_served() {
+        // Each icon in APPS_JSON (apps/billing/configmap.yaml) must be served here.
+        for name in [
+            "trailgraph.svg",
+            "product-research.svg",
+            "news.svg",
+            "portfolio.svg",
+        ] {
+            let r = icon_asset(Path(name.to_string())).await;
+            assert_eq!(r.status(), StatusCode::OK, "{name}");
+        }
+        let missing = icon_asset(Path("nope.svg".to_string())).await;
+        assert_eq!(missing.status(), StatusCode::NOT_FOUND);
+    }
 
     #[test]
     fn subjects_are_per_service() {
