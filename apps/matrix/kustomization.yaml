@@ -19,3 +19,7 @@ resources:
 - mautrix-linkedin-appservice.sops.yaml
 - mautrix-signal-appservice.sops.yaml
 - mautrix-telegram-appservice.sops.yaml
+- mautrix-discord.yaml
+- mautrix-slack.yaml
+- mautrix-discord-appservice.sops.yaml
+- mautrix-slack-appservice.sops.yaml

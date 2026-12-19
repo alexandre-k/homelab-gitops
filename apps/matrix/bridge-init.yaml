@@ -1,4 +1,4 @@
-# Shared init step of the mautrix bridges (whatsapp, linkedin, signal, telegram).
+# Shared init step of the mautrix bridges (whatsapp, linkedin, signal, telegram, discord, slack).
 # Runs in each bridge's own image (Alpine with curl, jq, yq-go) as the last
 # init container, after the bridge's config.yaml exists.
 #
@@ -42,16 +42,26 @@ data:
     #    portals are created encrypted, and the bot cross-signs its own device.
     #    The pickle key encrypts the bridge's Olm/Megolm keys in its database:
     #    generated once here, then never changed (a new one loses those keys).
-    yq -i '
-      .encryption.allow = true |
-      .encryption.default = true |
-      .encryption.self_sign = true |
-      .appservice.ephemeral_events = true
-    ' "$cfg"
-    pk=$(yq '.encryption.pickle_key // ""' "$cfg")
-    if [ -z "$pk" ] || [ "$pk" = "generate" ]; then
-      PICKLE_KEY=$(head -c 48 /dev/urandom | base64 | tr -d '\n/+=' | cut -c1-48) \
-        yq -i '.encryption.pickle_key = strenv(PICKLE_KEY)' "$cfg"
+    if [ "$(yq '.bridge | has("encryption")' "$cfg")" = "true" ]; then
+      # Legacy mautrix-go/bridge layout (e.g. mautrix-discord): encryption lives
+      # under .bridge.encryption and has no self_sign or configurable pickle_key.
+      yq -i '
+        .bridge.encryption.allow = true |
+        .bridge.encryption.default = true |
+        .appservice.ephemeral_events = true
+      ' "$cfg"
+    else
+      yq -i '
+        .encryption.allow = true |
+        .encryption.default = true |
+        .encryption.self_sign = true |
+        .appservice.ephemeral_events = true
+      ' "$cfg"
+      pk=$(yq '.encryption.pickle_key // ""' "$cfg")
+      if [ -z "$pk" ] || [ "$pk" = "generate" ]; then
+        PICKLE_KEY=$(head -c 48 /dev/urandom | base64 | tr -d '\n/+=' | cut -c1-48) \
+          yq -i '.encryption.pickle_key = strenv(PICKLE_KEY)' "$cfg"
+      fi
     fi
     yq -i '.receive_ephemeral = true | ."de.sorunome.msc2409.push_ephemeral" = true' "$reg"
 

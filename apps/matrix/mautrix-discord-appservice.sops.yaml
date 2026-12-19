@@ -1,0 +1,24 @@
+apiVersion: v1
+kind: Secret
+metadata:
+    name: mautrix-discord-appservice
+    namespace: matrix
+type: Opaque
+stringData:
+    as_token: ENC[AES256_GCM,data:0zv2m7Ni/USz06MBIzW74XOI1seO5PQgdZr8kvZf8Gp5B/JHNimjw5kyYZzVCA//vV3qwEHgeqadfav+smS1gA==,iv:DjzNBH8kwUkQas7SgLOdpKo/rvZJ+ngET253bvxYhrY=,tag:UDpyb3Dr3YCnTd7iAza01w==,type:str]
+    hs_token: ENC[AES256_GCM,data:iIfhts3Oy3ffvIXZJH6hal+UFOBh2Ba8zgTDuFd0p98VVhowggI/BoEH5rJsHxGXLaBdWXgxbwToGLC82iFfQw==,iv:8yWrehDiYN5Caf3APt836WuP4+JWYv/7iTxYohp+FIk=,tag:it1J0WI360UpP2AcWI4jEQ==,type:str]
+sops:
+    age:
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBkYjRyblMyejhIakJEMGpj
+            cFZZMDR3UmdRS3BYbmdTTi9GSHJPZ0h2eUJzCkNmazlpS090bStPajk5QjBKZUpT
+            MnNDeDE3MCsvdVdjTkUvbmtqVVlrL1kKLS0tIGpFK0ZhVytDZTFrOUovK3MzV2xC
+            SVBkcy9wZ0Y5bkUxcVJha0QyWER4cWsKa+ETJEDapLQGsGPHSHaqqDT+0l/hF1Yn
+            sAuhxCyNsr/gYX1x5OIXO1Mh4BZ/hYb6PCGUBzRjSXJFRzohvB87Bg==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age1fkr2l5egy2f6k7yn84vs7p3uyej3pfcjf4uk0xw95xra0t9pndpsrhary4
+    encrypted_regex: ^(data|stringData)$
+    lastmodified: "2026-12-19T13:13:51Z"
+    mac: ENC[AES256_GCM,data:Bwyj2iAc2XVq5q2oLyatBoG2xGdrw+PDeA6cmLP4b9ca4gzMPA5mbo8LgY6fGP6D2T5vONoHjpcSNeohht3p/qYL5INLs2NPdbGffk06AiBFpn5PEaGnQh/+n9t/coXkxaEnFKJImstVqYvAFwAjHJyKSNzp68WVm/MW4Kh81zQ=,iv:HCbfWyr20vGv5ZV72rXvFlmTxpEs1Sj2HkFJ7NvmBC0=,tag:H4j85mTTvWl36CFfMNFFXA==,type:str]
+    version: 3.13.3

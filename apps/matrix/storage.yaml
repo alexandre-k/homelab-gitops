@@ -117,3 +117,41 @@ spec:
   resources:
     requests:
       storage: 2Gi
+---
+# mautrix-discord bridge config + SQLite
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: matrix-discord-appdata
+  namespace: matrix
+  annotations:
+    app-data.home.arpa/path: matrix/matrix-discord
+    app-data.home.arpa/uid: "1337"
+    app-data.home.arpa/gid: "1337"
+    volumeType: hostPath
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: app-data
+  resources:
+    requests:
+      storage: 1Gi
+---
+# mautrix-slack bridge config + SQLite
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: matrix-slack-appdata
+  namespace: matrix
+  annotations:
+    app-data.home.arpa/path: matrix/matrix-slack
+    app-data.home.arpa/uid: "1337"
+    app-data.home.arpa/gid: "1337"
+    volumeType: hostPath
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: app-data
+  resources:
+    requests:
+      storage: 1Gi

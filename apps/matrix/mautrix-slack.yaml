@@ -1,0 +1,141 @@
+# mautrix-slack (Go / bridgev2): bridges your Slack account into Matrix.
+# The appservice tokens are generated (mautrix-slack-appservice.sops.yaml) and
+# registered automatically by the sync-appservice init step (bridge-init.yaml).
+# No external API keys are required.
+#
+# Login: DM @slackbot:matrix.packetwraith.site and send `login` (user token
+# `xoxc-...` + `d` cookie `xoxd-...`, or Slack app tokens).
+apiVersion: v1
+kind: Service
+metadata:
+  name: mautrix-slack
+  namespace: matrix
+spec:
+  selector:
+    app: mautrix-slack
+  ports:
+    - name: appservice
+      port: 29335
+      targetPort: 29335
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: mautrix-slack
+  namespace: matrix
+spec:
+  serviceName: mautrix-slack
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mautrix-slack
+  template:
+    metadata:
+      labels:
+        app: mautrix-slack
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1337
+        runAsGroup: 1337
+        fsGroup: 1337
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        # 1. Let the bridge write its own example config
+        - name: generate-config
+          image: dock.mau.dev/mautrix/slack:latest@sha256:64a91a6915805bf454ba46e0100160afc862386955cdcaace739bd1414b7a260
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -ex
+              if [ ! -s /data/config.yaml ]; then
+                /usr/bin/mautrix-slack -c /data/config.yaml -e
+              fi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: data
+              mountPath: /data
+        # 2. Patch only the keys we need (once)
+        - name: patch-config
+          image: mikefarah/yq:4@sha256:fa87b3ad7c976c0bed64906caf15d7038da29b47d70259a613aa7694de6dc71b
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -ex
+              if [ ! -f /data/.patched ]; then
+                yq -i '
+                  .homeserver.address = "http://continuwuity.matrix.svc.cluster.local:8008" |
+                  .homeserver.domain = "matrix.packetwraith.site" |
+                  .appservice.address = "http://mautrix-slack.matrix.svc.cluster.local:29335" |
+                  .appservice.hostname = "0.0.0.0" |
+                  .appservice.port = 29335 |
+                  .appservice.id = "slack" |
+                  .appservice.bot.username = "slackbot" |
+                  .database.type = "sqlite3-fk-wal" |
+                  .database.uri = "file:/data/mautrix-slack.db?_txlock=immediate" |
+                  .bridge.permissions = {"matrix.packetwraith.site": "user", "@alex:matrix.packetwraith.site": "admin"}
+                ' /data/config.yaml
+                touch /data/.patched
+              fi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: data
+              mountPath: /data
+        # 3. Registration + tokens from Git, registered with continuwuity (bridge-init.yaml)
+        - name: sync-appservice
+          image: dock.mau.dev/mautrix/slack:latest@sha256:64a91a6915805bf454ba46e0100160afc862386955cdcaace739bd1414b7a260
+          command: ["/bin/sh", "/scripts/sync-appservice.sh"]
+          env:
+            - name: BRIDGE_BIN
+              value: /usr/bin/mautrix-slack
+            - name: AS_TOKEN
+              valueFrom:
+                secretKeyRef: {name: mautrix-slack-appservice, key: as_token}
+            - name: HS_TOKEN
+              valueFrom:
+                secretKeyRef: {name: mautrix-slack-appservice, key: hs_token}
+            - name: REGISTRAR_USER
+              valueFrom:
+                secretKeyRef: {name: matrix-bridge-registrar, key: username}
+            - name: REGISTRAR_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: matrix-bridge-registrar, key: password}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: scripts
+              mountPath: /scripts
+              readOnly: true
+      containers:
+        - name: mautrix-slack
+          image: dock.mau.dev/mautrix/slack:latest@sha256:64a91a6915805bf454ba46e0100160afc862386955cdcaace739bd1414b7a260
+          command: ["/usr/bin/mautrix-slack"]
+          args: ["-c", "/data/config.yaml", "-r", "/data/registration.yaml", "--no-update"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          ports:
+            - containerPort: 29335
+              name: appservice
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: matrix-slack-appdata   # storage.yaml
+        - name: scripts
+          configMap:
+            name: mautrix-bridge-init

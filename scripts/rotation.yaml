@@ -250,6 +250,42 @@ groups:
     targets:
       - {file: apps/matrix/mautrix-telegram-appservice.sops.yaml, key: hs_token}
 
+  mautrix-discord-as-token:
+    description: >-
+      mautrix-discord appservice as_token (bridge -> homeserver). Reloader restarts the bridge, whose
+      sync-appservice init step re-registers it with continuwuity (apps/matrix/bridge-init.yaml).
+    auto: true
+    generator: {type: random, length: 64, charset: alnum}
+    targets:
+      - {file: apps/matrix/mautrix-discord-appservice.sops.yaml, key: as_token}
+
+  mautrix-discord-hs-token:
+    description: >-
+      mautrix-discord appservice hs_token (homeserver -> bridge). Reloader restarts the bridge, whose
+      sync-appservice init step re-registers it with continuwuity (apps/matrix/bridge-init.yaml).
+    auto: true
+    generator: {type: random, length: 64, charset: alnum}
+    targets:
+      - {file: apps/matrix/mautrix-discord-appservice.sops.yaml, key: hs_token}
+
+  mautrix-slack-as-token:
+    description: >-
+      mautrix-slack appservice as_token (bridge -> homeserver). Reloader restarts the bridge, whose
+      sync-appservice init step re-registers it with continuwuity (apps/matrix/bridge-init.yaml).
+    auto: true
+    generator: {type: random, length: 64, charset: alnum}
+    targets:
+      - {file: apps/matrix/mautrix-slack-appservice.sops.yaml, key: as_token}
+
+  mautrix-slack-hs-token:
+    description: >-
+      mautrix-slack appservice hs_token (homeserver -> bridge). Reloader restarts the bridge, whose
+      sync-appservice init step re-registers it with continuwuity (apps/matrix/bridge-init.yaml).
+    auto: true
+    generator: {type: random, length: 64, charset: alnum}
+    targets:
+      - {file: apps/matrix/mautrix-slack-appservice.sops.yaml, key: hs_token}
+
   matrix-bridge-registrar:
     description: >-
       Password of @bridge-registrar, the admin bot the bridges use to register themselves.

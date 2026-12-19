@@ -1,0 +1,24 @@
+apiVersion: v1
+kind: Secret
+metadata:
+    name: mautrix-slack-appservice
+    namespace: matrix
+type: Opaque
+stringData:
+    as_token: ENC[AES256_GCM,data:nDKwP7Aif20X5U9J2rQOEtqHmtII+uGMmljxWX+bcjWfdD2B3rJpT80Oub3ecieNKW4UWtI2e+ka7QNIWyQyyQ==,iv:q8W7W+9bN26DduW8NM1a+ewsHnOUKKFUsO8Fz0ytndg=,tag:pitQR1AYmpZgLI86pGcMDQ==,type:str]
+    hs_token: ENC[AES256_GCM,data:RwoIk0ENnSyZLjoNxo+o7TZDpHA/lyhRDLLQ4Ox7rpBOToj/R/E4gNjRSftu2USEya64Jh6Q1OHDkIP4avNqWg==,iv:pXfwAtbbOtacPoVEoMJQysJh8b6yAynY0KsW5rZS114=,tag:VcXBXNTqFekObPoSt3qxQA==,type:str]
+sops:
+    age:
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBIc1pDa1N2UjgreFpYa2ZS
+            bHJhZ1ZvMEY5Rk4yR1VZQnlBYnpQenJmUlJnCnlra2xWQzlZZzF1TXlVV1ErSHZR
+            clF0K3M2M0VFNnZGZDlyaDNsMUV2WUUKLS0tIHNsRVhDSTUxc0VSaWhrN2JJaE5G
+            S2dOcFR3ZHVrN3d6NkJpU2h6ZGtyNHMKM9TvjsWOnMi4ujKQVvRg7RrBSI8y+TMI
+            Un9Eis8D1gAMbJV18oij+Fat6AND1NdEITtaqipSLDSvUuK5Ip/QZQ==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age1fkr2l5egy2f6k7yn84vs7p3uyej3pfcjf4uk0xw95xra0t9pndpsrhary4
+    encrypted_regex: ^(data|stringData)$
+    lastmodified: "2026-12-19T13:13:27Z"
+    mac: ENC[AES256_GCM,data:CXvc+ky9rj+5ZG8AIfAcH8Ao3koqMM2IASZxXDxhBBn5+1UN65yk7gFnUFhOhqdBGMeRxPkEHWKlQwdoZa3TM1AlJofLLFlBByNcBcJ92ngmd8On/2a5D+w0x1t71LdKZCpc4ard1ZcEot7ahDOOpEBoflbClkT095zs7NnqmlM=,iv:1oi6nJbSme3N1l6Tk4ifizzO/ZmJhdH2/qhlqT5N6pE=,tag:Jv3yiK+nomM5oA3fqdDwXA==,type:str]
+    version: 3.13.3
