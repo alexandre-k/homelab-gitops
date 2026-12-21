@@ -31,7 +31,7 @@ spec:
     image:
       repository: docker.io/kmalexandre/bitcoin
       # Managed by .github/workflows/build-bitcoin.yaml — do not edit by hand.
-      tag: "32.1-d3c9ad5c"
+      tag: "32.2-fdd687e4"
     persistence:
       # /external/app-data/bitcoin/data/bitcoin on the node (StorageClass app-data)
       path: bitcoin/data/bitcoin
