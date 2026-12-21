@@ -47,7 +47,7 @@ spec:
       initContainers:
         # 1. Let the bridge write its own example config
         - name: generate-config
-          image: dock.mau.dev/mautrix/whatsapp:latest@sha256:767c4dfd7c4a4d8787ad1bf85343e59e72d9e2cfd99052404e1292805b7e76e2
+          image: dock.mau.dev/mautrix/whatsapp:latest@sha256:dfb5cf7184ab492201a4caaa562fb68d44d6131b6e69f8cfd5e4f29b88354116
           command: ["/bin/sh", "-c"]
           args:
             - |
@@ -93,7 +93,7 @@ spec:
               mountPath: /data
         # 3. Registration + tokens from Git, registered with continuwuity (bridge-init.yaml)
         - name: sync-appservice
-          image: dock.mau.dev/mautrix/whatsapp:latest@sha256:767c4dfd7c4a4d8787ad1bf85343e59e72d9e2cfd99052404e1292805b7e76e2
+          image: dock.mau.dev/mautrix/whatsapp:latest@sha256:dfb5cf7184ab492201a4caaa562fb68d44d6131b6e69f8cfd5e4f29b88354116
           command: ["/bin/sh", "/scripts/sync-appservice.sh"]
           env:
             - name: BRIDGE_BIN
@@ -122,7 +122,7 @@ spec:
               readOnly: true
       containers:
         - name: mautrix-whatsapp
-          image: dock.mau.dev/mautrix/whatsapp:latest@sha256:767c4dfd7c4a4d8787ad1bf85343e59e72d9e2cfd99052404e1292805b7e76e2
+          image: dock.mau.dev/mautrix/whatsapp:latest@sha256:dfb5cf7184ab492201a4caaa562fb68d44d6131b6e69f8cfd5e4f29b88354116
           command: ["/usr/bin/mautrix-whatsapp"]
           args: ["-c", "/data/config.yaml", "-r", "/data/registration.yaml", "--no-update"]
           securityContext:

@@ -25,7 +25,7 @@ spec:
       initContainers:
         # Registration + tokens from Git, registered with continuwuity (bridge-init.yaml)
         - name: sync-appservice
-          image: dock.mau.dev/mautrix/signal:latest@sha256:69f4efa37aaf20f1d4e2d579872b8c09496be3161e70c248193b11f93779157c
+          image: dock.mau.dev/mautrix/signal:latest@sha256:84757df3ddb0f7cfb5e326b2c20a27c9d668fdc2d2c7d77fb8203586eed71426
           command: ["/bin/sh", "/scripts/sync-appservice.sh"]
           env:
             - name: BRIDGE_BIN
@@ -54,7 +54,7 @@ spec:
               readOnly: true
       containers:
         - name: mautrix-signal
-          image: dock.mau.dev/mautrix/signal:latest@sha256:69f4efa37aaf20f1d4e2d579872b8c09496be3161e70c248193b11f93779157c
+          image: dock.mau.dev/mautrix/signal:latest@sha256:84757df3ddb0f7cfb5e326b2c20a27c9d668fdc2d2c7d77fb8203586eed71426
           command: ["/usr/bin/mautrix-signal"]
           securityContext:
             allowPrivilegeEscalation: false

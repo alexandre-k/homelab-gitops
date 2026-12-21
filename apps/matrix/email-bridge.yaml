@@ -23,7 +23,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: postmoogle
-          image: ghcr.io/etkecc/postmoogle:latest@sha256:a4e9a757b4aa96fffab2fa12fbefcfb097d28aa2ee68a794f86caed492309d86
+          image: ghcr.io/etkecc/postmoogle:latest@sha256:c60097c7d277b070860dea15dab6418860d3562aded4bc3dc03d0d481f8b50c9
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:

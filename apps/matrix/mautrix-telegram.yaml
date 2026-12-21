@@ -51,7 +51,7 @@ spec:
       initContainers:
         # 1. Let the bridge write its own example config
         - name: generate-config
-          image: dock.mau.dev/mautrix/telegram:v0.2611.0
+          image: dock.mau.dev/mautrix/telegram:v0.2612.0@sha256:04784a073e0acc32b2a166a402a8ff98c98223a3e25f3f1404151d6f79d0f295
           command: ["/bin/sh", "-c"]
           args:
             - |
@@ -124,7 +124,7 @@ spec:
               mountPath: /data
         # 3. Registration + tokens from Git, registered with continuwuity (bridge-init.yaml)
         - name: sync-appservice
-          image: dock.mau.dev/mautrix/telegram:v0.2611.0
+          image: dock.mau.dev/mautrix/telegram:v0.2612.0@sha256:04784a073e0acc32b2a166a402a8ff98c98223a3e25f3f1404151d6f79d0f295
           command: ["/bin/sh", "/scripts/sync-appservice.sh"]
           env:
             - name: BRIDGE_BIN
@@ -153,7 +153,7 @@ spec:
               readOnly: true
       containers:
         - name: mautrix-telegram
-          image: dock.mau.dev/mautrix/telegram:v0.2611.0
+          image: dock.mau.dev/mautrix/telegram:v0.2612.0@sha256:04784a073e0acc32b2a166a402a8ff98c98223a3e25f3f1404151d6f79d0f295
           command: ["/usr/bin/mautrix-telegram"]
           args: ["-c", "/data/config.yaml", "-r", "/data/registration.yaml", "--no-update"]
           securityContext:

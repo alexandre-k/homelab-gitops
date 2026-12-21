@@ -3,7 +3,7 @@
 # daemon worker (web/core), compiled to WebAssembly, served by unprivileged nginx with a
 # GET-only proxy to bitcoind's REST interface and a broadcast proxy (nginx.conf, broadcast.js).
 # The liana commit is pinned in LIANA_REF; the build workflow passes it in.
-FROM docker.io/library/rust:1.100-bookworm@sha256:e8e9a26557403bec5a37ba8b0c3f57ec0992f984ade7dee820071ab418a86b85 AS build
+FROM docker.io/library/rust:1.100-bookworm@sha256:ee8a3230f0354f37138a93947f3e75893448215e160623e125340aa2da114b1d AS build
 ARG LIANA_REPO=https://github.com/alexandre-k/liana.git
 ARG LIANA_REF
 # liana's rust-toolchain.toml also lists Windows and macOS targets; use the image's toolchain

@@ -79,7 +79,7 @@ bitcoind:
 lightningd:
   image:
     repository: elementsproject/lightningd
-    tag: v26.06.10@sha256:59f10c4c7429bb80791481c906859f6de1aa58ef224758aa25d50b7d47fc0c04
+    tag: v26.12.1@sha256:d4409470922987d01756c1202a3a18e8632c62246bfa07e01df4fc15401777e1
 
   # Path inside the container where --lightning-dir points (CORE_LIGHTNING_PATH)
   dataPath: /data/.lightning

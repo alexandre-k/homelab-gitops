@@ -27,7 +27,7 @@ runs:
         # renovate: datasource=github-releases depName=mikefarah/yq
         YQ_VERSION: v4.55.1
         # renovate: datasource=github-releases depName=kubernetes/kubernetes
-        KUBECTL_VERSION: v1.37.4
+        KUBECTL_VERSION: v1.38.0
       run: |
         set -euo pipefail
         bin="$RUNNER_TEMP/bin"; mkdir -p "$bin"; echo "$bin" >> "$GITHUB_PATH"

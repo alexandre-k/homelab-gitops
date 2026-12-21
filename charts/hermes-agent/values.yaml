@@ -11,7 +11,7 @@ image:
   repository: docker.io/nousresearch/hermes-agent
   # "stable"/"latest" follow the release gate; pin an X.Y.Z tag or a digest for
   # reproducible deployments (Renovate can bump it).
-  tag: stable@sha256:a573bcc2879965f535d2f4be4dae7165df041f162872afde5ad5d87064682761
+  tag: stable@sha256:9e2becbb852d515be0261ae813bffbfc5bd0389446e90e7518f93b4d58be90a0
   pullPolicy: IfNotPresent
 
 imagePullSecrets: []
@@ -203,7 +203,7 @@ shm:
 # Init container that writes config.yaml into the data volume.
 initImage:
   repository: docker.io/library/busybox
-  tag: "1.38@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4"
+  tag: "1.38@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5"
   pullPolicy: IfNotPresent
 
 # Main container securityContext. The image must start as root (documented
