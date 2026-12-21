@@ -1,0 +1,59 @@
+# Zero-trust: deny all, then allow
+#   ingress  :8080 stats from monitoring (fulcrum-json-exporter) and Traefik (fulcrum.home.arpa).
+#            :50001 Electrum: no client while the tunnel route and apps/tailnet are off.
+#            To serve it again, add a rule for the client's namespace (tailscale or cloudflare).
+#            :8000 admin RPC (no auth): never allowed.
+#   egress   DNS; bitcoind :8332. No internet: keep peering=false in fulcrum.conf
+#            (fulcrum-secrets.sops.yaml), or add an egress rule if you turn it on.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  namespace: fulcrum
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: fulcrum
+  namespace: fulcrum
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: fulcrum
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+      ports:
+        - {protocol: TCP, port: 8080}
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: bitcoind
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: bitcoind
+      ports:
+        - {protocol: TCP, port: 8332}
