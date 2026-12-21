@@ -156,7 +156,8 @@ bridge. The reader page has an **Ask** drawer with the chat. Inference goes thro
 
 - members: `ALLOWANCE_AGENT` calls a month on the house key, then their own credit;
 - visitors without an account: none, unless `AGENT_FREE_CALLS` is above 0 (that many
-  calls a day per address, on the house key, so it spends money);
+  calls a day per address, on the house key, so it spends money), and at most
+  `AGENT_FREE_DAILY_CAP` such calls a day across all visitors (0: no overall cap);
 - anyone can instead bring their own model and key in the drawer's settings.
 
 `AGENT_MODEL` (default `MODEL_FAST`) must support tool calls. Peer networks are closed:
