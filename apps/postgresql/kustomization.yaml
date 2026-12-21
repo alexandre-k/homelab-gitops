@@ -11,4 +11,5 @@ resources:
 - btcpay-db-role.sops.yaml
 - nbxplorer-db-role.sops.yaml
 - news-db-role.sops.yaml
+- wiki-rag-db-role.sops.yaml
 - networkpolicy.yaml

@@ -7,6 +7,7 @@
 # imageName.
 #
 #   vchord + pgvector -> Immich (smart search / face recognition)
+#   pgvector          -> wiki_rag (local RAG / binary-quantized HNSW)
 #   postgis           -> Martin (vector tiles)
 #   (none)            -> billing (prepaid ledger, plain SQL)
 #   (none)            -> news (balanced news: stories, comments, votes; plain SQL)
@@ -107,6 +108,11 @@ spec:
         login: true
         passwordSecret:
           name: news-db-role
+      - name: wiki_rag
+        ensure: present
+        login: true
+        passwordSecret:
+          name: wiki-rag-db-role
 
   resources:
     requests:

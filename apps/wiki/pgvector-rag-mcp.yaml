@@ -1,0 +1,98 @@
+# MCP server providing hybrid lexical (tsvector) + binary-quantized vector
+# search against PostgreSQL + pgvector, offloading embeddings to the remote
+# LAN llama-server.
+#
+# TODO: Replace <OWNER> with your registry owner/org once the image is built.
+# Memory budget: 64Mi request / 256Mi limit.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pgvector-rag-mcp
+  namespace: wiki
+  labels:
+    app.kubernetes.io/name: pgvector-rag-mcp
+spec:
+  replicas: 0   # Set to 1 once the custom image below is pushed to your registry
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: pgvector-rag-mcp
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: pgvector-rag-mcp
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: pgvector-rag-mcp
+          image: ghcr.io/<OWNER>/pgvector-rag-mcp:latest
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: wiki-secrets
+                  key: DATABASE_URL
+            - name: LLAMA_BASE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: wiki-config
+                  key: LLAMA_BASE_URL
+            - name: EMBED_MODEL
+              valueFrom:
+                configMapKeyRef:
+                  name: wiki-config
+                  key: EMBED_MODEL
+            - name: PORT
+              value: "8080"
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            tcpSocket: {port: http}
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket: {port: http}
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            privileged: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 20m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pgvector-rag-mcp
+  namespace: wiki
+  labels:
+    app.kubernetes.io/name: pgvector-rag-mcp
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: pgvector-rag-mcp
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

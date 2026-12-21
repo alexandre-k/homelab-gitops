@@ -92,3 +92,19 @@ spec:
     name: postgres
   name: news
   owner: news
+---
+# Intelligent Wikipedia RAG stack (apps/wiki): sources, chunks, wiki_pages with
+# binary-quantized HNSW indexes on halfvec embeddings (pgvector 0.8.1).
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: wiki-rag
+  namespace: postgresql
+spec:
+  cluster:
+    name: postgres
+  name: wiki_rag
+  owner: wiki_rag
+  extensions:
+    - name: vector
+      ensure: present

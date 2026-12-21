@@ -642,6 +642,21 @@ groups:
       - {file: apps/postgresql/news-db-role.sops.yaml, key: password}
       - {file: apps/news/news-secrets.sops.yaml, key: DATABASE_URL, pattern: '(postgres(?:ql)?://[^:/@]+:)[^@]*(?=@)'}
 
+  wiki-rag-db:
+    description: Postgres password of the wiki_rag role (CNPG applies it to the role)
+    auto: true
+    generator: {type: random, length: 40, charset: alnum}
+    targets:
+      - {file: apps/postgresql/wiki-rag-db-role.sops.yaml, key: password}
+      - {file: apps/wiki/wiki-secrets.sops.yaml, key: DATABASE_URL, pattern: '(postgres(?:ql)?://[^:/@]+:)[^@]*(?=@)'}
+
+  wiki-silverbullet-auth:
+    description: SilverBullet basic auth password (SB_USER=admin:<password>)
+    auto: true
+    generator: {type: random, length: 32, charset: alnum}
+    targets:
+      - {file: apps/wiki/wiki-secrets.sops.yaml, key: SB_USER, pattern: '^([^:]+:).*$'}
+
   news-session-key:
     description: Seals members' session cookies on the news site; rotating only signs everyone out
     auto: true
@@ -722,4 +737,5 @@ not_secret:
   - {file: apps/postgresql/btcpay-db-role.sops.yaml, keys: [username]}
   - {file: apps/postgresql/nbxplorer-db-role.sops.yaml, keys: [username]}
   - {file: apps/postgresql/news-db-role.sops.yaml, keys: [username]}
+  - {file: apps/postgresql/wiki-rag-db-role.sops.yaml, keys: [username]}
   - {file: apps/liana-web/liana-web-google.sops.yaml, keys: [LIANA_GOOGLE_CLIENT_ID]}

@@ -1,0 +1,26 @@
+apiVersion: v1
+kind: Secret
+metadata:
+    name: wiki-rag-db-role
+    namespace: postgresql
+    labels:
+        cnpg.io/reload: "true"
+type: kubernetes.io/basic-auth
+stringData:
+    username: ENC[AES256_GCM,data:87tKuye19PA=,iv:sW+yzPUG1qY1hNGu1C3/osvCsV3TBVFyrqS2RP7JiQM=,tag:eYk+09+0404sV5N9ZmxEPw==,type:str]
+    password: ENC[AES256_GCM,data:k8taSLb4L0OTuFVMV6K5RZDc+pnFOEFUlNw+/bSjJJPuh8Tohyyh0g==,iv:Su2HA8rODP7rIgXIztPgOkNXkiRAY+44e5k0j5qa2Tw=,tag:2QpTkVRHNDOLgETc7MTa/A==,type:str]
+sops:
+    age:
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSB1d29pdk5HMW5RQlVoSVpr
+            YU53WG91RFhyWEhKdStuVUtvSlp2VDIzbldJCkREeEg4RjJBNDEvRS9HZWJONUpO
+            WEUrS1pmZFp4NmtubUpIT3pnS0FyYm8KLS0tIFN5cUdpSVJxemNBZE5FYWUwOWtR
+            NU1abUtWK3JIRUQ3U1JVK3phazhQRjAKNQCCeV6kimjl8MjGgDIJtC9g7EILPvi5
+            SU8S8W/QrEcncWu9QUZPCWBbuyNJNzcyqytafJg5KL9OdYxNLDZbuQ==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age1fkr2l5egy2f6k7yn84vs7p3uyej3pfcjf4uk0xw95xra0t9pndpsrhary4
+    encrypted_regex: ^(data|stringData)$
+    lastmodified: "2026-12-21T06:17:18Z"
+    mac: ENC[AES256_GCM,data:Gcb+lopdSIKRMybRCjYAJmkyuc4UxAmXZpHJJ3HXI5RyIBVkcMQhQ0V5/DMWKXGcwi7Mfvq9bKHqdaqU9XOr0ZMtHy14Yw07dZlNrs3TLMeNgicFBD/JCw3o87NMKWmv4DTSxpv5+Cqzstua+B/XrN5LVCP6VhmLNx0diXUFU3Y=,iv:dDXCQM0FjQqBmHft/sgmbfVBCxGKwPPJ9HMv8wUngb0=,tag:jLwVzLut9vVeeKfb+FmXUQ==,type:str]
+    version: 3.13.3

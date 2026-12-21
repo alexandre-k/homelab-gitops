@@ -1,0 +1,19 @@
+# LAN-only access: http://wiki.home.arpa (no public Cloudflare tunnel route)
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: silverbullet-lan
+  namespace: wiki
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: wiki.home.arpa
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: silverbullet
+                port:
+                  number: 80

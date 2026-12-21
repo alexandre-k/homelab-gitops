@@ -1,0 +1,91 @@
+# Suspended batch ingestion worker for PDFs, EPUBs, comics, and manga.
+# All OCR, VLM, and embedding inference is offloaded to LLAMA_BASE_URL on the
+# LAN so the k3s node stays lightweight.
+#
+# Trigger manually when ready:
+#   kubectl -n wiki create job --from=cronjob/rag-ingest rag-ingest-$(date +%s)
+#
+# TODO: Replace <OWNER> with your registry owner/org and update the library path
+# in apps/wiki/storage.yaml (wiki-rag-library-pv).
+# Memory budget: 256Mi request / 1536Mi limit.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: rag-ingest
+  namespace: wiki
+  labels:
+    app.kubernetes.io/name: rag-ingest
+spec:
+  schedule: "0 3 * * 0"   # Weekly Sunday 03:00 (inactive while suspended)
+  suspend: true
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 21600   # 6h safety cap
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: rag-ingest
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: ingest
+              image: ghcr.io/<OWNER>/pgvector-rag-ingest:latest
+              env:
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: wiki-secrets
+                      key: DATABASE_URL
+                - name: LLAMA_BASE_URL
+                  valueFrom:
+                    configMapKeyRef:
+                      name: wiki-config
+                      key: LLAMA_BASE_URL
+                - name: EMBED_MODEL
+                  valueFrom:
+                    configMapKeyRef:
+                      name: wiki-config
+                      key: EMBED_MODEL
+                - name: LIBRARY_DIR
+                  valueFrom:
+                    configMapKeyRef:
+                      name: wiki-config
+                      key: LIBRARY_DIR
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                privileged: false
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 256Mi
+                limits:
+                  memory: 1536Mi
+              volumeMounts:
+                - name: library
+                  mountPath: /library
+                  readOnly: true
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: library
+              persistentVolumeClaim:
+                claimName: wiki-rag-library
+                readOnly: true
+            - name: tmp
+              emptyDir:
+                sizeLimit: 512Mi

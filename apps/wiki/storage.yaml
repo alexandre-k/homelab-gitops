@@ -1,0 +1,55 @@
+# SilverBullet plain Markdown space ([[wikilinks]], generated wiki articles).
+# StorageClass app-data binds to /external/app-data/wiki/space on the k3s node
+# (WaitForFirstConsumer). Folders are never deleted with the PVC.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: silverbullet-space
+  namespace: wiki
+  annotations:
+    app-data.home.arpa/path: wiki/space
+    app-data.home.arpa/uid: "1000"
+    app-data.home.arpa/gid: "1000"
+    app-data.home.arpa/mode: "0750"
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: app-data
+  resources:
+    requests:
+      storage: 10Gi
+---
+# Static read-only hostPath PV + PVC for the 100 GiB source library (PDFs, EPUBs,
+# comics, manga) mounted by the suspended rag-ingest CronJob. Using a static PV
+# instead of an inline hostPath keeps the pod compliant with PSS "restricted".
+#
+# TODO: Confirm /external/app-data/library matches your 100 GiB library path
+# (or remove the PV below and point the PVC at an existing StorageClass/NAS volume).
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: wiki-rag-library-pv
+spec:
+  capacity:
+    storage: 120Gi
+  accessModes:
+    - ReadOnlyMany
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: wiki-rag-library
+  hostPath:
+    path: /external/app-data/library
+    type: DirectoryOrCreate
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: wiki-rag-library
+  namespace: wiki
+spec:
+  accessModes:
+    - ReadOnlyMany
+  storageClassName: wiki-rag-library
+  volumeName: wiki-rag-library-pv
+  resources:
+    requests:
+      storage: 120Gi

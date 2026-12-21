@@ -1,0 +1,173 @@
+# Zero-trust: deny all, then allow
+#   silverbullet      ingress  Traefik (LAN ingress), silverbullet-mcp, rag-ingest; :3000
+#                     egress   none
+#   silverbullet-mcp  ingress  Traefik (add agent namespaces as needed); :8080
+#                     egress   DNS, silverbullet :3000
+#   pgvector-rag-mcp  ingress  Traefik (add agent namespaces as needed); :8080
+#                     egress   DNS, shared Postgres :5432, LAN llama-server (192.168.8.176:9931)
+#   rag-ingest        ingress  none
+#                     egress   DNS, shared Postgres :5432, LAN llama-server (192.168.8.176:9931),
+#                              silverbullet :3000
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  namespace: wiki
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: silverbullet
+  namespace: wiki
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: silverbullet
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: silverbullet-mcp
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: rag-ingest
+      ports:
+        - {protocol: TCP, port: 3000}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: silverbullet-mcp
+  namespace: wiki
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: silverbullet-mcp
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+        # Uncomment to allow in-cluster agents (e.g., hermes-agent / ai):
+        # - namespaceSelector:
+        #     matchLabels:
+        #       kubernetes.io/metadata.name: ai
+      ports:
+        - {protocol: TCP, port: 8080}
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: silverbullet
+      ports:
+        - {protocol: TCP, port: 3000}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: pgvector-rag-mcp
+  namespace: wiki
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: pgvector-rag-mcp
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+        # Uncomment to allow in-cluster agents (e.g., hermes-agent / ai):
+        # - namespaceSelector:
+        #     matchLabels:
+        #       kubernetes.io/metadata.name: ai
+      ports:
+        - {protocol: TCP, port: 8080}
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: postgresql
+      ports:
+        - {protocol: TCP, port: 5432}
+    - to:
+        - ipBlock:
+            cidr: 192.168.8.176/32
+      ports:
+        - {protocol: TCP, port: 9931}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: rag-ingest
+  namespace: wiki
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: rag-ingest
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: postgresql
+      ports:
+        - {protocol: TCP, port: 5432}
+    - to:
+        - ipBlock:
+            cidr: 192.168.8.176/32
+      ports:
+        - {protocol: TCP, port: 9931}
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: silverbullet
+      ports:
+        - {protocol: TCP, port: 3000}

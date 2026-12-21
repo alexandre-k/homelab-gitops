@@ -23,6 +23,6 @@ resources:
   - security
   # - robosats
   - tinyauth
-  - trailgraph
+  # - trailgraph
   - vaultwarden
-  - vikunja
+  # - vikunja
