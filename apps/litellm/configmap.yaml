@@ -94,6 +94,18 @@ data:
           api_base: http://192.168.8.176:9931/v1
           api_key: os.environ/LLAMA_API_KEY
 
+      # Vision model for TrailGraph map scans: Qwen4 35B-A3B on OpenRouter.
+      # It reasons by default, which can use up max_tokens before the JSON
+      # answer, so reasoning is turned off here. Metered (bk_) keys are refused
+      # until it has a price in LLM_PRICES (vlm/qwen4=deny); the owner key
+      # reaches it. To make it TrailGraph's model, set VLM_MODEL in
+      # apps/trailgraph/configmap.yaml.
+      - model_name: vlm/qwen4
+        litellm_params:
+          model: openrouter/qwen/qwen4-35b-a3b
+          api_key: os.environ/OPENROUTER_API_KEY
+          reasoning_effort: "none"
+
       - model_name: openrouter/free
         litellm_params:
           model: openrouter/openrouter/free
