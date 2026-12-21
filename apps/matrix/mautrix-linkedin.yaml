@@ -39,7 +39,7 @@ spec:
       initContainers:
         # 1. Let the bridge write its own example config
         - name: generate-config
-          image: dock.mau.dev/mautrix/linkedin:latest@sha256:1aab29167e860af33fad35bef96b0b7aa12000e847bc08cdedf4e38b2c2eff00
+          image: dock.mau.dev/mautrix/linkedin:latest@sha256:981c158fdf32c723cf31c28622cb3a1094caacec64901a293c244627bf81ad60
           command: ["/bin/sh", "-c"]
           args:
             - |
@@ -85,7 +85,7 @@ spec:
               mountPath: /data
         # 3. Registration + tokens from Git, registered with continuwuity (bridge-init.yaml)
         - name: sync-appservice
-          image: dock.mau.dev/mautrix/linkedin:latest@sha256:1aab29167e860af33fad35bef96b0b7aa12000e847bc08cdedf4e38b2c2eff00
+          image: dock.mau.dev/mautrix/linkedin:latest@sha256:981c158fdf32c723cf31c28622cb3a1094caacec64901a293c244627bf81ad60
           command: ["/bin/sh", "/scripts/sync-appservice.sh"]
           env:
             - name: BRIDGE_BIN
@@ -114,7 +114,7 @@ spec:
               readOnly: true
       containers:
         - name: mautrix-linkedin
-          image: dock.mau.dev/mautrix/linkedin:latest@sha256:1aab29167e860af33fad35bef96b0b7aa12000e847bc08cdedf4e38b2c2eff00
+          image: dock.mau.dev/mautrix/linkedin:latest@sha256:981c158fdf32c723cf31c28622cb3a1094caacec64901a293c244627bf81ad60
           command: ["/usr/bin/mautrix-linkedin"]
           args: ["-c", "/data/config.yaml", "-r", "/data/registration.yaml", "--no-update"]
           securityContext:

@@ -29,7 +29,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: litellm
-          image: ghcr.io/berriai/litellm:main-stable
+          image: ghcr.io/berriai/litellm:main-stable@sha256:bbd6a42197374609fba9da8ca2e4a48d96cae2c60662d94ecd4627fe3481bec3
           args: ["--config", "/config/config.yaml", "--port", "4000"]
           env:
             - name: LITELLM_RUST_FIRST

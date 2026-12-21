@@ -30,7 +30,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: nbxplorer
-          image: nicolasdorier/nbxplorer:2.6.26@sha256:ebe938afcc58c2ad95fb6082f1882ae901044209277f1441a51eb856ca7730f0
+          image: nicolasdorier/nbxplorer:2.6.27@sha256:83946669c238a99b579d6545b4e928cfaa26104dae18f29bdbe8ec766c06478e
           envFrom:
             - configMapRef:
                 name: nbxplorer-config
@@ -121,7 +121,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: btcpay
-          image: btcpayserver/btcpayserver:2.5.0@sha256:2b3ab8425e5ad5eb3d7957903180318debd31ef05a403e801f416cb540c2ec8a
+          image: btcpayserver/btcpayserver:2.5.1@sha256:ca65f20a6802520c3d1494242f5c47d46f33ace8109352468e34af24559cb4ce
           # Bypass docker-entrypoint.sh (uses su-exec to chown as root) and run directly as APP_UID 1654.
           command: ["dotnet", "BTCPayServer.dll"]
           envFrom:
