@@ -44,7 +44,7 @@ spec:
       initContainers:
         # 1. Let the bridge write its own example config
         - name: generate-config
-          image: dock.mau.dev/mautrix/slack:latest@sha256:64a91a6915805bf454ba46e0100160afc862386955cdcaace739bd1414b7a260
+          image: dock.mau.dev/mautrix/slack:v26.12@sha256:4fd2aa61b775204e3f10696ec15a7650a1285622ab7de93f46b68840f5f1ca9e
           command: ["/bin/sh", "-c"]
           args:
             - |
@@ -90,7 +90,7 @@ spec:
               mountPath: /data
         # 3. Registration + tokens from Git, registered with continuwuity (bridge-init.yaml)
         - name: sync-appservice
-          image: dock.mau.dev/mautrix/slack:latest@sha256:64a91a6915805bf454ba46e0100160afc862386955cdcaace739bd1414b7a260
+          image: dock.mau.dev/mautrix/slack:v26.12@sha256:4fd2aa61b775204e3f10696ec15a7650a1285622ab7de93f46b68840f5f1ca9e
           command: ["/bin/sh", "/scripts/sync-appservice.sh"]
           env:
             - name: BRIDGE_BIN
@@ -119,7 +119,7 @@ spec:
               readOnly: true
       containers:
         - name: mautrix-slack
-          image: dock.mau.dev/mautrix/slack:latest@sha256:64a91a6915805bf454ba46e0100160afc862386955cdcaace739bd1414b7a260
+          image: dock.mau.dev/mautrix/slack:v26.12@sha256:4fd2aa61b775204e3f10696ec15a7650a1285622ab7de93f46b68840f5f1ca9e
           command: ["/usr/bin/mautrix-slack"]
           args: ["-c", "/data/config.yaml", "-r", "/data/registration.yaml", "--no-update"]
           securityContext:

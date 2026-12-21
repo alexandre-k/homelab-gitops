@@ -205,6 +205,14 @@
       ],
       "groupName": "flux",
       "automerge": false
+    },
+    {
+      "description": "Never pin digests on mutable-only tags (e.g. dperson/torproxy:latest) so pruned digests do not break pulls",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchCurrentValue": "/^(latest|stable|main|master|edge|nightly|main-stable)$/",
+      "pinDigests": false
     }
   ]
 }

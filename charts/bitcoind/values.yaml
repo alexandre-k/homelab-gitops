@@ -1,6 +1,6 @@
 image:
   repository: blockstream/bitcoind
-  tag: "latest@sha256:1e189385795fec7535fb0d8c098592fbd36671969499df4a58b23aaf5be5bf10"
+  tag: "32.1@sha256:68113fb9cf251246b3a7c1e8f3f3bca21ceb00f80c204d4ced128490fba1d060"
   pullPolicy: IfNotPresent
 
 # mainnet | testnet | signet | regtest
@@ -59,7 +59,7 @@ metrics:
   port: 3000
   image:
     repository: ghcr.io/primexz/bitcoind-exporter
-    tag: latest@sha256:a41a0751aec53692d5563386479d372f825336ef09b432fb0d8d705e5861d4c6
+    tag: "1.4.1@sha256:a41a0751aec53692d5563386479d372f825336ef09b432fb0d8d705e5861d4c6"
     pullPolicy: IfNotPresent
   resources: {}
   serviceMonitor:

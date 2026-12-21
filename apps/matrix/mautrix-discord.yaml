@@ -44,7 +44,7 @@ spec:
       initContainers:
         # 1. Legacy mautrix-discord has no -e flag; copy its bundled example config
         - name: generate-config
-          image: dock.mau.dev/mautrix/discord:latest@sha256:255a60937dfff0785123aa51f8426302ac6f0e48bb567f75014058de0a621680
+          image: dock.mau.dev/mautrix/discord:v0.7.7@sha256:065405ca2f961b2687ca577c4eb65592c139d641342a9611d98b5394f30cf84a
           command: ["/bin/sh", "-c"]
           args:
             - |
@@ -91,7 +91,7 @@ spec:
               mountPath: /data
         # 3. Registration + tokens from Git, registered with continuwuity (bridge-init.yaml)
         - name: sync-appservice
-          image: dock.mau.dev/mautrix/discord:latest@sha256:255a60937dfff0785123aa51f8426302ac6f0e48bb567f75014058de0a621680
+          image: dock.mau.dev/mautrix/discord:v0.7.7@sha256:065405ca2f961b2687ca577c4eb65592c139d641342a9611d98b5394f30cf84a
           command: ["/bin/sh", "/scripts/sync-appservice.sh"]
           env:
             - name: BRIDGE_BIN
@@ -120,7 +120,7 @@ spec:
               readOnly: true
       containers:
         - name: mautrix-discord
-          image: dock.mau.dev/mautrix/discord:latest@sha256:255a60937dfff0785123aa51f8426302ac6f0e48bb567f75014058de0a621680
+          image: dock.mau.dev/mautrix/discord:v0.7.7@sha256:065405ca2f961b2687ca577c4eb65592c139d641342a9611d98b5394f30cf84a
           command: ["/usr/bin/mautrix-discord"]
           args: ["-c", "/data/config.yaml", "-r", "/data/registration.yaml", "--no-update"]
           securityContext:

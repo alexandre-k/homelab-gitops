@@ -23,9 +23,8 @@ spec:
       retries: 3
   values:
     image:
-      # Pin an X.Y.Z tag (or digest) once you have picked one; "stable" follows
-      # Nous Research's release gate.
-      tag: stable
+      # Pinned to a stable release tag + digest (Renovate bumps both).
+      tag: "v2026.9.24@sha256:fca358f12efd65bfaaca05884166f15c0e2788375ca30d77061ac1ebc96452b7"
 
     timezone: UTC
 

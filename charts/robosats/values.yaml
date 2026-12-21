@@ -61,7 +61,7 @@ tor:
 
   image:
     repository: dperson/torproxy
-    tag: "latest@sha256:d8b5f1cf24f1b7a0aa334929a264b2606a107223dd0d51eb1cda8aae6fbeec53"
+    tag: "latest"
     pullPolicy: IfNotPresent
 
   replicaCount: 1
