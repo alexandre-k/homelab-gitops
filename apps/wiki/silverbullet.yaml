@@ -54,14 +54,18 @@ spec:
             - name: http
               containerPort: 3000
           startupProbe:
-            httpGet: {path: /.ping, port: http}
+            tcpSocket:
+              port: http
             periodSeconds: 5
             failureThreshold: 24
           readinessProbe:
-            httpGet: {path: /.ping, port: http}
+            tcpSocket:
+              port: http
             periodSeconds: 10
+            failureThreshold: 3
           livenessProbe:
-            httpGet: {path: /.ping, port: http}
+            tcpSocket:
+              port: http
             periodSeconds: 30
             failureThreshold: 3
           securityContext:
