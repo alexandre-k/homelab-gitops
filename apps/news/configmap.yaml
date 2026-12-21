@@ -85,7 +85,11 @@ data:
   # rest: members from a monthly allowance of agent calls, then their own credit.
   # AGENT_MODEL must support tool calls. AGENT_FREE_CALLS > 0 lets visitors without an
   # account make that many calls a day per address on the house key (it spends money).
+  # AGENT_FREE_DAILY_CAP bounds those free calls across all visitors in a day.
+  # 20 calls is about five questions, since one answer takes a few calls with tools.
+  # Open for the hackathon judges; set AGENT_FREE_CALLS back to "0" to stop it.
   AGENT_MODEL: tools
   AGENT_MAX_TOKENS: "1500"
   ALLOWANCE_AGENT: "300"
-  AGENT_FREE_CALLS: "0"
+  AGENT_FREE_CALLS: "20"
+  AGENT_FREE_DAILY_CAP: "300"
