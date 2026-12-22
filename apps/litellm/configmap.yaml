@@ -22,9 +22,12 @@ data:
       #   tools  must support tool calls (assistants, agents)
       # To switch every app at once, change `model:` below (and api_base/api_key
       # if the provider changes). To switch one app, change the name it asks for.
-      # They name one free OpenRouter chat model that supports tool calls, not
+      # They are free OpenRouter chat models that support tool calls, not
       # openrouter/free: that router can pick a model the chat endpoint refuses
-      # (on Dec 22 it picked a "decisions" model for every request).
+      # (on Dec 22 it picked a "decisions" model for every request). The entries
+      # below are the floor; free-model-picker (free-model-picker/cronjob.yaml)
+      # adds the best free models it finds every 6 hours, in LiteLLM's database,
+      # and drops the ones that are gone or no longer qualify.
       # Each name falls back to a second free model, then to the workstation
       # (lan/default), when its model errors or is rate-limited
       # (litellm_settings.fallbacks).
