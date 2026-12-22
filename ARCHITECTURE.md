@@ -35,7 +35,7 @@ Everything is `prune: true`: deleting a manifest from Git deletes the resource f
 | `attest-gate` (ns `firebase`) | `https://attest-gate.packetwraith.site` (`edge: true`) | `http://attest-gate.home.arpa` | Android/GrapheneOS attestation gateway |
 | `matrix` (Continuwuity) | `https://matrix.packetwraith.site` | `http://matrix.home.arpa` | Matrix homeserver (`:8008`) |
 | `hermes-agent` | `https://hermes.packetwraith.site` | `http://hermes.home.arpa` | Public `:8008`; LAN dashboard `:9119` |
-| `billing` | `https://pay.packetwraith.site` (`edge: true`) | `http://billing.home.arpa`, `http://pay.home.arpa` | Portal `:80` only; `:8081` service API is never exposed |
+| `billing` | `https://account.packetwraith.site` (`edge: true`; old `pay.` redirects pages) | `http://billing.home.arpa`, `http://account.home.arpa`, `http://pay.home.arpa` | Portal `:80` only; `:8081` service API is never exposed |
 | `ai-bridge` (`llm-gateway`) | `https://llm.packetwraith.site` (`edge: true`) | `http://llm.home.arpa`, `http://llm-bridge.home.arpa` | Metered via `billing`; `/internal/*` blocked on public hosts |
 | `trailgraph` | `https://trailgraph.packetwraith.site` (`edge: true`) | `http://trailgraph.home.arpa` | Browser-storage mode; VLM scans billed to visitor's key |
 | `liana-web` | `https://liana.packetwraith.site` (`edge: true`) | `https://liana.home.arpa` | Put behind Cloudflare Access; GET-only `/node/rest/*` + `sendrawtransaction`-only RPC user |
@@ -62,7 +62,7 @@ Everything is `prune: true`: deleting a manifest from Git deletes the resource f
 ## AI, LLM & shared billing stack
 
 ```
-customer ──► pay.packetwraith.site ──► billing :8080 ──► BTCPay checkout (Lightning / BTC / USDT)
+customer ──► account.packetwraith.site ──► billing :8080 ──► BTCPay checkout (Lightning / BTC / USDT)
                                            ▲
 OpenAI client ─► llm.packetwraith.site ────┼── mTLS (:8081 authorize/capture)
                                            │

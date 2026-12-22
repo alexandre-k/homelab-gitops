@@ -1690,7 +1690,7 @@
     {
       "type": "row",
       "id": 60,
-      "title": "billing (pay.packetwraith.site) \u2014 Customers, what they do & why",
+      "title": "billing (account.packetwraith.site) \u2014 Customers, what they do & why",
       "collapsed": false,
       "gridPos": {
         "x": 0,
@@ -1704,7 +1704,7 @@
       "type": "timeseries",
       "id": 61,
       "title": "Billing customer actions over time",
-      "description": "Signups, logins, API key creation, top-ups, and BTCPay webhooks on pay.packetwraith.site.",
+      "description": "Signups, logins, API key creation, top-ups, and BTCPay webhooks on account.packetwraith.site.",
       "datasource": {
         "type": "loki",
         "uid": "loki"
@@ -1723,7 +1723,7 @@
           },
           "refId": "A",
           "legendFormat": "{{action}}",
-          "expr": "sum by (action) (count_over_time({k8s_namespace_name=\"kube-system\", k8s_container_name=\"traefik\"} |= \"RequestHost\" | json host=\"RequestHost\", path=\"RequestPath\", method=\"RequestMethod\", status=\"DownstreamStatus\", client=\"ClientHost\" | regexp `(?i)\"request_cf-connecting-ip\":\"(?P<cfip>[^\"]+)\"` | regexp `(?i)\"request_cf-ipcountry\":\"(?P<country>[^\"]+)\"` | label_format ip=`{{ if .cfip }}{{ .cfip }}{{ else }}{{ .client }}{{ end }}` | host=\"pay.packetwraith.site\" | label_format action=`{{ if contains \"/accounts\" .path }}Signup{{ else if contains \"/login\" .path }}Login{{ else if contains \"/keys\" .path }}API Keys{{ else if contains \"/topups\" .path }}Top-ups{{ else if contains \"/webhooks/btcpay\" .path }}BTCPay Webhook{{ else if contains \"/me\" .path }}Account View/Delete{{ else }}Portal / Static{{ end }}` [$__interval]))"
+          "expr": "sum by (action) (count_over_time({k8s_namespace_name=\"kube-system\", k8s_container_name=\"traefik\"} |= \"RequestHost\" | json host=\"RequestHost\", path=\"RequestPath\", method=\"RequestMethod\", status=\"DownstreamStatus\", client=\"ClientHost\" | regexp `(?i)\"request_cf-connecting-ip\":\"(?P<cfip>[^\"]+)\"` | regexp `(?i)\"request_cf-ipcountry\":\"(?P<country>[^\"]+)\"` | label_format ip=`{{ if .cfip }}{{ .cfip }}{{ else }}{{ .client }}{{ end }}` | host=~\"(account|pay)\\\\.packetwraith\\\\.site\" | label_format action=`{{ if contains \"/accounts\" .path }}Signup{{ else if contains \"/login\" .path }}Login{{ else if contains \"/keys\" .path }}API Keys{{ else if contains \"/topups\" .path }}Top-ups{{ else if contains \"/webhooks/btcpay\" .path }}BTCPay Webhook{{ else if contains \"/me\" .path }}Account View/Delete{{ else }}Portal / Static{{ end }}` [$__interval]))"
         }
       ],
       "options": {
@@ -1758,7 +1758,7 @@
       "type": "table",
       "id": 62,
       "title": "Billing customers \u2014 who, what & status",
-      "description": "Customer IPs, countries, endpoints called, and HTTP status on pay.packetwraith.site.",
+      "description": "Customer IPs, countries, endpoints called, and HTTP status on account.packetwraith.site.",
       "datasource": {
         "type": "loki",
         "uid": "loki"
@@ -1776,7 +1776,7 @@
             "uid": "loki"
           },
           "refId": "A",
-          "expr": "topk(20, sum by (ip, country, method, path, status) (count_over_time({k8s_namespace_name=\"kube-system\", k8s_container_name=\"traefik\"} |= \"RequestHost\" | json host=\"RequestHost\", path=\"RequestPath\", method=\"RequestMethod\", status=\"DownstreamStatus\", client=\"ClientHost\" | regexp `(?i)\"request_cf-connecting-ip\":\"(?P<cfip>[^\"]+)\"` | regexp `(?i)\"request_cf-ipcountry\":\"(?P<country>[^\"]+)\"` | label_format ip=`{{ if .cfip }}{{ .cfip }}{{ else }}{{ .client }}{{ end }}` | host=\"pay.packetwraith.site\" | path!~\"^/(assets|static|favicon).*\" [$__range])))",
+          "expr": "topk(20, sum by (ip, country, method, path, status) (count_over_time({k8s_namespace_name=\"kube-system\", k8s_container_name=\"traefik\"} |= \"RequestHost\" | json host=\"RequestHost\", path=\"RequestPath\", method=\"RequestMethod\", status=\"DownstreamStatus\", client=\"ClientHost\" | regexp `(?i)\"request_cf-connecting-ip\":\"(?P<cfip>[^\"]+)\"` | regexp `(?i)\"request_cf-ipcountry\":\"(?P<country>[^\"]+)\"` | label_format ip=`{{ if .cfip }}{{ .cfip }}{{ else }}{{ .client }}{{ end }}` | host=~\"(account|pay)\\\\.packetwraith\\\\.site\" | path!~\"^/(assets|static|favicon).*\" [$__range])))",
           "queryType": "instant"
         }
       ],
@@ -1830,7 +1830,7 @@
       "type": "table",
       "id": 63,
       "title": "Billing refused / suspicious calls (4xx/5xx)",
-      "description": "Failed logins, unauthorized API calls, or probing against pay.packetwraith.site.",
+      "description": "Failed logins, unauthorized API calls, or probing against account.packetwraith.site.",
       "datasource": {
         "type": "loki",
         "uid": "loki"
@@ -1848,7 +1848,7 @@
             "uid": "loki"
           },
           "refId": "A",
-          "expr": "topk(15, sum by (ip, country, path, status) (count_over_time({k8s_namespace_name=\"kube-system\", k8s_container_name=\"traefik\"} |= \"RequestHost\" | json host=\"RequestHost\", path=\"RequestPath\", method=\"RequestMethod\", status=\"DownstreamStatus\", client=\"ClientHost\" | regexp `(?i)\"request_cf-connecting-ip\":\"(?P<cfip>[^\"]+)\"` | regexp `(?i)\"request_cf-ipcountry\":\"(?P<country>[^\"]+)\"` | label_format ip=`{{ if .cfip }}{{ .cfip }}{{ else }}{{ .client }}{{ end }}` | host=\"pay.packetwraith.site\" | status >= 400 [$__range])))",
+          "expr": "topk(15, sum by (ip, country, path, status) (count_over_time({k8s_namespace_name=\"kube-system\", k8s_container_name=\"traefik\"} |= \"RequestHost\" | json host=\"RequestHost\", path=\"RequestPath\", method=\"RequestMethod\", status=\"DownstreamStatus\", client=\"ClientHost\" | regexp `(?i)\"request_cf-connecting-ip\":\"(?P<cfip>[^\"]+)\"` | regexp `(?i)\"request_cf-ipcountry\":\"(?P<country>[^\"]+)\"` | label_format ip=`{{ if .cfip }}{{ .cfip }}{{ else }}{{ .client }}{{ end }}` | host=~\"(account|pay)\\\\.packetwraith\\\\.site\" | status >= 400 [$__range])))",
           "queryType": "instant"
         }
       ],

@@ -6,7 +6,7 @@ game extras, a VPN or anything else later. It is modelled on Mullvad / IVPN acco
 **a random account number is the whole login**. No email, no password, no name.
 
 ```
- customer ──► pay.<zone> ──► billing :8080 (portal, account API) ──► btcpay.<zone> (checkout only)
+ customer ──► account.<zone> ──► billing :8080 (portal, account API) ──► btcpay.<zone> (checkout only)
                                      │                                  (BTC-LN / BTC / Polygon USDT)
  OpenAI client ─► llm.<zone> ─► llm-gateway ──authorize/capture──► billing :8081 (service API)
                                      │
@@ -54,7 +54,7 @@ game extras, a VPN or anything else later. It is modelled on Mullvad / IVPN acco
 
 ### The account page (PacketWraith Account)
 
-`pay.<zone>` serves one static page (`static/index.html`, `app.js`, `app.css`, no
+`account.<zone>` (old address `pay.<zone>`, see below) serves one static page (`static/index.html`, `app.js`, `app.css`, no
 third-party requests, strict CSP) at `/` and `/topup`, built from the Stitch
 "PacketWraith Console" design:
 
@@ -84,7 +84,14 @@ that cannot use a popup can pass `return=<url>` (one of its `allowed_return_pref
 on the same origin): the browser goes back to `<url>#billing_key=bk_…&app=<id>`, and the
 site should read the key and remove the fragment with `history.replaceState`. When the
 balance is under $1 the screen offers an inline top-up in a new tab; free models work
-without credit. GitHub and Google sign-in (TinyAuth) still work at
+without credit. The page moved from `pay.<zone>` to `account.<zone>`. `LEGACY_HOSTS` keeps the old
+host answering: a plain page load there gets a 308 to `PUBLIC_URL` (same path and
+query), while the API, the BTCPay webhook and `?connect=` popups are served as before,
+because an opener checks the origin of the key message. Sessions do not carry over
+(the cookie is per host), so customers sign in once more. Remove the `pay` route and
+`LEGACY_HOSTS` once no site or webhook uses the old address.
+
+GitHub and Google sign-in (TinyAuth) still work at
 `/api/v1/login/oauth` but are no longer offered on the page.
 
 ### Money: a USD ledger in micro-dollars
@@ -240,7 +247,7 @@ entitlement) is a natural next addition if it is needed.
    then the `billing` Kustomization reports `ImagePullBackOff` (nothing else is affected).
    `build-product-research.yaml` rebuilds the gateway with metering.
 2. CNPG creates the `billing` role and database; the pod applies the schema itself.
-3. `http://billing.home.arpa` (LAN) or `https://pay.packetwraith.site`: create an account.
+3. `http://billing.home.arpa` (LAN) or `https://account.packetwraith.site`: create an account.
    Give yourself credit to test:
    ```bash
    kubectl -n billing exec deploy/billing -- billing grant "4821 0937 5512 7730" 5
@@ -279,7 +286,7 @@ while `https://btcpay.packetwraith.site` exposes only checkout pages and store A
      - `BTC-CHAIN`: `>= $25.00` (prevents mining/consolidation fees from eating small top-ups).
 2. API key with exactly the two permissions in [BTCPay API key permissions](#btcpay-api-key-permissions),
    limited to that store: `just rotate-secret billing-btcpay-key --manual`.
-3. Webhook: Store → Webhooks → `https://pay.packetwraith.site/api/v1/webhooks/btcpay`,
+3. Webhook: Store → Webhooks → `https://account.packetwraith.site/api/v1/webhooks/btcpay`,
    events *Invoice settled*, *Invoice expired*, *Invoice invalid*, *Payment settled*
    (for late payments), secret from
    `sops decrypt --extract '["stringData"]["BTCPAY_WEBHOOK_SECRET"]' apps/billing/billing-secrets.sops.yaml`.

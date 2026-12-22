@@ -119,7 +119,7 @@ press (members).
 | Year | $40 (`PRICE_YEAR_MICROS`) | same, per month |
 
 Reading is free. Members sign in with a billing account number or `bk_` key (popup
-Connect from `pay.<zone>`, scopes `news,llm`). Beyond the allowance, the member's own
+Connect from `account.<zone>`, scopes `news,llm`). Beyond the allowance, the member's own
 credit pays per token through llm-gateway. The **house key** (`NEWS_HOUSE_KEY`, a
 funded `bk_` key with the `llm` scope) pays for the edition, translations and the
 allowance. Without it the site still serves stored stories but builds and translates

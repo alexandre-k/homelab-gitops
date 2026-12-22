@@ -73,7 +73,7 @@ spec:
       ports:
         - {protocol: TCP, port: 8080}
     # Public HTTPS for rate feeds, Plugin Builder, Bark Ark/Esplora servers,
-    # Polygon JSON-RPC, and webhook delivery to pay.packetwraith.site.
+    # Polygon JSON-RPC, and webhook delivery to account.packetwraith.site (and the old pay. address).
     - to:
         - ipBlock:
             cidr: 0.0.0.0/0

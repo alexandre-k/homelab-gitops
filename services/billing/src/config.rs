@@ -50,6 +50,10 @@ pub struct Config {
     pub oauth_user_header: String,
     /// What the balance pays for, shown on the account page (SERVICES_JSON).
     pub services: Vec<ServiceInfo>,
+    /// Older public host names of the portal (LEGACY_HOSTS, comma-separated). A page
+    /// load there is redirected to PUBLIC_URL; the API, webhooks and Connect keep
+    /// working there for sites that still use the old address.
+    pub legacy_hosts: Vec<String>,
 }
 
 /// One entry of the services catalog shown to customers.
@@ -176,6 +180,11 @@ impl Config {
             oauth_enabled: b("OAUTH_ENABLED", false),
             oauth_user_header: s("OAUTH_USER_HEADER", "remote-user").to_ascii_lowercase(),
             services: parse_services(&s("SERVICES_JSON", ""))?,
+            legacy_hosts: s("LEGACY_HOSTS", "")
+                .split(',')
+                .map(|h| h.trim().to_ascii_lowercase())
+                .filter(|h| !h.is_empty())
+                .collect(),
         };
         if cfg.payment_backend == "fake" && cfg.public_url.starts_with("https://") {
             eprintln!(

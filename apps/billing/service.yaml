@@ -1,6 +1,6 @@
 # Two ports on purpose:
 #   http (80)     portal + account API; the only port the LAN ingress and the
-#                 pay.<zone> tunnel route point at.
+#                 account.<zone> tunnel route point at.
 #   internal (8081) service-to-service API (authorize / capture / charge) and
 #                 metrics; never routed, mutual TLS (certificate.yaml), reachable
 #                 only by namespaces that networkpolicy.yaml lists.
