@@ -60,7 +60,7 @@ third-party requests, strict CSP) at `/` and `/topup`, built from the Stitch
 
 | Screen | Shows | API |
 |---|---|---|
-| Sign in / Create an account | 16-digit account number only; optional "Remember on this device" (localStorage, off by default) | `POST /api/v1/login`, `POST /api/v1/accounts` |
+| Sign in / Create an account | 16-digit account number, or GitHub / Google through TinyAuth; optional "Remember on this device" (localStorage, off by default) | `POST /api/v1/login`, `POST /api/v1/accounts` |
 | Home | balance, spending today / 7 / 30 days, services, recently connected apps | `GET /api/v1/me`, `GET /api/v1/usage` |
 | Services | the `SERVICES_JSON` catalog (ConfigMap) | `GET /api/v1/config` |
 | Add credit | presets, custom amount, BTCPay checkout | `POST /api/v1/topups` |
@@ -91,8 +91,10 @@ because an opener checks the origin of the key message. Sessions do not carry ov
 (the cookie is per host), so customers sign in once more. Remove the `pay` route and
 `LEGACY_HOSTS` once no site or webhook uses the old address.
 
-GitHub and Google sign-in (TinyAuth) still work at
-`/api/v1/login/oauth` but are no longer offered on the page.
+Sign-in offers the account number and, when `OAUTH_ENABLED=true`, "Continue with
+GitHub" and "Continue with Google" (TinyAuth ForwardAuth on `/api/v1/login/oauth`).
+They come back to the same screen, including a Connect popup; a sign-in that does not
+finish comes back with `?signin=failed`, and the page says so.
 
 ### Money: a USD ledger in micro-dollars
 

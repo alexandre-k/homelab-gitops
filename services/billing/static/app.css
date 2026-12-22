@@ -340,3 +340,5 @@ fieldset.plain { border: none; padding: 0; margin: 0; }
 fieldset.plain legend { padding: 0; margin-bottom: 6px; }
 .menu-btn.back-btn { display: inline-flex; }
 .badge-warning a, a.badge { text-decoration: none; }
+.divider { display: flex; align-items: center; gap: 10px; margin: 4px 0 0; }
+.divider::before, .divider::after { content: ""; flex: 1; border-top: 1px solid var(--outline-variant); }

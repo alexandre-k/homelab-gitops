@@ -692,8 +692,11 @@ async fn oauth_login(
         if q.next.is_none() {
             return Err(err(StatusCode::UNAUTHORIZED, "missing oauth identity header"));
         }
-        let sep = if target.contains('?') { '&' } else { '?' };
-        let back = format!("{target}{sep}signin=failed");
+        // Before any #fragment, so the page sees it in its query string.
+        let (path, frag) = target.split_once('#').map_or((target, ""), |(p, f)| (p, f));
+        let sep = if path.contains('?') { '&' } else { '?' };
+        let hash = if frag.is_empty() { String::new() } else { format!("#{frag}") };
+        let back = format!("{path}{sep}signin=failed{hash}");
         return Ok((
             StatusCode::SEE_OTHER,
             [(
@@ -1619,6 +1622,27 @@ mod tests {
         assert_eq!(r.status(), 200);
         let r = get("/", "account.packetwraith.site").await.unwrap();
         assert_eq!(r.status(), 200);
+    }
+
+    #[tokio::test]
+    async fn failed_oauth_goes_back_with_a_flag_before_the_fragment() {
+        let mut app = Arc::try_unwrap(test_app().await).ok().unwrap();
+        app.cfg.oauth_enabled = true;
+        let base = spawn_public(Arc::new(app)).await;
+        let http = reqwest::Client::builder()
+            .redirect(reqwest::redirect::Policy::none())
+            .build()
+            .unwrap();
+        for (next, want) in [("/#/home", "/?signin=failed#/home"), ("/?connect=news", "/?connect=news&signin=failed")] {
+            let r = http
+                .get(format!("{base}/api/v1/login/oauth"))
+                .query(&[("provider", "github"), ("next", next)])
+                .send()
+                .await
+                .unwrap();
+            assert_eq!(r.status(), 303);
+            assert_eq!(r.headers()["location"], want);
+        }
     }
 
     #[test]
