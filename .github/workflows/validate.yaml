@@ -30,13 +30,10 @@ jobs:
 
   diff:
     # Rendered diff of every HelmRelease / Kustomization vs main, in the job summary.
+    # One job for both kinds, so the tools are set up once instead of twice.
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        resource: [helmrelease, kustomization]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -46,29 +43,50 @@ jobs:
       - uses: ./.github/actions/setup-tools
         with:
           flate: "true"
-      - name: flate diff ${{ matrix.resource }}
+      - name: flate diff
         run: |
           set -euo pipefail
-          diff=$(flate diff "${{ matrix.resource }}" --path clusters/prod \
-                   --path-orig main/clusters/prod --output diff --no-progress)
-          if (( ${#diff} > 20000 )); then
-            diff="${diff:0:20000}"$'\n... (truncated)'
-          fi
-          {
-            echo "### flate diff: ${{ matrix.resource }}"
-            if [[ -z "$diff" ]]; then echo "No changes."; else printf '```diff\n%s\n```\n' "$diff"; fi
-          } >> "$GITHUB_STEP_SUMMARY"
+          rc=0
+          for resource in helmrelease kustomization; do
+            # A failed render still fails the job, but only after the other diff is written.
+            diff=$(flate diff "$resource" --path clusters/prod \
+                     --path-orig main/clusters/prod --output diff --no-progress) \
+              || { echo "::error title=flate diff::$resource diff failed"; diff="(flate diff failed, see the job log)"; rc=1; }
+            if (( ${#diff} > 20000 )); then
+              diff="${diff:0:20000}"$'\n... (truncated)'
+            fi
+            {
+              echo "### flate diff: $resource"
+              if [[ -z "$diff" ]]; then echo "No changes."; else printf '```diff\n%s\n```\n' "$diff"; fi
+            } >> "$GITHUB_STEP_SUMMARY"
+          done
+          exit "$rc"
 
   renovate-config:
     # Schema/syntax errors in renovate.json fail the PR. Runs the validator from the
     # prebuilt Renovate image: no `npx` install, so no `npm warn deprecated` noise
     # (inflight, glob@6, rimraf@2), and it starts faster. Renovate itself runs as the
     # hosted Renovate app, so there is no self-hosted renovatebot/github-action here.
+    # Only when renovate.json changed: the validator image is large, and most PRs and
+    # pushes don't touch the config. The checkout keeps the parent commit (the PR's base,
+    # or the previous main) to compare with.
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 2
+      - name: Did renovate.json change?
+        id: changed
+        run: |
+          if git diff --quiet HEAD^1 HEAD -- renovate.json; then
+            echo "renovate.json unchanged: skipping the validator."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: renovate-config-validator
+        if: steps.changed.outputs.run == 'true'
         env:
           # renovate: datasource=docker depName=ghcr.io/renovatebot/renovate
           RENOVATE_VERSION: "45.44.5"

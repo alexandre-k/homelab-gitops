@@ -54,7 +54,7 @@ kubectl create secret generic sops-age -n flux-system \
   --from-file=age.agekey=/path/to/age.agekey
 ```
 
-Keep a backup of the private key somewhere safe. Without it the encrypted files cannot be recovered. A [gitleaks](https://github.com/gitleaks/gitleaks) workflow (`secret-scan.yml`, config in `.gitleaks.toml`) runs on every push and PR as a safety net.
+Keep a backup of the private key somewhere safe. Without it the encrypted files cannot be recovered. A [gitleaks](https://github.com/gitleaks/gitleaks) workflow (`secret-scan.yml`, config in `.gitleaks.toml`) runs on every PR as a safety net.
 
 ## Bootstrapping a new cluster
 
@@ -168,7 +168,7 @@ Ingress backends must match the real Service names. For `kube-prometheus-stack` 
 |---|---|
 | **Renovate** (`renovate.json`) | Opens PRs for Helm chart, Flux and container image updates under `apps/` and `charts/`. Updates are auto-merged, except database images and manifests, which need manual review. |
 | `renovate-auto-approve.yml` | Approves Renovate PRs, skipping anything whose title mentions mariadb, mysql, postgres or database. |
-| `secret-scan.yml` | Runs gitleaks on pushes to `main` and on pull requests. |
+| `secret-scan.yml` | Runs gitleaks on pull requests (main only takes changes through one). |
 | `build-peer-observer.yaml` | Builds `services/peer-observer-exporter` and pushes it to `ghcr.io/alexandre-k/peer-observer-exporter` (`latest` and the commit SHA). |
 
 ## Security
