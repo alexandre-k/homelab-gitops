@@ -27,6 +27,10 @@ spec:
           podSelector:
             matchLabels:
               app.kubernetes.io/name: traefik
+        # free-model-picker (CronJob in this namespace) updates the model list
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: free-model-picker
       ports:
         - {protocol: TCP, port: 4000}
   egress:
@@ -54,6 +58,13 @@ spec:
       ports:
         - {protocol: TCP, port: 4317}
         - {protocol: TCP, port: 4318}
+    # free-model-picker -> LiteLLM's admin API
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: litellm
+      ports:
+        - {protocol: TCP, port: 4000}
     # Shared PostgreSQL (litellm UI / STORE_MODEL_IN_DB)
     - to:
         - namespaceSelector:

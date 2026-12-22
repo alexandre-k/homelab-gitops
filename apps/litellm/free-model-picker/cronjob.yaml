@@ -1,0 +1,85 @@
+# Keeps the shared names fast, smart and tools on free OpenRouter models that can
+# chat and call tools, so a model that is retired, renamed or can't chat (like
+# the "decisions" model openrouter/free picked on Dec 22) drops out within hours.
+# Every 6 hours it reads OpenRouter's public model list, adds the best free models
+# to LiteLLM (stored in its database) and removes the ones it added before that no
+# longer qualify. The models in configmap.yaml stay as a floor.
+#
+# Run it now: kubectl -n ai create job --from=cronjob/free-model-picker pick-$(date +%s)
+# Tune it with the env below: KEEP (models per name), MIN_CONTEXT, SKIP (a regex of
+# model ids that are not chat models).
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: free-model-picker
+  namespace: ai
+  labels:
+    app.kubernetes.io/name: free-model-picker
+spec:
+  schedule: "17 */6 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 600
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: free-model-picker
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: pick
+              image: docker.io/library/python:3.13-alpine
+              command: ["python3", "-I", "/app/pick.py"]
+              env:
+                - name: PYTHONDONTWRITEBYTECODE
+                  value: "1"
+                - name: LITELLM_URL
+                  value: http://litellm.ai.svc.cluster.local:4000
+                - name: NAMES
+                  value: fast,smart,tools
+                - name: KEEP
+                  value: "4"
+                - name: MIN_CONTEXT
+                  value: "64000"
+                - name: LITELLM_MASTER_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: litellm-secrets
+                      key: LITELLM_MASTER_KEY
+                - name: OPENROUTER_API_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: litellm-secrets
+                      key: OPENROUTER_API_KEY
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                privileged: false
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  memory: 128Mi
+              volumeMounts:
+                - name: app
+                  mountPath: /app
+                  readOnly: true
+          volumes:
+            - name: app
+              configMap:
+                name: free-model-picker
