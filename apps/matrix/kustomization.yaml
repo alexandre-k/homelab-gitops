@@ -9,13 +9,13 @@ resources:
 - signal-bridge.yaml
 - statefulset.yaml
 - storage.yaml
-- mautrix-whatsapp.yaml
+# - mautrix-whatsapp.yaml
 - mautrix-linkedin.yaml
 - mautrix-telegram.yaml
 - mautrix-telegram-secrets.sops.yaml
 - bridge-init.yaml
 - matrix-bridge-registrar.sops.yaml
-- mautrix-whatsapp-appservice.sops.yaml
+# - mautrix-whatsapp-appservice.sops.yaml
 - mautrix-linkedin-appservice.sops.yaml
 - mautrix-signal-appservice.sops.yaml
 - mautrix-telegram-appservice.sops.yaml
