@@ -10,3 +10,9 @@ resources:
   - servicemonitor.yaml
   - networkpolicy.yaml
   - ingress-lan.yaml
+  - free-model-picker/cronjob.yaml
+
+configMapGenerator:
+  - name: free-model-picker
+    files:
+      - free-model-picker/pick.py
