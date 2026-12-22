@@ -316,6 +316,14 @@ impl Billing {
 
     fn denied(&self, status: u16, v: &Value) -> Denied {
         let (kind, msg) = match status {
+            402 if v["reason"] == "key_limit" => (
+                "insufficient_quota",
+                format!(
+                    "This key reached its spending limit (${:.2}). Free models still work; to raise the limit, connect this site again at {}",
+                    v["limit_micros"].as_i64().unwrap_or(0) as f64 / 1e6,
+                    self.cfg.topup_url
+                ),
+            ),
             402 => (
                 "insufficient_quota",
                 format!(
@@ -388,7 +396,8 @@ impl Billing {
     }
 
     pub async fn capture(&self, hold: &str, amount: i64) {
-        if !hold.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') {
+        // Free requests take no hold (see the gateway), so there is nothing to settle.
+        if hold.is_empty() || !hold.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') {
             return;
         }
         for attempt in 0..3 {
@@ -453,6 +462,39 @@ impl Drop for Settlement {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn test_billing() -> Billing {
+        Billing::new(MeterConfig {
+            billing_url: "http://127.0.0.1:9".into(),
+            service_token: "tok".into(),
+            topup_url: "https://pay.example".into(),
+            prices: Prices::parse("").unwrap(),
+            max_output_tokens: 1000,
+            request_fee_micros: 0,
+            max_body_bytes: 1000,
+            tls: None,
+            allow_plaintext: true,
+        })
+        .unwrap()
+    }
+
+    #[test]
+    fn key_limit_is_explained() {
+        let b = test_billing();
+        let d = b.denied(402, &json!({"reason": "key_limit", "limit_micros": 1_000_000}));
+        let msg = d.body["error"]["message"].as_str().unwrap();
+        assert!(msg.contains("spending limit ($1.00)"), "{msg}");
+        let d = b.denied(402, &json!({"balance_micros": 0}));
+        assert!(d.body["error"]["message"].as_str().unwrap().starts_with("Not enough credit"));
+    }
+
+    #[tokio::test]
+    async fn free_requests_settle_nothing() {
+        // No hold was taken: capture must not call billing (port 9 would fail slowly).
+        let started = std::time::Instant::now();
+        test_billing().capture("", 0).await;
+        assert!(started.elapsed() < Duration::from_millis(100));
+    }
 
     #[test]
     fn prices() {

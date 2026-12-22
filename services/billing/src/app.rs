@@ -8,7 +8,7 @@
 //!   POST /api/v1/logout
 //!   GET  /api/v1/me                 balance, API keys, recent top-ups
 //!   DELETE /api/v1/me               delete the account (remaining credit is forfeited)
-//!   POST /api/v1/keys               {label, services[]} -> API key (shown once)
+//!   POST /api/v1/keys               {label, services[], limit_micros?} -> API key (shown once)
 //!   DELETE /api/v1/keys/{id}
 //!   POST /api/v1/topups             {amount_cents} -> hosted checkout URL
 //!   GET  /api/v1/topups/{id}        status (refreshes from the provider while pending)
@@ -38,7 +38,7 @@ use crate::ratelimit::Limiter;
 use axum::body::Bytes;
 use axum::extract::{ConnectInfo, Path, Query, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
-use axum::response::{IntoResponse, Response};
+use axum::response::{AppendHeaders, IntoResponse, Response};
 use axum::routing::{delete, get, post};
 use axum::{Json, Router};
 use serde::Deserialize;
@@ -116,6 +116,16 @@ impl ApiError {
             Error::InsufficientFunds { balance } => ApiError(
                 StatusCode::PAYMENT_REQUIRED,
                 json!({"error": "not enough credit", "balance_micros": balance, "topup_url": topup_url}),
+            ),
+            Error::KeyLimit { limit, spent } => ApiError(
+                StatusCode::PAYMENT_REQUIRED,
+                json!({
+                    "error": "this key reached the spending limit set for it",
+                    "reason": "key_limit",
+                    "limit_micros": limit,
+                    "spent_micros": spent,
+                    "topup_url": topup_url,
+                }),
             ),
             Error::BadRequest(m) => err(StatusCode::BAD_REQUEST, &m),
             Error::Db(m) => {
@@ -212,6 +222,45 @@ fn session_cookie(app: &App, h: &HeaderMap, account_id: &str) -> HeaderValue {
 
 fn clear_cookie() -> HeaderValue {
     HeaderValue::from_static("bs=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict")
+}
+
+/// How the browser signed in, shown on the Connect screen ("Signed in with GitHub").
+/// Display only: it grants nothing, so it is a plain cookie next to the session.
+const PROVIDER_COOKIE: &str = "bp";
+const SIGN_IN_METHODS: [&str; 3] = ["github", "google", "number"];
+
+fn provider_cookie(app: &App, h: &HeaderMap, method: &str) -> HeaderValue {
+    let method = if SIGN_IN_METHODS.contains(&method) { method } else { "oauth" };
+    let secure = if app.cfg.insecure_cookies || !via_https(h) {
+        ""
+    } else {
+        "; Secure"
+    };
+    HeaderValue::from_str(&format!(
+        "{PROVIDER_COOKIE}={method}; Path=/; Max-Age={}; HttpOnly; SameSite=Strict{secure}",
+        app.cfg.session_ttl_secs
+    ))
+    .expect("cookie header")
+}
+
+fn clear_provider_cookie() -> HeaderValue {
+    HeaderValue::from_static("bp=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict")
+}
+
+fn signed_in_with(h: &HeaderMap) -> Option<String> {
+    cookie_value(h, PROVIDER_COOKIE).filter(|m| SIGN_IN_METHODS.contains(&m.as_str()) || m == "oauth")
+}
+
+/// A spending limit for a new key: absent = no limit, otherwise 0 (free models only)
+/// up to the largest single top-up.
+fn check_limit(app: &App, limit: Option<i64>) -> R<Option<i64>> {
+    match limit {
+        Some(l) if l < 0 || l > app.cfg.topup_max_cents * MICROS_PER_CENT => Err(err(
+            StatusCode::BAD_REQUEST,
+            "limit_micros must be between 0 and the largest top-up",
+        )),
+        other => Ok(other),
+    }
 }
 
 /// Browser calls must carry this header: a cross-site form cannot set it (CSRF).
@@ -445,6 +494,9 @@ struct CompleteConnect {
     origin: Option<String>,
     #[serde(default)]
     services: Vec<String>,
+    /// Total the new key may spend; absent = no limit, 0 = free models only.
+    #[serde(default)]
+    limit_micros: Option<i64>,
 }
 
 async fn complete_connect(
@@ -473,10 +525,11 @@ async fn complete_connect(
             ));
         }
     }
+    let limit = check_limit(&app, b.limit_micros)?;
     let e = dbe(&app);
-    let (kid, key) = app
+    let (kid, key, replaced) = app
         .db
-        .create_api_key(&id, &res.app.id, &res.scopes)
+        .connect_app_key(&id, &res.app.id, &res.scopes, limit)
         .await
         .map_err(&e)?;
     let balance = app.db.balance(&id).await.map_err(&e)?;
@@ -488,6 +541,8 @@ async fn complete_connect(
         "services": res.scopes,
         "target_origin": res.target_origin,
         "balance_micros": balance,
+        "limit_micros": limit,
+        "replaced": replaced,
     })))
 }
 
@@ -507,7 +562,10 @@ async fn create_account(
     app.metrics.accounts_created.fetch_add(1, Ordering::Relaxed);
     Ok((
         StatusCode::CREATED,
-        [(header::SET_COOKIE, session_cookie(&app, &h, &id))],
+        AppendHeaders([
+            (header::SET_COOKIE, session_cookie(&app, &h, &id)),
+            (header::SET_COOKIE, provider_cookie(&app, &h, "number")),
+        ]),
         Json(json!({"account_number": ids::format_account_number(&number)})),
     )
         .into_response())
@@ -537,7 +595,10 @@ async fn login(
     ))?;
     match app.db.account_by_number(&digits).await {
         Ok(id) => Ok((
-            [(header::SET_COOKIE, session_cookie(&app, &h, &id))],
+            AppendHeaders([
+                (header::SET_COOKIE, session_cookie(&app, &h, &id)),
+                (header::SET_COOKIE, provider_cookie(&app, &h, "number")),
+            ]),
             Json(json!({"ok": true})),
         )
             .into_response()),
@@ -550,7 +611,10 @@ async fn login(
 
 async fn logout() -> Response {
     (
-        [(header::SET_COOKIE, clear_cookie())],
+        AppendHeaders([
+            (header::SET_COOKIE, clear_cookie()),
+            (header::SET_COOKIE, clear_provider_cookie()),
+        ]),
         Json(json!({"ok": true})),
     )
         .into_response()
@@ -559,6 +623,8 @@ async fn logout() -> Response {
 #[derive(Deserialize)]
 struct OAuthQuery {
     next: Option<String>,
+    /// Which button the visitor pressed (github / google), for display only.
+    provider: Option<String>,
 }
 
 fn sanitize_next(next: Option<&str>) -> &str {
@@ -576,29 +642,44 @@ async fn oauth_login(
     if !app.cfg.oauth_enabled {
         return Err(err(StatusCode::NOT_FOUND, "not found"));
     }
-    let subject = h
+    let target = sanitize_next(q.next.as_deref());
+    let Some(subject) = h
         .get(app.cfg.oauth_user_header.as_str())
         .and_then(|v| v.to_str().ok())
         .map(str::trim)
         .filter(|s| !s.is_empty())
-        .ok_or(err(
-            StatusCode::UNAUTHORIZED,
-            "missing oauth identity header",
-        ))?;
+    else {
+        // Back on the page the visitor came from, which then says the sign-in did
+        // not finish (a plain JSON error when there is no page to go back to).
+        if q.next.is_none() {
+            return Err(err(StatusCode::UNAUTHORIZED, "missing oauth identity header"));
+        }
+        let sep = if target.contains('?') { '&' } else { '?' };
+        let back = format!("{target}{sep}signin=failed");
+        return Ok((
+            StatusCode::SEE_OTHER,
+            [(
+                header::LOCATION,
+                HeaderValue::from_str(&back).unwrap_or_else(|_| HeaderValue::from_static("/")),
+            )],
+        )
+            .into_response());
+    };
     let (id, created) = app.db.account_for_oauth(subject).await.map_err(dbe(&app))?;
     if created {
         app.metrics.accounts_created.fetch_add(1, Ordering::Relaxed);
     }
-    let target = sanitize_next(q.next.as_deref());
+    let method = q.provider.as_deref().unwrap_or("oauth");
     Ok((
         StatusCode::SEE_OTHER,
-        [
+        AppendHeaders([
             (header::SET_COOKIE, session_cookie(&app, &h, &id)),
+            (header::SET_COOKIE, provider_cookie(&app, &h, method)),
             (
                 header::LOCATION,
                 HeaderValue::from_str(target).unwrap_or_else(|_| HeaderValue::from_static("/")),
             ),
-        ],
+        ]),
     )
         .into_response())
 }
@@ -612,6 +693,7 @@ async fn me(State(app): St, h: HeaderMap) -> R<Json<Value>> {
         "keys": app.db.list_api_keys(&id).await.map_err(&e)?,
         "topups": app.db.list_payments(&id).await.map_err(&e)?,
         "services": app.cfg.service_tokens.keys().collect::<Vec<_>>(),
+        "signed_in_with": signed_in_with(&h),
     })))
 }
 
@@ -619,7 +701,10 @@ async fn delete_me(State(app): St, h: HeaderMap) -> R<Response> {
     let id = account(&app, &h, true).await?;
     let forfeited = app.db.delete_account(&id).await.map_err(dbe(&app))?;
     Ok((
-        [(header::SET_COOKIE, clear_cookie())],
+        AppendHeaders([
+            (header::SET_COOKIE, clear_cookie()),
+            (header::SET_COOKIE, clear_provider_cookie()),
+        ]),
         Json(json!({"deleted": true, "forfeited_micros": forfeited})),
     )
         .into_response())
@@ -631,6 +716,8 @@ struct NewKey {
     label: String,
     #[serde(default)]
     services: Vec<String>,
+    #[serde(default)]
+    limit_micros: Option<i64>,
 }
 
 async fn create_key(State(app): St, h: HeaderMap, Json(b): Json<NewKey>) -> R<Json<Value>> {
@@ -649,13 +736,14 @@ async fn create_key(State(app): St, h: HeaderMap, Json(b): Json<NewKey>) -> R<Js
             ));
         }
     }
+    let limit = check_limit(&app, b.limit_micros)?;
     let (kid, key) = app
         .db
-        .create_api_key(&id, &label, &b.services)
+        .create_limited_key(&id, &label, &b.services, limit)
         .await
         .map_err(dbe(&app))?;
     Ok(Json(
-        json!({"id": kid, "api_key": key, "label": label, "services": b.services}),
+        json!({"id": kid, "api_key": key, "label": label, "services": b.services, "limit_micros": limit}),
     ))
 }
 
@@ -921,12 +1009,13 @@ struct CredReq {
     amount_micros: i64,
 }
 
-async fn resolve(app: &App, svc: &str, cred: &str) -> R<String> {
+/// (account id, API key id when the credential is a key).
+async fn resolve(app: &App, svc: &str, cred: &str) -> R<(String, Option<String>)> {
     let c = ids::parse_credential(cred).ok_or(err(
         StatusCode::UNAUTHORIZED,
         "unknown account number or key",
     ))?;
-    app.db.resolve(&c, svc).await.map_err(dbe(app))
+    app.db.resolve_key(&c, svc).await.map_err(dbe(app))
 }
 
 /// Per-service pseudonym of an account (see the module docs).
@@ -937,7 +1026,7 @@ pub fn subject(pepper: &[u8], svc: &str, account_id: &str) -> String {
 
 async fn verify(State(app): St, h: HeaderMap, Json(b): Json<CredReq>) -> R<Json<Value>> {
     let svc = service(&app, &h)?;
-    let id = resolve(&app, &svc, &b.credential).await?;
+    let (id, _) = resolve(&app, &svc, &b.credential).await?;
     let bal = app.db.balance(&id).await.map_err(dbe(&app))?;
     Ok(Json(json!({
         "balance_micros": bal,
@@ -949,9 +1038,9 @@ async fn verify(State(app): St, h: HeaderMap, Json(b): Json<CredReq>) -> R<Json<
 async fn authorize(State(app): St, h: HeaderMap, Json(b): Json<CredReq>) -> R<Json<Value>> {
     let svc = service(&app, &h)?;
     let r = async {
-        let id = resolve(&app, &svc, &b.credential).await?;
+        let (id, key) = resolve(&app, &svc, &b.credential).await?;
         app.db
-            .hold(&id, &svc, b.amount_micros, app.cfg.hold_ttl_secs)
+            .hold_for(&id, key.as_deref(), &svc, b.amount_micros, app.cfg.hold_ttl_secs)
             .await
             .map_err(dbe(&app))
     }
@@ -1003,10 +1092,10 @@ async fn release(State(app): St, h: HeaderMap, Path(hid): Path<String>) -> R<Jso
 
 async fn charge(State(app): St, h: HeaderMap, Json(b): Json<CredReq>) -> R<Json<Value>> {
     let svc = service(&app, &h)?;
-    let id = resolve(&app, &svc, &b.credential).await?;
+    let (id, key) = resolve(&app, &svc, &b.credential).await?;
     let bal = app
         .db
-        .charge(&id, &svc, b.amount_micros)
+        .charge_for(&id, key.as_deref(), &svc, b.amount_micros)
         .await
         .map_err(dbe(&app))?;
     app.metrics
@@ -1128,6 +1217,28 @@ mod tests {
         assert_eq!(client_key(&h, peer), "10.0.0.1");
         h.insert("x-forwarded-for", "1.2.3.4, 10.0.0.2".parse().unwrap());
         assert_eq!(client_key(&h, peer), "1.2.3.4");
+    }
+
+    #[test]
+    fn sign_in_method_cookie() {
+        let mut h = HeaderMap::new();
+        assert_eq!(signed_in_with(&h), None);
+        h.insert(header::COOKIE, "bs=tok; bp=github".parse().unwrap());
+        assert_eq!(signed_in_with(&h).as_deref(), Some("github"));
+        h.insert(header::COOKIE, "bp=<script>".parse().unwrap());
+        assert_eq!(signed_in_with(&h), None);
+    }
+
+    #[tokio::test]
+    async fn key_limits_are_bounded() {
+        let app = test_app().await;
+        assert_eq!(check_limit(&app, None).ok(), Some(None));
+        assert_eq!(check_limit(&app, Some(0)).ok(), Some(Some(0)));
+        assert_eq!(check_limit(&app, Some(5_000_000)).ok(), Some(Some(5_000_000)));
+        assert!(check_limit(&app, Some(-1)).is_err());
+        assert!(check_limit(&app, Some(50_000 * MICROS_PER_CENT + 1)).is_err());
+        let v = provider_cookie(&app, &HeaderMap::new(), "evil;x=1");
+        assert!(v.to_str().unwrap().starts_with("bp=oauth;"));
     }
 
     #[test]

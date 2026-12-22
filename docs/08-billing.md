@@ -46,6 +46,11 @@ game extras, a VPN or anything else later. It is modelled on Mullvad / IVPN acco
   rate-limited (20 sign-in attempts per 10 min per client, in memory).
 - Apps such as a VPN client or a game can take the account number directly (like the
   Mullvad app). Programs (AI clients, scripts) should use a scoped API key instead.
+- A key can carry a spending limit (`limit_micros`, none = no limit). Open holds and
+  what the key already spent count against it, so a key limited to 0 can only use free
+  models. Connecting a registered site (`?connect=<id>`) asks the visitor for that
+  limit (Free only, $1, $5, No limit) and replaces the account's earlier key for the
+  same site, since a key is shown only once.
 
 ### Money: a USD ledger in micro-dollars
 
@@ -138,7 +143,8 @@ The `credential` is whatever the customer gave the service: an API key or an acc
 | `POST /v1/charge` | `{credential, amount_micros}` | one-shot purchase (a game extra, a day of VPN) |
 
 Errors: 401 unknown credential, 403 key not scoped for this service, 402
-`{balance_micros, topup_url}` not enough credit.
+`{balance_micros, topup_url}` not enough credit, 402 `{reason: "key_limit",
+limit_micros, spent_micros, topup_url}` the key's own spending limit is reached.
 
 To add a service `game`:
 1. Add `SERVICE_TOKEN_GAME` to `apps/billing/billing-secrets.sops.yaml` (`sops apps/billing/billing-secrets.sops.yaml`)
@@ -172,7 +178,9 @@ entitlement) is a natural next addition if it is needed.
   in-cluster: its VLM proxy forwards the visitor's own API key or account number (typed in
   TrailGraph's Transpose → VLM API key), so map scans are charged like any other call.
 - Only `/v1/models` (free, needs a valid key), `/v1/chat/completions`, `/v1/completions`
-  and `/v1/embeddings` are served to customers. The owner key `LLM_PROXY_API_KEY` stays
+  and `/v1/embeddings` are served to customers. A request whose price is 0 (a free model
+  and no request fee) only checks the key with `/v1/verify`: it takes no hold, so it works
+  at a $0 balance and with keys limited to free models. The owner key `LLM_PROXY_API_KEY` stays
   unmetered and can reach every `/v1` path.
 - Prices: `LLM_PRICES` in `apps/ai-bridge/gateway.yaml`, USD per million input/output
   tokens, per llama-swap model key: `default=0.20/0.60,qwen3-8b=0.10/0.30`.
