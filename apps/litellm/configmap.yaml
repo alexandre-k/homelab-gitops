@@ -22,8 +22,12 @@ data:
       #   tools  must support tool calls (assistants, agents)
       # To switch every app at once, change `model:` below (and api_base/api_key
       # if the provider changes). To switch one app, change the name it asks for.
-      # Each name falls back to the workstation (lan/default) when its model
-      # errors or is rate-limited (litellm_settings.fallbacks).
+      # They name one free OpenRouter chat model that supports tool calls, not
+      # openrouter/free: that router can pick a model the chat endpoint refuses
+      # (on Dec 22 it picked a "decisions" model for every request).
+      # Each name falls back to a second free model, then to the workstation
+      # (lan/default), when its model errors or is rate-limited
+      # (litellm_settings.fallbacks).
       # llm-gateway bills metered (bk_) keys by the name asked for, so when one
       # of these points at a paid model, set its price in LLM_PRICES
       # (apps/ai-bridge/gateway.yaml); it is 0/0 today. `default` can't be used
@@ -36,17 +40,24 @@ data:
       # plus `claude=<in>/<out>` (USD per million tokens) or `claude=deny` in LLM_PRICES.
       - model_name: fast
         litellm_params:
-          model: openrouter/openrouter/free
+          model: openrouter/nvidia/nemotron-3.5-super-vl:free
           api_key: os.environ/OPENROUTER_API_KEY
 
       - model_name: smart
         litellm_params:
-          model: openrouter/openrouter/free
+          model: openrouter/nvidia/nemotron-3.5-super-vl:free
           api_key: os.environ/OPENROUTER_API_KEY
 
       - model_name: tools
         litellm_params:
-          model: openrouter/openrouter/free
+          model: openrouter/nvidia/nemotron-3.5-super-vl:free
+          api_key: os.environ/OPENROUTER_API_KEY
+
+      # Second free model, tried when the first is rate-limited or down. Not a
+      # name for apps to ask for: only the fallbacks below use it.
+      - model_name: free-backup
+        litellm_params:
+          model: openrouter/nvidia/nemotron-3-ultra-550b-a55b:free
           api_key: os.environ/OPENROUTER_API_KEY
 
       # ── Providers ───────────────────────────────────────────────────────
@@ -133,9 +144,9 @@ data:
       # When a shared name's model errors (rate limit, outage), retry once on the
       # workstation. A reply that is merely bad (e.g. no JSON) is not an error.
       fallbacks:
-        - fast: ["lan/default"]
-        - smart: ["lan/default"]
-        - tools: ["lan/default"]
+        - fast: ["free-backup", "lan/default"]
+        - smart: ["free-backup", "lan/default"]
+        - tools: ["free-backup", "lan/default"]
 
     general_settings:
       master_key: os.environ/LITELLM_MASTER_KEY
