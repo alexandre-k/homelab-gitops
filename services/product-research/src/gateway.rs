@@ -648,11 +648,24 @@ async fn metered(
         .prices
         .cost(&p.model, p.prompt_estimate, p.max_output)
         + billing.cfg.request_fee_micros;
-    let hold = match billing.authorize(&credential, hold_amount.max(1)).await {
-        Ok(h) => h,
-        Err(d) => {
-            gw.denied.fetch_add(1, Ordering::Relaxed);
-            return denied_response(d);
+    // A free model (price 0, no request fee) needs a valid key but no money: check
+    // the key instead of holding funds, so it works at a $0 balance and with keys
+    // limited to free models.
+    let hold = if hold_amount <= 0 {
+        match billing.verify(&credential).await {
+            Ok(()) => String::new(),
+            Err(d) => {
+                gw.denied.fetch_add(1, Ordering::Relaxed);
+                return denied_response(d);
+            }
+        }
+    } else {
+        match billing.authorize(&credential, hold_amount).await {
+            Ok(h) => h,
+            Err(d) => {
+                gw.denied.fetch_add(1, Ordering::Relaxed);
+                return denied_response(d);
+            }
         }
     };
     gw.metered.fetch_add(1, Ordering::Relaxed);

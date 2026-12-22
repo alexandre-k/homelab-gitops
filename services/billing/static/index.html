@@ -9,65 +9,174 @@
 <script src="/app.js" defer></script>
 </head>
 <body>
-<main>
-  <header><h1>Your account</h1><p class="tag">No email. No password. No personal data.</p></header>
+<header class="topbar">
+  <div class="brand">
+    <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect width="26" height="26" rx="7" fill="#141A23"/><path d="M8 18V8h5.2a3.3 3.3 0 0 1 0 6.6H8" stroke="#7FA3FF" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <span>Packetwraith</span>
+  </div>
+  <span class="domain"><svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>pay.packetwraith.site</span>
+</header>
+<div id="signed-bar" class="signed-bar" hidden>
+  <span><span class="dot" aria-hidden="true"></span><span id="signed-text">Signed in</span></span>
+  <button id="switch" class="link" type="button">Switch</button>
+</div>
 
+<main>
   <p id="flash" class="flash" role="status" hidden></p>
 
-  <div id="ecosystem-card" class="card" hidden>
-    <h2>Shared homelab wallet</h2>
-    <p class="hint">One prepaid balance works across these apps:</p>
-    <ul id="ecosystem-apps" class="app-list"></ul>
+  <!-- The site asking (Connect mode only). -->
+  <div id="app-id" class="app-id" hidden>
+    <img id="app-icon" alt="" width="48" height="48">
+    <div>
+      <p id="app-name" class="name"></p>
+      <p class="verified"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span id="app-origin">Verified site</span></p>
+    </div>
   </div>
 
-  <section id="welcome" hidden>
-    <div class="card">
-      <h2>New here?</h2>
-      <p>Get an account number in one click. That number is all you need.</p>
-      <button id="create" class="big">Create my account</button>
+  <!-- 1 · Sign in (Connect and the plain portal) -->
+  <section id="signin" hidden>
+    <div>
+      <h1 id="signin-title">Your Packetwraith wallet</h1>
+      <p id="signin-lead" class="lead">One prepaid balance for AI and other apps. No email, no password.</p>
     </div>
-    <div class="card">
-      <h2>Already have an account?</h2>
+    <div id="signin-failed" class="callout warn" role="alert" hidden>
+      <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v4h-4"/></svg>
+      <p>The sign-in was canceled or timed out. Try again, or use your account number.</p>
+    </div>
+    <div class="card" aria-label="Sign in">
+      <div id="oauth-buttons" hidden>
+        <div class="actions">
+          <a id="oauth-github" class="btn btn-dark" href="/api/v1/login/oauth?provider=github"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0 0 22 12.017C22 6.484 17.522 2 12 2z"/></svg>Continue with GitHub</a>
+          <a id="oauth-google" class="btn btn-out" href="/api/v1/login/oauth?provider=google"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/><path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/></svg>Continue with Google</a>
+        </div>
+        <p class="divider">or use your account number</p>
+      </div>
       <form id="login">
-        <label for="number">Your 16-digit account number</label>
-        <input id="number" inputmode="numeric" autocomplete="off" spellcheck="false"
-               placeholder="1234 5678 9012 3456" maxlength="23" required>
-        <button class="big" type="submit">Sign in</button>
+        <label for="number">16-digit account number</label>
+        <input id="number" class="digits" inputmode="numeric" autocomplete="off" spellcheck="false"
+               placeholder="0000 0000 0000 0000" maxlength="19" required>
+        <button class="btn btn-out" type="submit">Sign in</button>
       </form>
     </div>
-    <div id="oauth-card" class="card" hidden>
-      <h2>Sign in with OAuth</h2>
-      <p class="hint">Links your OAuth login to an anonymous wallet without storing your email or name.</p>
-      <a id="oauth-login" class="big btn-link" href="/api/v1/login/oauth">Continue with OAuth</a>
-    </div>
+    <p class="center hint">New to Packetwraith? <button id="create" class="link" type="button">Create a wallet in one click</button></p>
+    <p class="fine">No email, name or password is stored. Your sign-in only links to an anonymous wallet.</p>
+    <button id="cancel-signin" class="btn btn-quiet connect-only" type="button" hidden>Cancel</button>
   </section>
 
+  <!-- 1b · New wallet: save the number -->
   <section id="created" hidden>
+    <p id="created-steps" class="steps connect-only" hidden><span class="on"><span class="n">1</span> Save your number</span><span class="bar"></span><span><span class="n">2</span> Approve the site</span></p>
+    <div>
+      <h1>Your wallet is ready</h1>
+      <p class="lead">Keep this number somewhere safe. It is the only way back into your wallet.</p>
+    </div>
     <div class="card">
-      <h2>This is your account number</h2>
-      <p class="number" id="new-number"></p>
-      <button id="copy" class="secondary">Copy</button>
-      <p><strong>Write it down or save it in your password manager.</strong>
-         It is the only way into your account. We cannot recover it, because we never know who you are.</p>
-      <label class="check"><input type="checkbox" id="saved"> I have saved my account number</label>
-      <button id="continue" class="big" disabled>Continue</button>
+      <div class="number-box"><span class="cap">Your 16-digit account number</span><span id="new-number" class="value"></span></div>
+      <div class="row-2">
+        <button id="copy" class="btn btn-out" type="button">Copy</button>
+        <button id="download" class="btn btn-out" type="button">Download</button>
+      </div>
+      <div class="callout warn">
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17.5v.01"/></svg>
+        <p>Nobody can recover this number for you. If you lose it, any balance inside is gone. A password manager works well.</p>
+      </div>
+      <label class="check"><input type="checkbox" id="saved"> I've saved my account number</label>
+    </div>
+    <button id="continue" class="btn btn-main" type="button" disabled>Continue</button>
+    <p id="created-oauth-tip" class="center hint" hidden>Rather not keep a number? <button id="back-signin" class="link" type="button">Go back</button> and continue with GitHub or Google.</p>
+  </section>
+
+  <!-- 2 · Approve the site -->
+  <section id="approve" hidden>
+    <h1>Allow this site to use your wallet?</h1>
+    <div class="card">
+      <ul class="perms">
+        <li><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#157347" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><strong>Chat with AI models</strong> through your wallet. Free models cost $0.</span></li>
+        <li><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#157347" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><strong>Spend on paid models</strong>, only up to the limit you pick below.</span></li>
+        <li><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><rect x="9" y="11" width="6" height="5" rx="1"/><path d="M10.5 11V9.5a1.5 1.5 0 0 1 3 0V11"/></svg><span class="hint">It can't see your account number, payments or other keys.</span></li>
+      </ul>
+      <hr class="sep">
+      <fieldset>
+        <legend id="limit-label">Spending limit for this site</legend>
+        <div id="limits" class="limits" role="radiogroup" aria-labelledby="limit-label"></div>
+      </fieldset>
+      <p class="hint">Balance <strong id="approve-balance">$0.00</strong> · <a id="add-credits" href="/topup" target="_blank" rel="noopener">Add credits</a> any time, here or later.</p>
+    </div>
+    <div class="actions">
+      <button id="connect-confirm" class="btn btn-main" type="button">Connect and return to the site</button>
+      <button id="connect-cancel" class="btn btn-quiet" type="button">Cancel</button>
+    </div>
+    <p id="approve-fine" class="fine">The key goes only to this site. You can remove it from your wallet at any time.</p>
+  </section>
+
+  <!-- State · Already connected -->
+  <section id="already" hidden>
+    <div>
+      <h1>This site is already connected</h1>
+      <p id="already-lead" class="lead">Your wallet gave this site a key before. Reconnect if the site lost it, for example after you cleared its data or switched browsers.</p>
+    </div>
+    <dl class="card details">
+      <div><dt>Site</dt><dd id="already-site"></dd></div>
+      <div><dt>Spending limit</dt><dd id="already-limit"></dd></div>
+      <div><dt>Balance</dt><dd id="already-balance"></dd></div>
+    </dl>
+    <div class="actions">
+      <button id="reconnect" class="btn btn-main" type="button">Reconnect this site</button>
+      <button id="already-cancel" class="btn btn-quiet" type="button">Cancel</button>
+    </div>
+    <p class="fine">Reconnecting gives the site a new key and removes the old one. For your safety, an old key is never sent twice.</p>
+  </section>
+
+  <!-- 3 · Connected -->
+  <section id="done" hidden>
+    <div class="hero">
+      <div class="pair">
+        <img id="done-icon" alt="" width="48" height="48">
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        <span class="badge ok"><svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+      </div>
+      <h1 id="done-title">Connected</h1>
+      <p id="done-lead" class="lead">You can start now. This window closes by itself in 3 seconds.</p>
+    </div>
+    <dl class="card details">
+      <div><dt>Site</dt><dd id="done-site"></dd></div>
+      <div><dt>Spending limit</dt><dd id="done-limit"></dd></div>
+      <div><dt>Balance</dt><dd id="done-balance"></dd></div>
+    </dl>
+    <div class="actions">
+      <button id="done-close" class="btn btn-main" type="button">Return to the site now</button>
+      <a class="btn btn-quiet" href="/">Open my wallet</a>
     </div>
   </section>
 
-  <section id="dashboard" hidden>
-    <div id="connect-card" class="card" hidden>
-      <div class="app-head">
-        <img id="connect-icon" class="app-icon" alt="" width="36" height="36" hidden>
-        <div>
-          <h2 id="connect-title">Connect app</h2>
-          <p id="connect-app-desc" class="hint"></p>
-        </div>
-      </div>
-      <p id="connect-desc" class="hint"></p>
-      <button id="connect-confirm" class="big">Connect &amp; return</button>
-      <button id="connect-cancel" class="secondary">Cancel</button>
+  <!-- State · the site's window is gone: hand the key over by hand -->
+  <section id="keyhand" hidden>
+    <div class="card">
+      <span class="badge info"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/></svg></span>
+      <h2>Paste this key on the site</h2>
+      <p id="keyhand-lead" class="lead">We couldn't send you back automatically. Copy this one-time key and paste it into the site. It's shown only once.</p>
+      <p id="keyhand-key" class="key-box"></p>
+      <button id="keyhand-copy" class="btn btn-main" type="button">Copy key</button>
     </div>
+    <a class="btn btn-quiet" href="/">Open my wallet</a>
+  </section>
 
+  <!-- State · unknown site -->
+  <section id="unknown" hidden>
+    <div class="card">
+      <span class="badge err"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#B42318" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17.5v.01"/></svg></span>
+      <h2>This site can't connect to Packetwraith</h2>
+      <p class="lead">We don't recognize this site, so nothing was shared. You can safely close this window.</p>
+      <button id="unknown-close" class="btn btn-out" type="button">Close this window</button>
+    </div>
+    <div id="ecosystem-card" class="card" hidden>
+      <h2>Sites that work with Packetwraith</h2>
+      <ul id="ecosystem-apps" class="app-list"></ul>
+    </div>
+  </section>
+
+  <!-- The plain portal: balance, top-ups, keys -->
+  <section id="dashboard" hidden>
     <div class="card balance">
       <p class="label">Balance</p>
       <p class="amount" id="balance">–</p>
@@ -76,7 +185,7 @@
     <div class="card">
       <h2>Add money</h2>
       <p id="pay-off" hidden>Payments are not switched on yet.</p>
-      <div id="pay-on">
+      <div id="pay-on" class="actions">
         <div class="presets" id="presets"></div>
         <form id="custom" class="row">
           <label for="custom-amount" class="sr">Other amount in US dollars</label>
@@ -90,17 +199,17 @@
     </div>
 
     <details class="card">
-      <summary>Keys for apps and developers</summary>
-      <p class="hint">Apps can use your account number directly. For programs (for example an AI client),
-        create a key instead. You can limit a key to one service and delete it any time.</p>
+      <summary>Connected sites and keys</summary>
+      <p class="hint">Sites you connected get their own key. For programs (for example an AI client),
+        create a key here. You can limit a key to one service and delete it any time.</p>
+      <ul id="keys" class="list"></ul>
       <form id="new-key">
         <label for="key-label">Name (optional)</label>
         <input id="key-label" maxlength="40" placeholder="laptop">
-        <fieldset id="key-services"><legend>Allowed services (none checked = all)</legend></fieldset>
+        <fieldset id="key-services" class="services"><legend>Allowed services (none checked = all)</legend></fieldset>
         <button type="submit" class="secondary">Create key</button>
       </form>
       <p id="key-once" class="once" hidden></p>
-      <ul id="keys" class="list"></ul>
     </details>
 
     <details class="card">
@@ -109,19 +218,18 @@
     </details>
 
     <div class="card actions">
-      <button id="logout" class="secondary">Sign out</button>
+      <button id="logout" class="secondary" type="button">Sign out</button>
       <details>
         <summary class="danger-link">Delete my account</summary>
         <p>This erases your account and any remaining balance. It cannot be undone.</p>
         <label for="confirm-delete">Type DELETE to confirm</label>
         <input id="confirm-delete" autocomplete="off">
-        <button id="delete" class="danger">Delete forever</button>
+        <button id="delete" class="danger" type="button">Delete forever</button>
       </details>
     </div>
   </section>
-
-  <footer><p>We store a scrambled form of your account number, your balance and, for 30 days, your payments.
-    No names, emails, IP addresses or browsing data.</p></footer>
 </main>
+<footer class="page"><p>We store a scrambled form of your account number, your balance and, for 30 days, your payments.
+  No names, emails, IP addresses or browsing data.</p></footer>
 </body>
 </html>

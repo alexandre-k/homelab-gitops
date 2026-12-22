@@ -39,6 +39,12 @@ pub enum Error {
     InsufficientFunds {
         balance: i64,
     },
+    /// The API key's own spending limit (set when a site was connected) would be
+    /// exceeded. The wallet may still have money.
+    KeyLimit {
+        limit: i64,
+        spent: i64,
+    },
     BadRequest(String),
     Db(String),
 }
@@ -133,6 +139,14 @@ CREATE INDEX oauth_links_account ON oauth_links(account_id);
 "#,
 r#"
 ALTER TABLE payments ADD COLUMN app TEXT;
+"#,
+r#"
+-- Per-key spending limit (NULL = no limit) and what the key has spent so far.
+ALTER TABLE api_keys ADD COLUMN limit_micros BIGINT CHECK (limit_micros >= 0);
+ALTER TABLE api_keys ADD COLUMN spent_micros BIGINT NOT NULL DEFAULT 0;
+-- Which key took a hold, so open holds count against that key's limit.
+ALTER TABLE holds ADD COLUMN key_id TEXT REFERENCES api_keys(id) ON DELETE SET NULL;
+CREATE INDEX holds_key ON holds(key_id) WHERE key_id IS NOT NULL;
 "#];
 
 #[derive(Clone)]
@@ -154,6 +168,9 @@ pub struct ApiKeyInfo {
     pub label: String,
     pub services: Vec<String>,
     pub created_on: String,
+    /// None = no limit.
+    pub limit_micros: Option<i64>,
+    pub spent_micros: i64,
 }
 
 #[derive(Debug, Clone, serde::Serialize)]
@@ -453,20 +470,32 @@ impl Db {
     }
 
     /// Resolve a credential for `service`. API keys must be scoped for it (or unscoped).
+    #[cfg(test)]
     pub async fn resolve(&self, cred: &Credential, service: &str) -> Result<String> {
+        self.resolve_key(cred, service).await.map(|(a, _)| a)
+    }
+
+    /// Like `resolve`, plus the API key's id (None for an account number), so that
+    /// spending can be counted against the key's own limit.
+    pub async fn resolve_key(
+        &self,
+        cred: &Credential,
+        service: &str,
+    ) -> Result<(String, Option<String>)> {
         match cred {
-            Credential::Account(d) => self.account_by_number(d).await,
+            Credential::Account(d) => Ok((self.account_by_number(d).await?, None)),
             Credential::ApiKey(k) => {
                 let c = self.pool.get().await?;
                 let row = c
                     .query_opt(
-                        "SELECT account_id, services FROM api_keys WHERE key_hash = $1",
+                        "SELECT account_id, services, id FROM api_keys WHERE key_hash = $1",
                         &[&ids::sha256(k.as_bytes())],
                     )
                     .await?
                     .ok_or(Error::Unauthorized)?;
                 let account: String = row.get(0);
                 let services: Vec<String> = row.get(1);
+                let key_id: String = row.get(2);
                 if !services.is_empty() && !services.iter().any(|s| s == service) {
                     return Err(Error::Forbidden);
                 }
@@ -475,17 +504,32 @@ impl Db {
                     &[&account],
                 )
                 .await?;
-                Ok(account)
+                Ok((account, Some(key_id)))
             }
         }
     }
 
+    #[cfg(test)]
     pub async fn create_api_key(
         &self,
         account_id: &str,
         label: &str,
         services: &[String],
     ) -> Result<(String, String)> {
+        self.create_limited_key(account_id, label, services, None).await
+    }
+
+    /// A key that may spend at most `limit` micro-USD in total (None = no limit).
+    pub async fn create_limited_key(
+        &self,
+        account_id: &str,
+        label: &str,
+        services: &[String],
+        limit: Option<i64>,
+    ) -> Result<(String, String)> {
+        if limit.is_some_and(|l| l < 0) {
+            return Err(Error::BadRequest("limit must not be negative".into()));
+        }
         let c = self.pool.get().await?;
         let count: i64 = c
             .query_one(
@@ -500,18 +544,41 @@ impl Db {
         let key = ids::new_api_key();
         let id = ids::random_id("key_");
         c.execute(
-            "INSERT INTO api_keys (id, account_id, key_hash, label, services) VALUES ($1, $2, $3, $4, $5)",
-            &[&id, &account_id, &ids::sha256(key.as_bytes()), &label, &services],
+            "INSERT INTO api_keys (id, account_id, key_hash, label, services, limit_micros) VALUES ($1, $2, $3, $4, $5, $6)",
+            &[&id, &account_id, &ids::sha256(key.as_bytes()), &label, &services, &limit],
         )
         .await?;
         Ok((id, key))
+    }
+
+    /// Connect a registered app: a new key labelled with the app's id, and the
+    /// account's older keys for that app removed (a key is shown only once, so a
+    /// site that lost its key gets a new one instead). Returns (id, key, replaced).
+    pub async fn connect_app_key(
+        &self,
+        account_id: &str,
+        app_id: &str,
+        services: &[String],
+        limit: Option<i64>,
+    ) -> Result<(String, String, u64)> {
+        let (id, key) = self
+            .create_limited_key(account_id, app_id, services, limit)
+            .await?;
+        let c = self.pool.get().await?;
+        let replaced = c
+            .execute(
+                "DELETE FROM api_keys WHERE account_id = $1 AND label = $2 AND id <> $3",
+                &[&account_id, &app_id, &id],
+            )
+            .await?;
+        Ok((id, key, replaced))
     }
 
     pub async fn list_api_keys(&self, account_id: &str) -> Result<Vec<ApiKeyInfo>> {
         let c = self.pool.get().await?;
         Ok(c
             .query(
-                "SELECT id, label, services, created_on::TEXT FROM api_keys WHERE account_id = $1 ORDER BY created_on, id",
+                "SELECT id, label, services, created_on::TEXT, limit_micros, spent_micros FROM api_keys WHERE account_id = $1 ORDER BY created_on, id",
                 &[&account_id],
             )
             .await?
@@ -521,6 +588,8 @@ impl Db {
                 label: r.get(1),
                 services: r.get(2),
                 created_on: r.get(3),
+                limit_micros: r.get(4),
+                spent_micros: r.get(5),
             })
             .collect())
     }
@@ -585,9 +654,50 @@ impl Db {
 
     // ── spending (the internal service API) ──────────────────────────────────────
 
+    #[cfg(test)]
     pub async fn hold(
         &self,
         account_id: &str,
+        service: &str,
+        amount: i64,
+        ttl_secs: i64,
+    ) -> Result<Hold> {
+        self.hold_for(account_id, None, service, amount, ttl_secs)
+            .await
+    }
+
+    /// Fails with `KeyLimit` when the key's limit cannot cover what it has spent,
+    /// what it holds now and `amount`. Locks the key row until the transaction ends,
+    /// so concurrent requests on one key cannot overspend its limit.
+    async fn check_key_limit<C: GenericClient>(c: &C, key_id: &str, amount: i64) -> Result<()> {
+        let Some(row) = c
+            .query_opt(
+                "SELECT limit_micros, spent_micros FROM api_keys WHERE id = $1 FOR UPDATE",
+                &[&key_id],
+            )
+            .await?
+        else {
+            return Err(Error::Unauthorized);
+        };
+        let (limit, spent): (Option<i64>, i64) = (row.get(0), row.get(1));
+        let Some(limit) = limit else { return Ok(()) };
+        let held: i64 = c
+            .query_one(
+                "SELECT COALESCE(SUM(amount), 0)::BIGINT FROM holds WHERE key_id = $1",
+                &[&key_id],
+            )
+            .await?
+            .get(0);
+        if spent + held + amount > limit {
+            return Err(Error::KeyLimit { limit, spent });
+        }
+        Ok(())
+    }
+
+    pub async fn hold_for(
+        &self,
+        account_id: &str,
+        key_id: Option<&str>,
         service: &str,
         amount: i64,
         ttl_secs: i64,
@@ -597,6 +707,9 @@ impl Db {
         }
         let mut c = self.pool.get().await?;
         let tx = c.transaction().await?;
+        if let Some(k) = key_id {
+            Self::check_key_limit(&tx, k, amount).await?;
+        }
         let id = ids::random_id("hold_");
         let r = Self::post(
             &tx,
@@ -616,9 +729,9 @@ impl Db {
             return Err(e.into());
         }
         tx.execute(
-            "INSERT INTO holds (id, account_id, service, amount, expires_at)
-             VALUES ($1, $2, $3, $4, now() + make_interval(secs => $5::BIGINT::DOUBLE PRECISION))",
-            &[&id, &account_id, &service, &amount, &ttl_secs],
+            "INSERT INTO holds (id, account_id, service, amount, expires_at, key_id)
+             VALUES ($1, $2, $3, $4, now() + make_interval(secs => $5::BIGINT::DOUBLE PRECISION), $6)",
+            &[&id, &account_id, &service, &amount, &ttl_secs, &key_id],
         )
         .await?;
         let balance = Self::balance_of(&tx, account_id).await?;
@@ -638,13 +751,21 @@ impl Db {
         let tx = c.transaction().await?;
         let row = tx
             .query_opt(
-                "DELETE FROM holds WHERE id = $1 AND service = $2 RETURNING account_id, amount",
+                "DELETE FROM holds WHERE id = $1 AND service = $2 RETURNING account_id, amount, key_id",
                 &[&hold_id, &service],
             )
             .await?
             .ok_or(Error::NotFound)?;
-        let (account_id, held): (String, i64) = (row.get(0), row.get(1));
+        let (account_id, held, key_id): (String, i64, Option<String>) =
+            (row.get(0), row.get(1), row.get(2));
         let charged = used.clamp(0, held);
+        if let Some(k) = key_id.filter(|_| charged > 0) {
+            tx.execute(
+                "UPDATE api_keys SET spent_micros = spent_micros + $2 WHERE id = $1",
+                &[&k, &charged],
+            )
+            .await?;
+        }
         Self::post(
             &tx,
             if charged == 0 { "release" } else { "capture" },
@@ -662,12 +783,31 @@ impl Db {
     }
 
     /// One-shot purchase (a game extra, a day of VPN, ...). Returns the new balance.
+    #[cfg(test)]
     pub async fn charge(&self, account_id: &str, service: &str, amount: i64) -> Result<i64> {
+        self.charge_for(account_id, None, service, amount).await
+    }
+
+    pub async fn charge_for(
+        &self,
+        account_id: &str,
+        key_id: Option<&str>,
+        service: &str,
+        amount: i64,
+    ) -> Result<i64> {
         if amount <= 0 {
             return Err(Error::BadRequest("amount must be positive".into()));
         }
         let mut c = self.pool.get().await?;
         let tx = c.transaction().await?;
+        if let Some(k) = key_id {
+            Self::check_key_limit(&tx, k, amount).await?;
+            tx.execute(
+                "UPDATE api_keys SET spent_micros = spent_micros + $2 WHERE id = $1",
+                &[&k, &amount],
+            )
+            .await?;
+        }
         let r = Self::post(
             &tx,
             "charge",
@@ -1143,6 +1283,93 @@ pub mod pg_tests {
         assert_eq!(db.release_expired_holds().await.unwrap(), 6);
         assert_eq!(db.balance(&id).await.unwrap(), 200);
         assert_eq!(db.trial_balance().await.unwrap(), 0);
+    }
+
+    #[tokio::test]
+    async fn key_limits_and_app_keys() {
+        let db = db_or_skip!();
+        let (id, _) = db.create_account().await.unwrap();
+        db.grant(&id, 10_000).await.unwrap();
+
+        // "Free models only": a limit of 0 refuses any paid hold or charge.
+        let (free_id, free) = db
+            .create_limited_key(&id, "free", &[], Some(0))
+            .await
+            .unwrap();
+        let (acct, kid) = db
+            .resolve_key(&Credential::ApiKey(free), "llm")
+            .await
+            .unwrap();
+        assert_eq!((acct.as_str(), kid.as_deref()), (id.as_str(), Some(free_id.as_str())));
+        assert!(matches!(
+            db.hold_for(&id, Some(&free_id), "llm", 1, 60).await,
+            Err(Error::KeyLimit { limit: 0, spent: 0 })
+        ));
+        assert!(matches!(
+            db.charge_for(&id, Some(&free_id), "game", 1).await,
+            Err(Error::KeyLimit { limit: 0, spent: 0 })
+        ));
+
+        // A $-limit counts open holds and captured spend; the wallet is untouched by refusals.
+        let (kid, _) = db
+            .create_limited_key(&id, "capped", &[], Some(1_000))
+            .await
+            .unwrap();
+        let h = db.hold_for(&id, Some(&kid), "llm", 600, 60).await.unwrap();
+        assert!(matches!(
+            db.hold_for(&id, Some(&kid), "llm", 500, 60).await,
+            Err(Error::KeyLimit { limit: 1_000, spent: 0 })
+        ));
+        assert_eq!(db.capture(&h.id, "llm", 250).await.unwrap(), (250, 9_750));
+        assert_eq!(db.charge_for(&id, Some(&kid), "game", 700).await.unwrap(), 9_050);
+        assert!(matches!(
+            db.charge_for(&id, Some(&kid), "game", 51).await,
+            Err(Error::KeyLimit { limit: 1_000, spent: 950 })
+        ));
+        // Releasing a hold spends nothing.
+        let h = db.hold_for(&id, Some(&kid), "llm", 50, 60).await.unwrap();
+        db.capture(&h.id, "llm", 0).await.unwrap();
+        let keys = db.list_api_keys(&id).await.unwrap();
+        let capped = keys.iter().find(|k| k.id == kid).unwrap();
+        assert_eq!((capped.limit_micros, capped.spent_micros), (Some(1_000), 950));
+        assert_eq!(db.balance(&id).await.unwrap(), 9_050);
+        assert_eq!(db.trial_balance().await.unwrap(), 0);
+
+        // Concurrent holds on one key never pass its limit.
+        let (kid2, _) = db
+            .create_limited_key(&id, "race", &[], Some(100))
+            .await
+            .unwrap();
+        let mut set = tokio::task::JoinSet::new();
+        for _ in 0..10 {
+            let (db, id, k) = (db.clone(), id.clone(), kid2.clone());
+            set.spawn(async move { db.hold_for(&id, Some(&k), "llm", 30, 60).await.is_ok() });
+        }
+        let mut ok = 0;
+        while let Some(r) = set.join_next().await {
+            ok += r.unwrap() as i32;
+        }
+        assert_eq!(ok, 3);
+
+        // Reconnecting an app replaces its earlier key, and leaves other keys alone.
+        let (a1, k1, _) = db
+            .connect_app_key(&id, "portfolio", &["llm".into()], Some(0))
+            .await
+            .unwrap();
+        let (a2, _, replaced) = db
+            .connect_app_key(&id, "portfolio", &["llm".into()], None)
+            .await
+            .unwrap();
+        assert_ne!(a1, a2);
+        assert_eq!(replaced, 1);
+        assert!(matches!(
+            db.resolve(&Credential::ApiKey(k1), "llm").await,
+            Err(Error::Unauthorized)
+        ));
+        let keys = db.list_api_keys(&id).await.unwrap();
+        assert_eq!(keys.iter().filter(|k| k.label == "portfolio").count(), 1);
+        assert!(keys.iter().any(|k| k.id == kid));
+        assert!(db.create_limited_key(&id, "bad", &[], Some(-1)).await.is_err());
     }
 
     #[tokio::test]
