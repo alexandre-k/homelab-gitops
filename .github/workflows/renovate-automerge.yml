@@ -11,6 +11,12 @@ name: Renovate auto-merge
 #
 # Only PRs that Renovate itself marked "Automerge: Enabled" are touched, so packageRules
 # with automerge=false (databases, Flux) still wait for a human.
+#
+# Loop breaker: on 2026-12-13 Renovate reopened renovate/minor-patch about 100 times in
+# three hours (#75-#174), and each copy was merged here within a minute as an empty
+# "Pin dependencies" commit, starting ~10 workflow runs every time (~1,000 that day).
+# So auto-merge is held for a human when the PR changes no files, or when a PR from the
+# same Renovate branch was already merged in the last 6 hours.
 on:
   pull_request:
     types: [opened, reopened, synchronize, ready_for_review]
@@ -59,6 +65,8 @@ jobs:
           GH_REPO: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_BODY: ${{ github.event.pull_request.body }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          CHANGED_FILES: ${{ github.event.pull_request.changed_files }}
           FREEZE: ${{ vars.EMERGENCY_FREEZE }}
         run: |
           set -euo pipefail
@@ -69,6 +77,22 @@ jobs:
           fi
           if ! grep -qiE 'automerge\*\*: *enabled' <<<"$PR_BODY"; then
             echo "Renovate did not mark this PR for automerge (packageRules require a human): leaving it."
+            exit 0
+          fi
+          hold() {
+            gh pr merge "$PR_NUMBER" --disable-auto 2>/dev/null || true
+            gh pr comment "$PR_NUMBER" --body "⏸️ **Auto-merge held**: $1 This looks like a Renovate merge loop, so it waits for a human: merge with \`!merge $PR_NUMBER\` or close it."
+            echo "::warning title=Auto-merge held::$1"
+          }
+          if [[ "$CHANGED_FILES" == 0 ]]; then
+            hold "the PR changes no files."
+            exit 0
+          fi
+          since=$(date -u -d '6 hours ago' +%Y-%m-%dT%H:%M:%SZ)
+          recent=$(gh pr list --state merged --head "$HEAD_REF" --author 'app/renovate' --limit 20 \
+            --json number,mergedAt --jq "[.[] | select(.mergedAt > \"$since\" and .number != $PR_NUMBER)] | length")
+          if (( recent > 0 )); then
+            hold "a PR from \`$HEAD_REF\` was already merged in the last 6 hours."
             exit 0
           fi
           # Approval satisfies "required reviews" branch protection (needs Settings ->

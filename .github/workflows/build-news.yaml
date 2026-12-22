@@ -2,8 +2,8 @@ name: Build news
 
 # Altera News, built from the alexandre-k/altera-news commit in services/news/ALTERA_REF.
 # Its own CI runs the unit and PostgreSQL tests; the Dockerfile runs the unit tests again.
-# PRs: build only. main: build, push to GHCR, then pin apps/news/deployment.yaml to the
-# new tag@digest.
+# PRs that change this workflow: build only. main: build, push to GHCR, then pin
+# apps/news/deployment.yaml to the new tag@digest.
 #
 # The pin is pushed straight to main with a deploy key: main's ruleset ("Protect main
 # (Flux deploys it)") requires a pull request, and deploy keys are on its bypass list,
@@ -11,10 +11,13 @@ name: Build news
 # NEWS_DEPLOY_KEY; its public half is a deploy key on this repository with write access.
 # The pin only touches apps/news/deployment.yaml, which is not in `paths` below, so it
 # does not start this workflow again.
+#
+# Deploy PRs (a new ALTERA_REF) are not built twice: altera-news's own CI has already
+# tested that commit, and if the image fails to build on main, nothing is pinned and the
+# site stays on its current version. A PR still builds when it changes this workflow.
 on:
   pull_request:
     paths:
-      - "services/news/**"
       - ".github/workflows/build-news.yaml"
   push:
     branches: [main]
