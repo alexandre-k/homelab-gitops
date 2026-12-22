@@ -34,7 +34,7 @@ spec:
         - name: trailgraph
           # Built by alexandre-k/trailgraph .github/workflows/deploy.yml. Pinned to a release
           # (vX.Y.Z tag → image X.Y.Z); Renovate opens a bump PR for each new release (renovate.json).
-          image: ghcr.io/alexandre-k/trailgraph:0.2.2@sha256:af50c6b51131eafc1a04800e4869ac6af003fc33fc1aba06520c89fdd20614da
+          image: ghcr.io/alexandre-k/trailgraph:0.3.2@sha256:3e6395cb14c5d6e466f9881744984667c65189f43eda4b8b551f172805658151
           envFrom:
             - configMapRef:
                 name: trailgraph-config
