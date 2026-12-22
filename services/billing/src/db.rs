@@ -147,6 +147,19 @@ ALTER TABLE api_keys ADD COLUMN spent_micros BIGINT NOT NULL DEFAULT 0;
 -- Which key took a hold, so open holds count against that key's limit.
 ALTER TABLE holds ADD COLUMN key_id TEXT REFERENCES api_keys(id) ON DELETE SET NULL;
 CREATE INDEX holds_key ON holds(key_id) WHERE key_id IS NOT NULL;
+"#,
+r#"
+-- How a key was made: `app` is set when a registered site got it through Connect
+-- (and `app_origin` is the site it was handed to); NULL = made by hand.
+ALTER TABLE api_keys ADD COLUMN app TEXT;
+ALTER TABLE api_keys ADD COLUMN app_origin TEXT;
+-- Day granularity, like accounts.active_on.
+ALTER TABLE api_keys ADD COLUMN last_used_on DATE;
+-- The key stops working after this day (NULL = never).
+ALTER TABLE api_keys ADD COLUMN expires_on DATE;
+-- Which key spent, so usage can be shown per connected app. Folded away with the
+-- rest of the entry by the ledger retention job.
+ALTER TABLE entries ADD COLUMN key_id TEXT;
 "#];
 
 #[derive(Clone)]
@@ -171,6 +184,42 @@ pub struct ApiKeyInfo {
     /// None = no limit.
     pub limit_micros: Option<i64>,
     pub spent_micros: i64,
+    /// Registered app that received the key through Connect; None = made by hand.
+    pub app: Option<String>,
+    /// The site origin the key was handed to (Connect keys only).
+    pub app_origin: Option<String>,
+    pub last_used_on: Option<String>,
+    pub expires_on: Option<String>,
+}
+
+/// What a new key looks like. `expires_on` is a `YYYY-MM-DD` day.
+#[derive(Debug, Clone, Default)]
+pub struct KeySpec {
+    pub label: String,
+    pub services: Vec<String>,
+    pub limit: Option<i64>,
+    pub app: Option<String>,
+    pub app_origin: Option<String>,
+    pub expires_on: Option<String>,
+}
+
+/// Changes to an existing key. `None` leaves a field as it is; for the optional
+/// fields `Some(None)` clears it.
+#[derive(Debug, Clone, Default)]
+pub struct KeyUpdate {
+    pub label: Option<String>,
+    pub limit: Option<Option<i64>>,
+    pub expires_on: Option<Option<String>>,
+}
+
+/// Spending in one hour, for one service and (when known) one key.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct UsageRow {
+    /// Unix seconds at the start of the hour.
+    pub hour: i64,
+    pub service: String,
+    pub key_id: Option<String>,
+    pub micros: i64,
 }
 
 #[derive(Debug, Clone, serde::Serialize)]
@@ -266,12 +315,23 @@ impl Db {
         service: Option<&str>,
         postings: &[(String, i64)],
     ) -> std::result::Result<(), tokio_postgres::Error> {
+        Self::post_for_key(c, kind, service, None, postings).await
+    }
+
+    /// `post`, recording which API key spent (None = the account number itself).
+    async fn post_for_key<C: GenericClient>(
+        c: &C,
+        kind: &str,
+        service: Option<&str>,
+        key_id: Option<&str>,
+        postings: &[(String, i64)],
+    ) -> std::result::Result<(), tokio_postgres::Error> {
         let sum: i64 = postings.iter().map(|(_, a)| a).sum();
         assert_eq!(sum, 0, "unbalanced ledger entry {kind}");
         let id: i64 = c
             .query_one(
-                "INSERT INTO entries (kind, service) VALUES ($1, $2) RETURNING id",
-                &[&kind, &service],
+                "INSERT INTO entries (kind, service, key_id) VALUES ($1, $2, $3) RETURNING id",
+                &[&kind, &service, &key_id],
             )
             .await?
             .get(0);
@@ -488,7 +548,9 @@ impl Db {
                 let c = self.pool.get().await?;
                 let row = c
                     .query_opt(
-                        "SELECT account_id, services, id FROM api_keys WHERE key_hash = $1",
+                        "SELECT account_id, services, id,
+                                expires_on IS NOT NULL AND expires_on < CURRENT_DATE
+                         FROM api_keys WHERE key_hash = $1",
                         &[&ids::sha256(k.as_bytes())],
                     )
                     .await?
@@ -496,12 +558,22 @@ impl Db {
                 let account: String = row.get(0);
                 let services: Vec<String> = row.get(1);
                 let key_id: String = row.get(2);
+                let expired: bool = row.get(3);
+                if expired {
+                    return Err(Error::Unauthorized);
+                }
                 if !services.is_empty() && !services.iter().any(|s| s == service) {
                     return Err(Error::Forbidden);
                 }
                 c.execute(
                     "UPDATE accounts SET active_on = CURRENT_DATE WHERE id = $1 AND active_on <> CURRENT_DATE",
                     &[&account],
+                )
+                .await?;
+                c.execute(
+                    "UPDATE api_keys SET last_used_on = CURRENT_DATE
+                     WHERE id = $1 AND last_used_on IS DISTINCT FROM CURRENT_DATE",
+                    &[&key_id],
                 )
                 .await?;
                 Ok((account, Some(key_id)))
@@ -527,7 +599,20 @@ impl Db {
         services: &[String],
         limit: Option<i64>,
     ) -> Result<(String, String)> {
-        if limit.is_some_and(|l| l < 0) {
+        self.create_key(
+            account_id,
+            &KeySpec {
+                label: label.into(),
+                services: services.to_vec(),
+                limit,
+                ..Default::default()
+            },
+        )
+        .await
+    }
+
+    pub async fn create_key(&self, account_id: &str, spec: &KeySpec) -> Result<(String, String)> {
+        if spec.limit.is_some_and(|l| l < 0) {
             return Err(Error::BadRequest("limit must not be negative".into()));
         }
         let c = self.pool.get().await?;
@@ -544,41 +629,128 @@ impl Db {
         let key = ids::new_api_key();
         let id = ids::random_id("key_");
         c.execute(
-            "INSERT INTO api_keys (id, account_id, key_hash, label, services, limit_micros) VALUES ($1, $2, $3, $4, $5, $6)",
-            &[&id, &account_id, &ids::sha256(key.as_bytes()), &label, &services, &limit],
+            "INSERT INTO api_keys (id, account_id, key_hash, label, services, limit_micros, app, app_origin, expires_on)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::TEXT::DATE)",
+            &[
+                &id,
+                &account_id,
+                &ids::sha256(key.as_bytes()),
+                &spec.label,
+                &spec.services,
+                &spec.limit,
+                &spec.app,
+                &spec.app_origin,
+                &spec.expires_on,
+            ],
         )
         .await?;
         Ok((id, key))
     }
 
-    /// Connect a registered app: a new key labelled with the app's id, and the
-    /// account's older keys for that app removed (a key is shown only once, so a
-    /// site that lost its key gets a new one instead). Returns (id, key, replaced).
+    /// Connect a registered app: a new key marked with the app and the site it was
+    /// handed to, and the account's older keys for that app removed (a key is shown
+    /// only once, so a site that lost its key gets a new one instead). Keys from before
+    /// the `app` column carry the app id as their label. Returns (id, key, replaced).
     pub async fn connect_app_key(
         &self,
         account_id: &str,
         app_id: &str,
+        origin: &str,
         services: &[String],
         limit: Option<i64>,
     ) -> Result<(String, String, u64)> {
         let (id, key) = self
-            .create_limited_key(account_id, app_id, services, limit)
+            .create_key(
+                account_id,
+                &KeySpec {
+                    label: app_id.into(),
+                    services: services.to_vec(),
+                    limit,
+                    app: Some(app_id.into()),
+                    app_origin: Some(origin.into()),
+                    expires_on: None,
+                },
+            )
             .await?;
         let c = self.pool.get().await?;
         let replaced = c
             .execute(
-                "DELETE FROM api_keys WHERE account_id = $1 AND label = $2 AND id <> $3",
+                "DELETE FROM api_keys WHERE account_id = $1 AND id <> $3
+                 AND (app = $2 OR (app IS NULL AND label = $2))",
                 &[&account_id, &app_id, &id],
             )
             .await?;
         Ok((id, key, replaced))
     }
 
+    /// Keys made by Connect before the `app` column existed carry the app id as their
+    /// label: mark them as that app's. Returns how many keys changed.
+    pub async fn backfill_app_keys(&self, app_ids: &[String]) -> Result<u64> {
+        let c = self.pool.get().await?;
+        Ok(c.execute(
+            "UPDATE api_keys SET app = label WHERE app IS NULL AND label = ANY($1)",
+            &[&app_ids],
+        )
+        .await?)
+    }
+
+    pub async fn update_api_key(&self, account_id: &str, key_id: &str, u: &KeyUpdate) -> Result<()> {
+        if u.limit.flatten().is_some_and(|l| l < 0) {
+            return Err(Error::BadRequest("limit must not be negative".into()));
+        }
+        let c = self.pool.get().await?;
+        let n = c
+            .execute(
+                "UPDATE api_keys SET
+                    label = COALESCE($3, label),
+                    limit_micros = CASE WHEN $4 THEN $5 ELSE limit_micros END,
+                    expires_on = CASE WHEN $6 THEN $7::TEXT::DATE ELSE expires_on END
+                 WHERE id = $1 AND account_id = $2",
+                &[
+                    &key_id,
+                    &account_id,
+                    &u.label,
+                    &u.limit.is_some(),
+                    &u.limit.flatten(),
+                    &u.expires_on.is_some(),
+                    &u.expires_on.clone().flatten(),
+                ],
+            )
+            .await?;
+        if n == 0 { Err(Error::NotFound) } else { Ok(()) }
+    }
+
+    /// Hourly spending of an account over the last `days` days, per service and key.
+    /// Net of holds: a hold and its capture together count what was charged.
+    pub async fn usage(&self, account_id: &str, days: i64) -> Result<Vec<UsageRow>> {
+        let c = self.pool.get().await?;
+        Ok(c.query(
+            "SELECT EXTRACT(EPOCH FROM e.at)::BIGINT, e.service, e.key_id, (-SUM(p.amount))::BIGINT
+             FROM postings p JOIN entries e ON e.id = p.entry_id
+             WHERE p.account = $1 AND e.service IS NOT NULL
+               AND e.at >= date_trunc('day', now()) - make_interval(days => $2::BIGINT::INT)
+             GROUP BY 1, 2, 3 HAVING SUM(p.amount) <> 0
+             ORDER BY 1 LIMIT 5000",
+            &[&wallet(account_id), &days],
+        )
+        .await?
+        .into_iter()
+        .map(|r| UsageRow {
+            hour: r.get(0),
+            service: r.get(1),
+            key_id: r.get(2),
+            micros: r.get(3),
+        })
+        .collect())
+    }
+
     pub async fn list_api_keys(&self, account_id: &str) -> Result<Vec<ApiKeyInfo>> {
         let c = self.pool.get().await?;
         Ok(c
             .query(
-                "SELECT id, label, services, created_on::TEXT, limit_micros, spent_micros FROM api_keys WHERE account_id = $1 ORDER BY created_on, id",
+                "SELECT id, label, services, created_on::TEXT, limit_micros, spent_micros,
+                        app, app_origin, last_used_on::TEXT, expires_on::TEXT
+                 FROM api_keys WHERE account_id = $1 ORDER BY created_on, id",
                 &[&account_id],
             )
             .await?
@@ -590,6 +762,10 @@ impl Db {
                 created_on: r.get(3),
                 limit_micros: r.get(4),
                 spent_micros: r.get(5),
+                app: r.get(6),
+                app_origin: r.get(7),
+                last_used_on: r.get(8),
+                expires_on: r.get(9),
             })
             .collect())
     }
@@ -711,10 +887,11 @@ impl Db {
             Self::check_key_limit(&tx, k, amount).await?;
         }
         let id = ids::random_id("hold_");
-        let r = Self::post(
+        let r = Self::post_for_key(
             &tx,
             "hold",
             Some(service),
+            key_id,
             &[(wallet(account_id), -amount), ("holds".into(), amount)],
         )
         .await;
@@ -759,17 +936,18 @@ impl Db {
         let (account_id, held, key_id): (String, i64, Option<String>) =
             (row.get(0), row.get(1), row.get(2));
         let charged = used.clamp(0, held);
-        if let Some(k) = key_id.filter(|_| charged > 0) {
+        if let Some(k) = key_id.as_deref().filter(|_| charged > 0) {
             tx.execute(
                 "UPDATE api_keys SET spent_micros = spent_micros + $2 WHERE id = $1",
                 &[&k, &charged],
             )
             .await?;
         }
-        Self::post(
+        Self::post_for_key(
             &tx,
             if charged == 0 { "release" } else { "capture" },
             Some(service),
+            key_id.as_deref(),
             &[
                 ("holds".into(), -held),
                 (format!("revenue:{service}"), charged),
@@ -808,10 +986,11 @@ impl Db {
             )
             .await?;
         }
-        let r = Self::post(
+        let r = Self::post_for_key(
             &tx,
             "charge",
             Some(service),
+            key_id,
             &[
                 (wallet(account_id), -amount),
                 (format!("revenue:{service}"), amount),
@@ -1353,11 +1532,11 @@ pub mod pg_tests {
 
         // Reconnecting an app replaces its earlier key, and leaves other keys alone.
         let (a1, k1, _) = db
-            .connect_app_key(&id, "portfolio", &["llm".into()], Some(0))
+            .connect_app_key(&id, "portfolio", "https://me.packetwraith.site", &["llm".into()], Some(0))
             .await
             .unwrap();
         let (a2, _, replaced) = db
-            .connect_app_key(&id, "portfolio", &["llm".into()], None)
+            .connect_app_key(&id, "portfolio", "https://me.packetwraith.site", &["llm".into()], None)
             .await
             .unwrap();
         assert_ne!(a1, a2);
@@ -1370,6 +1549,85 @@ pub mod pg_tests {
         assert_eq!(keys.iter().filter(|k| k.label == "portfolio").count(), 1);
         assert!(keys.iter().any(|k| k.id == kid));
         assert!(db.create_limited_key(&id, "bad", &[], Some(-1)).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn keys_record_origin_usage_and_expiry() {
+        let db = db_or_skip!();
+        let (id, _) = db.create_account().await.unwrap();
+        db.grant(&id, 10_000_000).await.unwrap();
+        // An older Connect key (label = app id, no app column) is marked by the backfill.
+        let (old, _) = db.create_limited_key(&id, "news", &[], None).await.unwrap();
+        assert_eq!(db.backfill_app_keys(&["news".into()]).await.unwrap(), 1);
+        let (kid, key, replaced) = db
+            .connect_app_key(&id, "news", "https://news.packetwraith.site", &["news".into(), "llm".into()], None)
+            .await
+            .unwrap();
+        assert_eq!(replaced, 1);
+        let (manual, mkey) = db
+            .create_key(
+                &id,
+                &KeySpec { label: "laptop".into(), expires_on: Some("2999-01-01".into()), ..Default::default() },
+            )
+            .await
+            .unwrap();
+        let keys = db.list_api_keys(&id).await.unwrap();
+        assert!(keys.iter().all(|k| k.id != old));
+        let c = keys.iter().find(|k| k.id == kid).unwrap();
+        assert_eq!(c.app.as_deref(), Some("news"));
+        assert_eq!(c.app_origin.as_deref(), Some("https://news.packetwraith.site"));
+        assert!(c.last_used_on.is_none());
+        let m = keys.iter().find(|k| k.id == manual).unwrap();
+        assert!(m.app.is_none());
+        assert_eq!(m.expires_on.as_deref(), Some("2999-01-01"));
+
+        // Spending is recorded per key, net of holds.
+        let (_, k) = db.resolve_key(&Credential::ApiKey(key.clone()), "llm").await.unwrap();
+        let h = db.hold_for(&id, k.as_deref(), "llm", 500_000, 60).await.unwrap();
+        db.capture(&h.id, "llm", 200_000).await.unwrap();
+        db.charge_for(&id, k.as_deref(), "news", 100_000).await.unwrap();
+        db.charge_for(&id, None, "news", 50_000).await.unwrap();
+        let rows = db.usage(&id, 30).await.unwrap();
+        let sum = |svc: &str, key: Option<&str>| -> i64 {
+            rows.iter()
+                .filter(|r| r.service == svc && r.key_id.as_deref() == key)
+                .map(|r| r.micros)
+                .sum()
+        };
+        assert_eq!(sum("llm", Some(&kid)), 200_000);
+        assert_eq!(sum("news", Some(&kid)), 100_000);
+        assert_eq!(sum("news", None), 50_000);
+        let keys = db.list_api_keys(&id).await.unwrap();
+        assert!(keys.iter().find(|k| k.id == kid).unwrap().last_used_on.is_some());
+
+        // Rename, limit and expire a key; an expired key stops working.
+        db.update_api_key(
+            &id,
+            &manual,
+            &KeyUpdate {
+                label: Some("desktop".into()),
+                limit: Some(Some(1_000_000)),
+                expires_on: Some(Some("2000-01-01".into())),
+            },
+        )
+        .await
+        .unwrap();
+        let m = db.list_api_keys(&id).await.unwrap().into_iter().find(|k| k.id == manual).unwrap();
+        assert_eq!((m.label.as_str(), m.limit_micros), ("desktop", Some(1_000_000)));
+        assert!(matches!(
+            db.resolve(&Credential::ApiKey(mkey.clone()), "llm").await,
+            Err(Error::Unauthorized)
+        ));
+        db.update_api_key(&id, &manual, &KeyUpdate { limit: Some(None), expires_on: Some(None), ..Default::default() })
+            .await
+            .unwrap();
+        assert!(db.resolve(&Credential::ApiKey(mkey), "llm").await.is_ok());
+        let (other, _) = db.create_account().await.unwrap();
+        assert!(matches!(
+            db.update_api_key(&other, &manual, &KeyUpdate::default()).await,
+            Err(Error::NotFound)
+        ));
+        assert_eq!(db.trial_balance().await.unwrap(), 0);
     }
 
     #[tokio::test]

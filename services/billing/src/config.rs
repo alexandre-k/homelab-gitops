@@ -48,6 +48,57 @@ pub struct Config {
     pub oauth_enabled: bool,
     /// Header name forwarded by ForwardAuth carrying the unique OAuth subject.
     pub oauth_user_header: String,
+    /// What the balance pays for, shown on the account page (SERVICES_JSON).
+    pub services: Vec<ServiceInfo>,
+}
+
+/// One entry of the services catalog shown to customers.
+#[derive(Debug, Clone, serde::Deserialize, serde::Serialize, PartialEq, Eq)]
+pub struct ServiceInfo {
+    pub id: String,
+    pub name: String,
+    /// Where the customer uses it (https://...). Empty for a service with no site yet.
+    #[serde(default)]
+    pub url: String,
+    #[serde(default)]
+    pub description: String,
+    /// available | coming_soon
+    #[serde(default = "available")]
+    pub status: String,
+    /// Key scopes the service uses, for labelling keys ("news", "llm").
+    #[serde(default)]
+    pub scopes: Vec<String>,
+}
+
+fn available() -> String {
+    "available".into()
+}
+
+pub fn parse_services(raw: &str) -> Result<Vec<ServiceInfo>, String> {
+    let t = raw.trim();
+    if t.is_empty() {
+        return Ok(Vec::new());
+    }
+    let list: Vec<ServiceInfo> =
+        serde_json::from_str(t).map_err(|e| format!("SERVICES_JSON: {e}"))?;
+    for svc in &list {
+        let ok_text = |v: &str, max: usize| v.chars().count() <= max && !v.chars().any(char::is_control);
+        if svc.id.is_empty()
+            || !ok_text(&svc.id, 40)
+            || svc.name.trim().is_empty()
+            || !ok_text(&svc.name, 60)
+            || !ok_text(&svc.description, 200)
+        {
+            return Err(format!("SERVICES_JSON: invalid entry {:?}", svc.id));
+        }
+        if !svc.url.is_empty() && !(svc.url.starts_with("https://") || svc.url.starts_with("http://")) {
+            return Err(format!("SERVICES_JSON: url of {:?} must be http(s)", svc.id));
+        }
+        if !matches!(svc.status.as_str(), "available" | "coming_soon") {
+            return Err(format!("SERVICES_JSON: status of {:?} must be available or coming_soon", svc.id));
+        }
+    }
+    Ok(list)
 }
 
 fn opt(k: &str) -> Option<String> {
@@ -124,6 +175,7 @@ impl Config {
             apps: crate::apps::AppRegistry::parse_json(&s("APPS_JSON", ""))?,
             oauth_enabled: b("OAUTH_ENABLED", false),
             oauth_user_header: s("OAUTH_USER_HEADER", "remote-user").to_ascii_lowercase(),
+            services: parse_services(&s("SERVICES_JSON", ""))?,
         };
         if cfg.payment_backend == "fake" && cfg.public_url.starts_with("https://") {
             eprintln!(
