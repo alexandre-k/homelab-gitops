@@ -15,7 +15,7 @@ data:
   BILLING_CA_FILE: /billing-tls/ca.crt
   BILLING_CLIENT_CERT: /billing-tls/tls.crt
   BILLING_CLIENT_KEY: /billing-tls/tls.key
-  BILLING_PUBLIC_URL: https://pay.packetwraith.site
+  BILLING_PUBLIC_URL: https://account.packetwraith.site
 
   # Inference through llm-gateway. The house key (NEWS_HOUSE_KEY) pays for the
   # edition, translations and members' monthly allowance; beyond it, members' own credit.

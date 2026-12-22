@@ -307,8 +307,8 @@ async fn account(app: &App, h: &HeaderMap, mutating: bool) -> R<String> {
 
 pub fn public_router(app: Arc<App>) -> Router {
     Router::new()
-        .route("/", get(index))
-        .route("/topup", get(index))
+        .route("/", get(page))
+        .route("/topup", get(page))
         .route(
             "/app.js",
             get(|| static_file("text/javascript; charset=utf-8", APP_JS)),
@@ -384,6 +384,32 @@ const ICON_PORTFOLIO: &str = include_str!("../static/icons/portfolio.svg");
 
 async fn index() -> Response {
     static_file("text/html; charset=utf-8", INDEX_HTML).await
+}
+
+/// The account page. On a legacy host (LEGACY_HOSTS) a plain page load moves to
+/// PUBLIC_URL with the same path and query. A Connect popup (`?connect=`) stays put:
+/// the opener checks the origin its key message comes from, so a site still set to the
+/// old address must get it from there.
+async fn page(State(app): St, uri: axum::http::Uri, h: HeaderMap) -> Response {
+    let host = h
+        .get(header::HOST)
+        .and_then(|v| v.to_str().ok())
+        .map(|v| v.split(':').next().unwrap_or("").to_ascii_lowercase())
+        .unwrap_or_default();
+    let is_connect = uri
+        .query()
+        .is_some_and(|q| q.split('&').any(|kv| kv.starts_with("connect=")));
+    if !is_connect && !host.is_empty() && app.cfg.legacy_hosts.contains(&host) {
+        let target = format!(
+            "{}{}",
+            app.cfg.public_url,
+            uri.path_and_query().map(|p| p.as_str()).unwrap_or("/")
+        );
+        if let Ok(v) = HeaderValue::from_str(&target) {
+            return (StatusCode::PERMANENT_REDIRECT, [(header::LOCATION, v)]).into_response();
+        }
+    }
+    index().await
 }
 async fn static_file(ct: &'static str, body: &'static str) -> Response {
     ([(header::CONTENT_TYPE, ct)], body).into_response()
@@ -1420,7 +1446,7 @@ mod tests {
             account_pepper: b"pepper-pepper-pepper-pepper-pepper".to_vec(),
             session_key: b"session-session-session-session-key".to_vec(),
             service_tokens: [("llm".into(), "tok_123456789012345678901234".into())].into(),
-            public_url: "https://pay.packetwraith.site".into(),
+            public_url: "https://account.packetwraith.site".into(),
             payment_backend: "fake".into(),
             btcpay_url: None,
             btcpay_store_id: None,
@@ -1441,6 +1467,7 @@ mod tests {
             oauth_enabled: false,
             oauth_user_header: "remote-user".into(),
             services: vec![],
+            legacy_hosts: vec!["pay.packetwraith.site".into()],
         };
         let db = Db::connect(&cfg.database_url, 1, cfg.account_pepper.clone()).await.unwrap();
         let provider = crate::pay::Provider::from_config(&cfg).unwrap();
@@ -1567,6 +1594,31 @@ mod tests {
             .unwrap();
         assert!(html.contains("<title>PacketWraith Account</title>"));
         assert!(!html.contains(unknown_raw));
+    }
+
+    #[tokio::test]
+    async fn legacy_host_redirects_page_loads_only() {
+        let app = test_app().await;
+        let base = spawn_public(app.clone()).await;
+        let http = reqwest::Client::builder()
+            .redirect(reqwest::redirect::Policy::none())
+            .build()
+            .unwrap();
+        let get = |path: &str, host: &str| {
+            http.get(format!("{base}{path}")).header("host", host).send()
+        };
+        let r = get("/topup?app=news", "pay.packetwraith.site").await.unwrap();
+        assert_eq!(r.status(), 308);
+        assert_eq!(
+            r.headers()["location"],
+            "https://account.packetwraith.site/topup?app=news"
+        );
+        let r = get("/?connect=trailgraph&origin=x", "pay.packetwraith.site").await.unwrap();
+        assert_eq!(r.status(), 200);
+        let r = get("/api/v1/config", "pay.packetwraith.site").await.unwrap();
+        assert_eq!(r.status(), 200);
+        let r = get("/", "account.packetwraith.site").await.unwrap();
+        assert_eq!(r.status(), 200);
     }
 
     #[test]

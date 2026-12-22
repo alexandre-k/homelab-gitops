@@ -20,5 +20,5 @@ data:
   VLM_MODELS_URL: http://llm-gateway.ai-bridge.svc.cluster.local/v1/models
   VLM_MODEL: vlm/default
   # Shown next to the "VLM API key" field: where visitors get a key or connect via popup.
-  BILLING_PORTAL_URL: https://pay.packetwraith.site
-  BILLING_CONNECT_URL: https://pay.packetwraith.site/?connect=trailgraph&origin=https://trailgraph.packetwraith.site&services=llm
+  BILLING_PORTAL_URL: https://account.packetwraith.site
+  BILLING_CONNECT_URL: https://account.packetwraith.site/?connect=trailgraph&origin=https://trailgraph.packetwraith.site&services=llm

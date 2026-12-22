@@ -62,8 +62,13 @@ spec:
       # llama.packetwraith.site (unauthenticated llama-swap) was removed: llama-swap is
       # reachable only through the billing-gated llm.<zone> below, and
       # apps/llama-swap/networkpolicy.yaml refuses every other client.
-      # Prepaid billing portal: anonymous account numbers, top-ups, API keys
+      # PacketWraith Account: anonymous account numbers, top-ups, API keys
       # (apps/billing, docs/08-billing.md). Only the portal port is routed.
+      - hostname: account.packetwraith.site
+        edge: true   # via Traefik: access logs feed sec-sentinel
+        service: http://billing.billing.svc.cluster.local:80
+      # Old address, kept while sites and the BTCPay webhook move over: page loads
+      # redirect to account.<zone> (LEGACY_HOSTS); the API and Connect still answer here.
       - hostname: pay.packetwraith.site
         edge: true   # via Traefik: access logs feed sec-sentinel
         service: http://billing.billing.svc.cluster.local:80

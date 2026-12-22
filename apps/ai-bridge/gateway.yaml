@@ -106,7 +106,7 @@ spec:
             - name: BILLING_CLIENT_KEY
               value: /billing-tls/tls.key
             - name: BILLING_PUBLIC_URL
-              value: https://pay.packetwraith.site
+              value: https://account.packetwraith.site
             # USD per million input/output tokens, by LiteLLM model name. Keys may
             # hold one `*`; exact names win, then the longest pattern. `deny` refuses
             # a model for bk_ keys and hides it from their /v1/models.
