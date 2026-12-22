@@ -6,7 +6,7 @@ metadata:
   name: billing-oauth
   namespace: billing
   annotations:
-    traefik.ingress.kubernetes.io/router.middlewares: billing-tinyauth@kubernetescrd
+    traefik.ingress.kubernetes.io/router.middlewares: billing-https-proto@kubernetescrd,billing-tinyauth@kubernetescrd
 spec:
   ingressClassName: traefik
   rules:
@@ -30,6 +30,19 @@ spec:
                 name: billing
                 port:
                   number: 80
+---
+# LAN (plain HTTP) Traefik ForwardAuth route for optional TinyAuth OAuth login -> /api/v1/login/oauth.
+# Active only when OAUTH_ENABLED=true in apps/billing/configmap.yaml.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: billing-oauth-lan
+  namespace: billing
+  annotations:
+    traefik.ingress.kubernetes.io/router.middlewares: billing-tinyauth@kubernetescrd
+spec:
+  ingressClassName: traefik
+  rules:
     - host: pay.home.arpa
       http:
         paths:
