@@ -2,6 +2,13 @@ name: Build billing
 
 # PRs: unit + PostgreSQL integration tests, image build only. main: also push to
 # GHCR and pin apps/billing/deployment.yaml to the new tag@digest.
+#
+# The pin is pushed straight to main with a deploy key, as in build-news.yaml: main's
+# ruleset requires a pull request, deploy keys are on its bypass list, and this
+# workflow's GITHUB_TOKEN is not. The key's private half is the repository secret
+# BILLING_DEPLOY_KEY, falling back to NEWS_DEPLOY_KEY (a deploy key is per repository,
+# so the same one works). The pin only touches apps/billing/deployment.yaml, which is
+# not in `paths` below, so it does not start this workflow again.
 on:
   pull_request:
     paths:
@@ -56,6 +63,9 @@ jobs:
       packages: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # main pushes the pin over SSH with the deploy key; PRs only read.
+          ssh-key: ${{ github.event_name != 'pull_request' && (secrets.BILLING_DEPLOY_KEY || secrets.NEWS_DEPLOY_KEY) || '' }}
       - name: Tag
         id: meta
         run: |
@@ -83,8 +93,13 @@ jobs:
         if: github.event_name != 'pull_request'
         env:
           REF: ${{ env.IMAGE }}:${{ steps.meta.outputs.tag }}@${{ steps.build.outputs.digest }}
+          HAS_KEY: ${{ (secrets.BILLING_DEPLOY_KEY || secrets.NEWS_DEPLOY_KEY) != '' }}
         run: |
           set -euo pipefail
+          if [[ "$HAS_KEY" != "true" ]]; then
+            echo "::error::No deploy key (BILLING_DEPLOY_KEY or NEWS_DEPLOY_KEY), so the pin can't be pushed to main. The image is built: pin ${REF} in ${MANIFESTS} by pull request."
+            exit 1
+          fi
           # shellcheck disable=SC2086  # MANIFESTS is a deliberate word list
           sed -i -E "s|^( +image: ).*/billing[:@].*$|\1${REF}|" $MANIFESTS
           git diff --quiet && exit 0
