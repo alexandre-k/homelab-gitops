@@ -12,3 +12,17 @@ spec:
       - Remote-Name
       - Remote-Email
       - Remote-Groups
+---
+# Public hosts only: the request reached Cloudflare over HTTPS, but the tunnel hands
+# it to Traefik over plain HTTP, and TinyAuth builds the address it sends the browser
+# back to from X-Forwarded-Proto. Without this it came back as http:// and TinyAuth
+# showed "Insecure redirect". Runs before tinyauth in ingress-oauth.yaml.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: https-proto
+  namespace: billing
+spec:
+  headers:
+    customRequestHeaders:
+      X-Forwarded-Proto: https
