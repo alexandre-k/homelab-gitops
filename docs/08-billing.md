@@ -52,6 +52,41 @@ game extras, a VPN or anything else later. It is modelled on Mullvad / IVPN acco
   limit (Free only, $1, $5, No limit) and replaces the account's earlier key for the
   same site, since a key is shown only once.
 
+### The account page (PacketWraith Account)
+
+`pay.<zone>` serves one static page (`static/index.html`, `app.js`, `app.css`, no
+third-party requests, strict CSP) at `/` and `/topup`, built from the Stitch
+"PacketWraith Console" design:
+
+| Screen | Shows | API |
+|---|---|---|
+| Sign in / Create an account | 16-digit account number only; optional "Remember on this device" (localStorage, off by default) | `POST /api/v1/login`, `POST /api/v1/accounts` |
+| Home | balance, spending today / 7 / 30 days, services, recently connected apps | `GET /api/v1/me`, `GET /api/v1/usage` |
+| Services | the `SERVICES_JSON` catalog (ConfigMap) | `GET /api/v1/config` |
+| Add credit | presets, custom amount, BTCPay checkout | `POST /api/v1/topups` |
+| Usage | daily chart and hourly charges, filter by service and by app or key | `GET /api/v1/usage?days=30` |
+| Connected apps | **Apps** tab: keys a site got through Connect, badged `OAuth` with the app name and the site it was handed to; **Advanced** tab: keys made by hand (create with name, services, limit, last day) | `GET /api/v1/me`, `POST/PATCH/DELETE /api/v1/keys` |
+| App or key detail | spend per day and per service, rename, limit, last day, remove | `PATCH /api/v1/keys/{id}` |
+| Payments, Settings | last 30 days of top-ups; sign out, delete account | `DELETE /api/v1/me` |
+
+How a key was made is stored on the key: `api_keys.app` (the registered app that got it
+through Connect, NULL = made by hand) and `app_origin` (the exact site origin it was
+handed to). Keys made by Connect before these columns existed carried the app id as
+their label and are marked at start-up. `last_used_on` (a day, like
+`accounts.active_on`) and `expires_on` (the key stops working after that day) are new
+too. Ledger entries carry the spending `key_id`, so usage can be shown per connected
+app; it disappears with the rest of the per-entry detail after `LEDGER_DETAIL_DAYS`.
+
+Connect (`/?connect=<app>&origin=<site>&services=a,b`): the site opens it in a popup;
+on Allow the page posts `{type: "billing:connected", app, api_key, balance_micros}` to
+the registered origin and closes after 3 seconds ("Go back now" closes at once). A site
+that cannot use a popup can pass `return=<url>` (one of its `allowed_return_prefixes`,
+on the same origin): the browser goes back to `<url>#billing_key=bk_…&app=<id>`, and the
+site should read the key and remove the fragment with `history.replaceState`. When the
+balance is under $1 the screen offers an inline top-up in a new tab; free models work
+without credit. GitHub and Google sign-in (TinyAuth) still work at
+`/api/v1/login/oauth` but are no longer offered on the page.
+
 ### Money: a USD ledger in micro-dollars
 
 - All balances are integers in **micro-USD** (1 USD = 1,000,000), so per-token LLM prices

@@ -154,6 +154,12 @@ async fn serve(cfg: config::Config, db: db::Db) -> Result<(), String> {
             None => "PLAIN HTTP (set INTERNAL_TLS_CERT outside development)",
         }
     );
+    let app_ids: Vec<String> = cfg.apps.public_list().into_iter().map(|a| a.id).collect();
+    match db.backfill_app_keys(&app_ids).await {
+        Ok(0) => {}
+        Ok(n) => eprintln!("marked {n} older Connect keys with their app"),
+        Err(e) => eprintln!("backfill app keys: {e:?}"),
+    }
     let (listen, internal_listen) = (cfg.listen.clone(), cfg.internal_listen.clone());
     let app = Arc::new(app::App::new(cfg, db, provider));
     tokio::spawn(jobs(app.clone()));

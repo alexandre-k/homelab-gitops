@@ -24,6 +24,8 @@ pub struct PublicApp {
     pub name: String,
     pub description: String,
     pub icon: String,
+    /// Host of the app's main site (its first https origin), for display.
+    pub domain: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -109,11 +111,19 @@ fn validate_return_prefix(raw: &str, origins: &[String]) -> Result<String, Strin
 
 impl RegisteredApp {
     pub fn public(&self) -> PublicApp {
+        let main = self
+            .allowed_origins
+            .iter()
+            .find(|o| o.starts_with("https://"))
+            .or(self.allowed_origins.first());
         PublicApp {
             id: self.id.clone(),
             name: self.name.clone(),
             description: self.description.clone(),
             icon: self.icon.clone(),
+            domain: main
+                .map(|o| o.trim_start_matches("https://").trim_start_matches("http://").to_string())
+                .unwrap_or_default(),
         }
     }
 }

@@ -1,14 +1,16 @@
 //! HTTP surfaces.
 //!
 //! Public port (portal + account API, behind Traefik / the tunnel):
-//!   GET  /                          portal (static, strict CSP, no third-party assets)
-//!   GET  /api/v1/config             top-up presets, whether payments are enabled
+//!   GET  /, /topup                  PacketWraith Account (static, strict CSP, no third-party assets)
+//!   GET  /api/v1/config             top-up presets, payments, registered apps, services catalog
 //!   POST /api/v1/accounts           new account number (rate-limited), signs you in
 //!   POST /api/v1/login              {account_number} -> session cookie
 //!   POST /api/v1/logout
-//!   GET  /api/v1/me                 balance, API keys, recent top-ups
+//!   GET  /api/v1/me                 balance, API keys (with how each was made), recent top-ups
+//!   GET  /api/v1/usage?days=30      hourly spending per service and key (net of holds)
 //!   DELETE /api/v1/me               delete the account (remaining credit is forfeited)
 //!   POST /api/v1/keys               {label, services[], limit_micros?} -> API key (shown once)
+//!   PATCH  /api/v1/keys/{id}        {label?, limit_micros?, expires_on?} (null clears)
 //!   DELETE /api/v1/keys/{id}
 //!   POST /api/v1/topups             {amount_cents} -> hosted checkout URL
 //!   GET  /api/v1/topups/{id}        status (refreshes from the provider while pending)
@@ -306,14 +308,10 @@ async fn account(app: &App, h: &HeaderMap, mutating: bool) -> R<String> {
 pub fn public_router(app: Arc<App>) -> Router {
     Router::new()
         .route("/", get(index))
-        .route("/topup", get(topup_page))
+        .route("/topup", get(index))
         .route(
             "/app.js",
             get(|| static_file("text/javascript; charset=utf-8", APP_JS)),
-        )
-        .route(
-            "/topup.js",
-            get(|| static_file("text/javascript; charset=utf-8", TOPUP_JS)),
         )
         .route(
             "/app.css",
@@ -333,7 +331,8 @@ pub fn public_router(app: Arc<App>) -> Router {
         .route("/api/v1/logout", post(logout))
         .route("/api/v1/me", get(me).delete(delete_me))
         .route("/api/v1/keys", post(create_key))
-        .route("/api/v1/keys/{id}", delete(delete_key))
+        .route("/api/v1/keys/{id}", delete(delete_key).patch(update_key))
+        .route("/api/v1/usage", get(usage))
         .route("/api/v1/topups", post(create_topup))
         .route("/api/v1/topups/{id}", get(get_topup))
         .route("/api/v1/topups/{id}/simulate", post(simulate_topup))
@@ -376,9 +375,7 @@ async fn security_headers(mut r: Response) -> Response {
 }
 
 const INDEX_HTML: &str = include_str!("../static/index.html");
-const TOPUP_HTML: &str = include_str!("../static/topup.html");
 const APP_JS: &str = include_str!("../static/app.js");
-const TOPUP_JS: &str = include_str!("../static/topup.js");
 const APP_CSS: &str = include_str!("../static/app.css");
 const ICON_TRAILGRAPH: &str = include_str!("../static/icons/trailgraph.svg");
 const ICON_PRODUCT_RESEARCH: &str = include_str!("../static/icons/product-research.svg");
@@ -387,9 +384,6 @@ const ICON_PORTFOLIO: &str = include_str!("../static/icons/portfolio.svg");
 
 async fn index() -> Response {
     static_file("text/html; charset=utf-8", INDEX_HTML).await
-}
-async fn topup_page() -> Response {
-    static_file("text/html; charset=utf-8", TOPUP_HTML).await
 }
 async fn static_file(ct: &'static str, body: &'static str) -> Response {
     ([(header::CONTENT_TYPE, ct)], body).into_response()
@@ -426,6 +420,7 @@ async fn public_config(State(app): St) -> Json<Value> {
         "currency": "USD",
         "oauth": app.cfg.oauth_enabled,
         "apps": app.cfg.apps.public_list(),
+        "services_catalog": app.cfg.services,
     }))
 }
 
@@ -448,6 +443,18 @@ struct ConnectQuery {
     connect: Option<String>,
     origin: Option<String>,
     services: Option<String>,
+    /// Where to send the browser back with the key when the site did not open a
+    /// popup (redirect mode). Must match the app's return prefixes and the origin.
+    #[serde(rename = "return")]
+    return_url: Option<String>,
+}
+
+/// A return URL for redirect-mode Connect: one of the app's return prefixes, on the
+/// same origin the key is handed to.
+fn connect_return(app: &App, app_id: &str, target_origin: &str, raw: Option<&str>) -> Option<String> {
+    let url = app.cfg.apps.validate_return_url(app_id, raw?)?;
+    let origin = reqwest::Url::parse(&url).ok()?.origin().ascii_serialization();
+    (origin == target_origin).then_some(url)
 }
 
 async fn check_connect(
@@ -476,6 +483,7 @@ async fn check_connect(
     {
         Ok(res) => Json(json!({
             "valid": true,
+            "return_url": connect_return(&app, &res.app.id, &res.target_origin, q.return_url.as_deref()),
             "app": res.app,
             "target_origin": res.target_origin,
             "scopes": res.scopes,
@@ -497,6 +505,8 @@ struct CompleteConnect {
     /// Total the new key may spend; absent = no limit, 0 = free models only.
     #[serde(default)]
     limit_micros: Option<i64>,
+    #[serde(default)]
+    return_url: Option<String>,
 }
 
 async fn complete_connect(
@@ -529,11 +539,13 @@ async fn complete_connect(
     let e = dbe(&app);
     let (kid, key, replaced) = app
         .db
-        .connect_app_key(&id, &res.app.id, &res.scopes, limit)
+        .connect_app_key(&id, &res.app.id, &res.target_origin, &res.scopes, limit)
         .await
         .map_err(&e)?;
     let balance = app.db.balance(&id).await.map_err(&e)?;
+    let return_url = connect_return(&app, &res.app.id, &res.target_origin, b.return_url.as_deref());
     Ok(Json(json!({
+        "return_url": return_url,
         "id": kid,
         "api_key": key,
         "app": res.app.id,
@@ -718,16 +730,125 @@ struct NewKey {
     services: Vec<String>,
     #[serde(default)]
     limit_micros: Option<i64>,
+    /// Last day the key works, YYYY-MM-DD.
+    #[serde(default)]
+    expires_on: Option<String>,
+}
+
+fn clean_label(raw: &str) -> String {
+    raw.chars().filter(|c| !c.is_control()).take(40).collect::<String>().trim().to_string()
+}
+
+/// A `YYYY-MM-DD` day that is today or later (UTC).
+fn check_expiry(raw: &str) -> R<String> {
+    let t = raw.trim();
+    let b = t.as_bytes();
+    let shape = b.len() == 10
+        && b[4] == b'-'
+        && b[7] == b'-'
+        && b.iter().enumerate().all(|(i, c)| i == 4 || i == 7 || c.is_ascii_digit());
+    let bad = || err(StatusCode::BAD_REQUEST, "expires_on must be a date (YYYY-MM-DD), today or later");
+    if !shape {
+        return Err(bad());
+    }
+    let (y, m, d): (i64, i64, i64) = (
+        t[0..4].parse().map_err(|_| bad())?,
+        t[5..7].parse().map_err(|_| bad())?,
+        t[8..10].parse().map_err(|_| bad())?,
+    );
+    if !(1..=12).contains(&m) || !(1..=31).contains(&d) || y < 2000 {
+        return Err(bad());
+    }
+    // Days since 1970-01-01 (civil calendar), to compare with today.
+    let (yy, mm) = if m <= 2 { (y - 1, m + 9) } else { (y, m - 3) };
+    let era = yy.div_euclid(400);
+    let yoe = yy - era * 400;
+    let doy = (153 * mm + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let days = era * 146_097 + doe - 719_468;
+    if days < now().div_euclid(86_400) {
+        return Err(bad());
+    }
+    Ok(t.to_string())
+}
+
+/// Absent field = leave as is; `null` = clear; a value = set.
+fn patch_field<'de, D, T>(d: D) -> Result<Option<Option<T>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    Option::<T>::deserialize(d).map(Some)
+}
+
+#[derive(Deserialize)]
+struct KeyPatch {
+    #[serde(default)]
+    label: Option<String>,
+    #[serde(default, deserialize_with = "patch_field")]
+    limit_micros: Option<Option<i64>>,
+    #[serde(default, deserialize_with = "patch_field")]
+    expires_on: Option<Option<String>>,
+}
+
+async fn update_key(
+    State(app): St,
+    h: HeaderMap,
+    Path(kid): Path<String>,
+    Json(b): Json<KeyPatch>,
+) -> R<Json<Value>> {
+    let id = account(&app, &h, true).await?;
+    let label = b.label.as_deref().map(clean_label);
+    if label.as_deref() == Some("") {
+        return Err(err(StatusCode::BAD_REQUEST, "a name cannot be empty"));
+    }
+    let limit = match b.limit_micros {
+        Some(l) => Some(check_limit(&app, l)?),
+        None => None,
+    };
+    let expires_on = match b.expires_on {
+        Some(Some(d)) => Some(Some(check_expiry(&d)?)),
+        Some(None) => Some(None),
+        None => None,
+    };
+    app.db
+        .update_api_key(
+            &id,
+            &kid,
+            &crate::db::KeyUpdate { label, limit, expires_on },
+        )
+        .await
+        .map_err(dbe(&app))?;
+    let key = app
+        .db
+        .list_api_keys(&id)
+        .await
+        .map_err(dbe(&app))?
+        .into_iter()
+        .find(|k| k.id == kid)
+        .ok_or(err(StatusCode::NOT_FOUND, "not found"))?;
+    Ok(Json(json!(key)))
+}
+
+#[derive(Deserialize)]
+struct UsageQuery {
+    days: Option<i64>,
+}
+
+async fn usage(State(app): St, h: HeaderMap, Query(q): Query<UsageQuery>) -> R<Json<Value>> {
+    let id = account(&app, &h, false).await?;
+    let days = q.days.unwrap_or(30).clamp(1, 90);
+    let rows = app.db.usage(&id, days).await.map_err(dbe(&app))?;
+    Ok(Json(json!({
+        "days": days,
+        "detail_days": app.cfg.ledger_detail_days,
+        "rows": rows,
+    })))
 }
 
 async fn create_key(State(app): St, h: HeaderMap, Json(b): Json<NewKey>) -> R<Json<Value>> {
     let id = account(&app, &h, true).await?;
-    let label: String = b
-        .label
-        .chars()
-        .filter(|c| !c.is_control())
-        .take(40)
-        .collect();
+    let label = clean_label(&b.label);
     for s in &b.services {
         if !app.cfg.service_tokens.contains_key(s) {
             return Err(err(
@@ -737,14 +858,30 @@ async fn create_key(State(app): St, h: HeaderMap, Json(b): Json<NewKey>) -> R<Js
         }
     }
     let limit = check_limit(&app, b.limit_micros)?;
+    let expires_on = b.expires_on.as_deref().map(check_expiry).transpose()?;
     let (kid, key) = app
         .db
-        .create_limited_key(&id, &label, &b.services, limit)
+        .create_key(
+            &id,
+            &crate::db::KeySpec {
+                label: label.clone(),
+                services: b.services.clone(),
+                limit,
+                app: None,
+                app_origin: None,
+                expires_on: expires_on.clone(),
+            },
+        )
         .await
         .map_err(dbe(&app))?;
-    Ok(Json(
-        json!({"id": kid, "api_key": key, "label": label, "services": b.services, "limit_micros": limit}),
-    ))
+    Ok(Json(json!({
+        "id": kid,
+        "api_key": key,
+        "label": label,
+        "services": b.services,
+        "limit_micros": limit,
+        "expires_on": expires_on,
+    })))
 }
 
 async fn delete_key(State(app): St, h: HeaderMap, Path(kid): Path<String>) -> R<Json<Value>> {
@@ -1303,6 +1440,7 @@ mod tests {
             apps,
             oauth_enabled: false,
             oauth_user_header: "remote-user".into(),
+            services: vec![],
         };
         let db = Db::connect(&cfg.database_url, 1, cfg.account_pepper.clone()).await.unwrap();
         let provider = crate::pay::Provider::from_config(&cfg).unwrap();
@@ -1345,6 +1483,7 @@ mod tests {
             "name": "TrailGraph",
             "description": "Trail maps to GPS.",
             "icon": "/icons/trailgraph.svg",
+            "domain": "trailgraph.packetwraith.site",
         }));
         assert!(arr[0].get("allowed_origins").is_none());
 
@@ -1369,6 +1508,29 @@ mod tests {
         assert_eq!(ok["valid"], true);
         assert_eq!(ok["app"]["name"], "TrailGraph");
         assert_eq!(ok["target_origin"], "https://trailgraph.packetwraith.site");
+        assert!(ok["return_url"].is_null());
+
+        // Redirect mode: a return URL is kept only on the origin that gets the key.
+        for (ret, want) in [
+            ("https://trailgraph.packetwraith.site/map?x=1", json!("https://trailgraph.packetwraith.site/map?x=1")),
+            ("https://evil.example/", Value::Null),
+            ("http://trailgraph.home.arpa/", Value::Null),
+        ] {
+            let v: Value = http
+                .get(format!("{base}/api/v1/connect"))
+                .query(&[
+                    ("connect", "trailgraph"),
+                    ("origin", "https://trailgraph.packetwraith.site"),
+                    ("return", ret),
+                ])
+                .send()
+                .await
+                .unwrap()
+                .json()
+                .await
+                .unwrap();
+            assert_eq!(v["return_url"], want, "{ret}");
+        }
 
         // Unregistered origin is rejected
         let bad_origin: Value = http
@@ -1403,8 +1565,16 @@ mod tests {
             .text()
             .await
             .unwrap();
-        assert!(html.contains("<title>Account</title>"));
+        assert!(html.contains("<title>PacketWraith Account</title>"));
         assert!(!html.contains(unknown_raw));
+    }
+
+    #[test]
+    fn key_expiry_dates() {
+        assert!(check_expiry("2999-12-31").is_ok());
+        for bad in ["2000-01-01", "2999-13-01", "2999-1-01", "tomorrow", "2999-01-01T00", ""] {
+            assert!(check_expiry(bad).is_err(), "{bad}");
+        }
     }
 
     #[tokio::test]
@@ -1421,10 +1591,10 @@ mod tests {
             .unwrap();
         assert_eq!(res.status(), 200);
         let html = res.text().await.unwrap();
-        assert!(html.contains("<title>Add credits</title>"));
+        assert!(html.contains("<title>PacketWraith Account</title>"));
         assert!(!html.contains("evil.example"));
 
-        let js = http.get(format!("{base}/topup.js")).send().await.unwrap();
+        let js = http.get(format!("{base}/app.js")).send().await.unwrap();
         assert_eq!(js.status(), 200);
 
         // Valid return prefix accepted
