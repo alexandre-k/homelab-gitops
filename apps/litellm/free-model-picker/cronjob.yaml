@@ -49,6 +49,9 @@ spec:
                   value: http://litellm.ai.svc.cluster.local:4000
                 - name: NAMES
                   value: fast,smart,tools
+                # These names get reasoning off, so long JSON tasks get an answer.
+                - name: NO_REASONING
+                  value: fast,smart
                 - name: KEEP
                   value: "4"
                 - name: MIN_CONTEXT

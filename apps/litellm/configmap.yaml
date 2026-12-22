@@ -31,6 +31,12 @@ data:
       # Each name falls back to a second free model, then to the workstation
       # (lan/default), when its model errors or is rate-limited
       # (litellm_settings.fallbacks).
+      # fast and smart have reasoning off (reasoning_effort "none"): the free
+      # models reason by default and, given a long JSON task, can spend the whole
+      # token budget thinking and never write the JSON (Dec 22: every edition
+      # story failed with "model returned no JSON ... finish length"). tools
+      # keeps it, since assistants plan with it. drop_params drops the setting
+      # for a model that can't take it.
       # llm-gateway bills metered (bk_) keys by the name asked for, so when one
       # of these points at a paid model, set its price in LLM_PRICES
       # (apps/ai-bridge/gateway.yaml); it is 0/0 today. `default` can't be used
@@ -45,11 +51,13 @@ data:
         litellm_params:
           model: openrouter/nvidia/nemotron-3.5-super-vl:free
           api_key: os.environ/OPENROUTER_API_KEY
+          reasoning_effort: "none"
 
       - model_name: smart
         litellm_params:
           model: openrouter/nvidia/nemotron-3.5-super-vl:free
           api_key: os.environ/OPENROUTER_API_KEY
+          reasoning_effort: "none"
 
       - model_name: tools
         litellm_params:
@@ -62,6 +70,7 @@ data:
         litellm_params:
           model: openrouter/nvidia/nemotron-3-ultra-550b-a55b:free
           api_key: os.environ/OPENROUTER_API_KEY
+          reasoning_effort: "none"
 
       # ── Providers ───────────────────────────────────────────────────────
       # A new provider: its key goes in litellm-secrets.sops.yaml (and

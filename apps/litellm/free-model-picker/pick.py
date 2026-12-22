@@ -23,6 +23,13 @@ MIN_CONTEXT = int(os.environ.get("MIN_CONTEXT", "64000"))
 # Free models that are not chat models: routers, rerankers, embedders, classifiers.
 SKIP = re.compile(os.environ.get("SKIP", r"decider|rerank|embed|guard|moderat|safety|classif|judge"), re.I)
 TAG = "free_model_picker"
+# Names whose models answer without reasoning first: free reasoning models can use
+# the whole token budget thinking and never write the JSON an app asked for.
+NO_REASONING = {n.strip() for n in os.environ.get("NO_REASONING", "fast,smart").split(",") if n.strip()}
+
+
+def effort(name):
+    return "none" if name in NO_REASONING else None
 
 
 def call(method, url, body=None, auth=True):
@@ -69,19 +76,22 @@ def main():
     for d in deployed:
         info = d.get("model_info") or {}
         if info.get(TAG) and info.get("id"):
-            mine[(d.get("model_name"), (d.get("litellm_params") or {}).get("model"))] = info["id"]
-    want = [(n, "openrouter/" + m["id"]) for n in NAMES for m in picked]
+            # The reasoning setting is part of the key, so a model added with an
+            # older setting is replaced, not kept.
+            mine[(d.get("model_name"), (d.get("litellm_params") or {}).get("model"), info.get("reasoning_effort"))] = info["id"]
+    want = [(n, "openrouter/" + m["id"], effort(n)) for n in NAMES for m in picked]
     # Add first, then remove, so a name never has fewer models than before.
-    for name, model in want:
-        if (name, model) not in mine:
-            call("POST", LITELLM + "/model/new", {
-                "model_name": name,
-                "litellm_params": {"model": model, "api_key": os.environ["OPENROUTER_API_KEY"]},
-                "model_info": {TAG: True},
-            })
-            print("added", name, model)
-    for (name, model), mid in mine.items():
-        if (name, model) not in want:
+    for name, model, eff in want:
+        if (name, model, eff) not in mine:
+            params = {"model": model, "api_key": os.environ["OPENROUTER_API_KEY"]}
+            info = {TAG: True}
+            if eff:
+                params["reasoning_effort"] = eff
+                info["reasoning_effort"] = eff
+            call("POST", LITELLM + "/model/new", {"model_name": name, "litellm_params": params, "model_info": info})
+            print("added", name, model, "reasoning " + eff if eff else "")
+    for (name, model, eff), mid in mine.items():
+        if (name, model, eff) not in want:
             call("POST", LITELLM + "/model/delete", {"id": mid})
             print("removed", name, model)
     return 0

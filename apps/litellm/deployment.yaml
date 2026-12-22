@@ -16,7 +16,7 @@ spec:
       annotations:
         # LiteLLM reads its config only at start: bump this when configmap.yaml
         # changes so Flux rolls the pod onto the new config.
-        homelab.dev/config-rev: "2026-12-22-named-free-model"
+        homelab.dev/config-rev: "2026-12-22-no-reasoning-json"
       labels:
         app.kubernetes.io/name: litellm
         sandbox.homelab.dev/quick-app: "true"   # exec telemetry to sec-sentinel
