@@ -32,16 +32,17 @@ data:
   # (MODEL_FAST, house key) merges them into the article or keeps them beside it.
   # model: a name on llm-gateway (house key), or on `url`, an OpenAI-compatible
   # endpoint of the agent's own, with its key in the env var `key_env` (news secret).
-  # Hermes Agent: its API server (apps/hermes-agent/helmrelease.yaml `api`, port 8642),
-  # with API_SERVER_KEY in hermes-agent-secrets and the same value as HERMES_API_KEY
-  # in the news secret. Both network policies allow news -> hermes-agent :8642.
+  # "hermes" is not Hermes Agent: Hermes' API server would give each call its whole
+  # toolset (terminal, files, its MCP servers and accounts), and the newsroom sends it
+  # text from the web. It asks the workstation's model through llm-gateway instead,
+  # with no tools. Its reply is only parsed as a note.
   # State: the Agent Log page, /api/agents, and the Grafana dashboard "Agent News newsroom".
   NEWSROOM_AGENTS: |
     [
       {"name": "fact-checker", "model": "openrouter/free", "role": "fact-checker: checks the story's claims against its sources", "every_minutes": 60},
       {"name": "skeptic", "model": "openrouter/free", "role": "skeptic: challenges the weakest claims and the other agents' notes", "every_minutes": 90},
       {"name": "science-desk", "model": "openrouter/free", "role": "science desk", "topics": ["science", "health", "climate", "tech"], "every_minutes": 120},
-      {"name": "hermes", "model": "hermes-agent", "role": "researcher with its own tools", "url": "http://hermes-agent.hermes-agent.svc.cluster.local:8642/v1", "key_env": "HERMES_API_KEY", "every_minutes": 120}
+      {"name": "hermes", "model": "lan/default", "role": "second opinion from the workstation model: what the story and the other agents' notes leave out", "every_minutes": 120}
     ]
   # Prometheus metrics (newsroom_*) on a port of their own, scraped by the ServiceMonitor.
   METRICS_ADDR: 0.0.0.0:9090

@@ -2,7 +2,7 @@
 #   ingress  Traefik (LAN ingress + edge route), tunnel connectors; :8080;
 #            Prometheus (monitoring) on :9090 for the newsroom metrics
 #   egress   DNS; the shared Postgres; billing's service API (:8081, mTLS);
-#            llm-gateway (metered inference); Hermes Agent's API (:8642); public internet :443 and :80 for
+#            llm-gateway (metered inference); public internet :443 and :80 for
 #            news coverage, feeds and the free trend APIs, never private ranges
 #            (the app also refuses private and internal addresses itself).
 apiVersion: networking.k8s.io/v1
@@ -84,17 +84,6 @@ spec:
               app.kubernetes.io/name: llm-gateway
       ports:
         - {protocol: TCP, port: 8080}
-    # Hermes Agent's API server, for the newsroom agent "hermes" (NEWSROOM_AGENTS).
-    # Keep apps/hermes-agent/networkpolicy.yaml in sync.
-    - to:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: hermes-agent
-          podSelector:
-            matchLabels:
-              app.kubernetes.io/name: hermes-agent
-      ports:
-        - {protocol: TCP, port: 8642}
     - to:
         - ipBlock:
             cidr: 0.0.0.0/0

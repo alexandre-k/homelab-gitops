@@ -275,14 +275,6 @@ spec:
       enabled: true
       port: 8644
 
-    # OpenAI-compatible API server (POST /v1/chat/completions, model "hermes-agent"),
-    # cluster-internal on :8642 (no ingress routes to it). The news site's newsroom
-    # agent "hermes" calls it. Needs API_SERVER_KEY in hermes-agent-secrets, and the
-    # same value as HERMES_API_KEY in apps/news/news-secrets.sops.yaml.
-    api:
-      enabled: true
-      port: 8642
-
     configSecretEnv:
       - name: SEC_SENTINEL_WEBHOOK_SECRET
         secretName: hermes-sec-sentinel

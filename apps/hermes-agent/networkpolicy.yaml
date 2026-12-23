@@ -32,14 +32,3 @@ spec:
       ports:
         - {protocol: TCP, port: 9119}
         - {protocol: TCP, port: 8642}
-    # The news site's newsroom agent "hermes" calls the API server
-    # (apps/news/configmap.yaml NEWSROOM_AGENTS). Keep apps/news/networkpolicy.yaml in sync.
-    - from:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: news
-          podSelector:
-            matchLabels:
-              app.kubernetes.io/name: news
-      ports:
-        - {protocol: TCP, port: 8642}
