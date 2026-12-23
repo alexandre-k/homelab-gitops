@@ -188,6 +188,7 @@ Every existing app was moved onto `app-data` with its folder pinned by
 | llama-swap | `llama-models` | `llama/models` |
 | matrix | `continuwuity-appdata`, `matrix-{signal,linkedin,whatsapp,email}-appdata` | `matrix/continuwuity`, `matrix/matrix-{signal,linkedin,whatsapp,email}` |
 | product-research | `product-research-appdata` | `product-research` (new) |
+| rustical | `rustical-appdata` | `rustical` (new) |
 | vaultwarden | `vaultwarden-appdata` | `vaultwarden/data` |
 | vikunja | `vikunja-appdata` | `vikunja` (new) |
 

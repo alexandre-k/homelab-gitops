@@ -97,6 +97,12 @@ spec:
       # - hostname: vikunja.packetwraith.site
       #   edge: true   # via Traefik: access logs feed sec-sentinel
       #   service: http://vikunja.vikunja.svc.cluster.local:80
+      # RustiCal calendars and tasks (apps/rustical), for phones away from home. It has no
+      # sign-up page (accounts come only from the CLI) and apps sign in with per-device
+      # app tokens. Create your account first (apps/rustical/configmap.yaml), then uncomment.
+      # - hostname: rustical.packetwraith.site
+      #   edge: true   # via Traefik: access logs feed sec-sentinel
+      #   service: http://rustical.rustical.svc.cluster.local:80
       # Altera News, the balanced news site (apps/news). Reading is free; members sign in
       # with a billing key. /mcp serves the same stories to AI assistants.
       - hostname: news.packetwraith.site

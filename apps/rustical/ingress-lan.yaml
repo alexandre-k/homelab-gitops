@@ -1,0 +1,24 @@
+# LAN access: https://rustical.home.arpa (Traefik's default *.home.arpa certificate,
+# infrastructure/config/home-arpa-wildcard-tls.yaml; devices must trust home-arpa-ca).
+# Use https: RustiCal's frontend only works over HTTPS on a non-localhost address,
+# and Apple Calendar expects HTTPS too.
+# Client URL: https://rustical.home.arpa (discovery via /.well-known/caldav and
+# /.well-known/carddav; CalDAV root /caldav, Apple uses /caldav-compat).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: rustical-lan
+  namespace: rustical
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: rustical.home.arpa
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: rustical
+                port:
+                  number: 80

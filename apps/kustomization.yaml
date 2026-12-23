@@ -22,6 +22,7 @@ resources:
   - postgresql
   - security
   # - robosats
+  - rustical
   - tinyauth
   # - trailgraph
   - vaultwarden

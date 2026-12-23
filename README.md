@@ -12,7 +12,7 @@ The stack is mostly self-hosted Bitcoin and Lightning infrastructure, plus photo
 |---|---|
 | Bitcoin | `bitcoind`, `fulcrum` (Electrum server), `liana-web` (Liana wallet in the browser, test build), `peer-observer` (+ `peer-observer-exporter`) |
 | Lightning & trading | `cln` (Core Lightning), `bark-wallet`, `bisq2`, `robosats` |
-| Personal services | `immich` (+ `postgresql` CNPG), `vaultwarden`, `matrix`, `attest-gate`, `karakeep` (bookmarks), `vikunja` (tasks and to-do lists, CalDAV), `trailgraph` (map scans → GPS routing; public, maps stay in each visitor's browser) |
+| Personal services | `immich` (+ `postgresql` CNPG), `vaultwarden`, `matrix`, `attest-gate`, `karakeep` (bookmarks), `rustical` (calendars and task lists, CalDAV/CardDAV), `vikunja` (tasks and to-do lists, CalDAV), `trailgraph` (map scans → GPS routing; public, maps stay in each visitor's browser) |
 | AI | `litellm` (Rust-first + OTel v2 proxy for LAN `llama-swap` & OpenRouter), `ai-bridge` (billing-metered `llm-gateway` + workstation EndpointSlice), `product-research` (MCP research engine + API), `hermes-agent` |
 | Billing | `billing` (one anonymous prepaid wallet for every service: account numbers, BTCPay top-ups) |
 | Observability & security | `kube-prometheus-stack` (Prometheus, Grafana, Alertmanager), `loki`, `tempo`, `otel-collector`, `sec-sentinel`, `tetragon` |
