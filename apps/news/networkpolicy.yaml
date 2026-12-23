@@ -1,5 +1,6 @@
 # Zero-trust: deny all, then allow
-#   ingress  Traefik (LAN ingress + edge route), tunnel connectors; :8080
+#   ingress  Traefik (LAN ingress + edge route), tunnel connectors; :8080;
+#            Prometheus (monitoring) on :9090 for the newsroom metrics
 #   egress   DNS; the shared Postgres; billing's service API (:8081, mTLS);
 #            llm-gateway (metered inference); public internet :443 and :80 for
 #            news coverage, feeds and the free trend APIs, never private ranges
@@ -39,6 +40,13 @@ spec:
               app.kubernetes.io/name: cloudflare-tunnel
       ports:
         - {protocol: TCP, port: 8080}
+    # Prometheus scrapes the newsroom metrics (ServiceMonitor news).
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+      ports:
+        - {protocol: TCP, port: 9090}
   egress:
     - to:
         - namespaceSelector:

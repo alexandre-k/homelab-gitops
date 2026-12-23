@@ -1,0 +1,19 @@
+# The newsroom's metrics (newsroom_*): each agent's turns, notes and the reviewer's
+# decisions. Port 9090 is not on the ingress: only Prometheus reads it.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: news
+  namespace: news
+  labels:
+    app.kubernetes.io/name: news
+    release: monitoring
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: news
+  endpoints:
+    - port: metrics
+      path: /metrics
+      interval: 30s
+      scrapeTimeout: 10s

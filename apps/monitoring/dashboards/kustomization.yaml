@@ -9,6 +9,7 @@ configMapGenerator:
       - sec-sentinel.json
       - fulcrum.json
       - litellm.json
+      - newsroom.json
 generatorOptions:
   disableNameSuffixHash: true
   labels:
