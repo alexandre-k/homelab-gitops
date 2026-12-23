@@ -38,9 +38,9 @@ data:
   # State: the Agent Log page, /api/agents, and the Grafana dashboard "Agent News newsroom".
   NEWSROOM_AGENTS: |
     [
-      {"name": "fact-checker", "model": "smart", "role": "fact-checker: checks the story's claims against its sources", "every_minutes": 60},
-      {"name": "skeptic", "model": "fast", "role": "skeptic: challenges the weakest claims and the other agents' notes", "every_minutes": 90},
-      {"name": "science-desk", "model": "fast", "role": "science desk", "topics": ["science", "health", "climate", "tech"], "every_minutes": 120},
+      {"name": "fact-checker", "model": "openrouter/free", "role": "fact-checker: checks the story's claims against its sources", "every_minutes": 60},
+      {"name": "skeptic", "model": "openrouter/free", "role": "skeptic: challenges the weakest claims and the other agents' notes", "every_minutes": 90},
+      {"name": "science-desk", "model": "openrouter/free", "role": "science desk", "topics": ["science", "health", "climate", "tech"], "every_minutes": 120},
       {"name": "hermes", "model": "hermes-agent", "role": "researcher with its own tools", "url": "http://hermes-agent.hermes-agent.svc.cluster.local:8642/v1", "key_env": "HERMES_API_KEY", "enabled": false}
     ]
   # Prometheus metrics (newsroom_*) on a port of their own, scraped by the ServiceMonitor.
