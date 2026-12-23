@@ -47,6 +47,7 @@ Everything is `prune: true`: deleting a manifest from Git deletes the resource f
 | `litellm` (ns `ai`) | `http://litellm.home.arpa` | Master-key protected; backed by CNPG `litellm` DB (`STORE_MODEL_IN_DB=True` for `/ui`); public callers only reach it via `llm-gateway` |
 | `tinyauth` | `http://auth.home.arpa` | Optional OAuth ForwardAuth gateway (`auth.packetwraith.site` commented out until OAuth credentials are set) |
 | `karakeep` | `http://karakeep.home.arpa` | Opt-in `karakeep.packetwraith.site` is commented out until admin user exists and `DISABLE_SIGNUPS: "true"` |
+| `rustical` | `https://rustical.home.arpa` | Calendars + task lists (CalDAV) and contacts (CardDAV). No sign-up page; apps sign in with per-device app tokens. Opt-in `rustical.packetwraith.site` is commented out until your account exists |
 | `vikunja` | `http://vikunja.home.arpa` | Tasks + CalDAV (`/dav/`). Opt-in `vikunja.packetwraith.site` is commented out until your account exists and `VIKUNJA_SERVICE_ENABLEREGISTRATION: "false"` |
 | `product-research` | `http://product-research.home.arpa` | `/ui/` returns 404 on tunnel traffic unless `ENABLE_PUBLIC_UI=true`; opt-in `research.packetwraith.site` commented out until `PAYMENT_BACKEND` is set |
 | `bitcoind` | `http://bitcoind.home.arpa` | Authenticated JSON-RPC and read-only `/rest/...` (`:8332`, `rpcallowip=10.42.0.0/16`) |

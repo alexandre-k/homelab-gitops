@@ -149,6 +149,18 @@
       ]
     },
     {
+      "description": "RustiCal (apps/rustical) is 0.x and has changed its database schema in a minor release (0.16.0): minor and major bumps need a human and a backup of /external/app-data/rustical first",
+      "matchPackageNames": [
+        "ghcr.io/lennart-k/rustical"
+      ],
+      "matchUpdateTypes": [
+        "major",
+        "minor"
+      ],
+      "groupName": null,
+      "automerge": false
+    },
+    {
       "description": "PostgreSQL majors move together with the PG-major-specific extension images (vchord, pgvector, postgis) and need an offline major upgrade: never proposed automatically. Docker Hub postgres (billing CI) stays on the same major as the CNPG cluster",
       "matchPackageNames": [
         "ghcr.io/cloudnative-pg/postgresql",

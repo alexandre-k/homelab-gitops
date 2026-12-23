@@ -1,0 +1,29 @@
+# RustiCal settings (https://lennart-k.github.io/rustical/installation/configuration/):
+# every option is an env var, RUSTICAL_<SECTION>__<KEY> (dots become "__").
+# RustiCal refuses to start on an RUSTICAL_* variable it does not know, so only
+# documented keys go here (and enableServiceLinks stays false in deployment.yaml).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: rustical-config
+  namespace: rustical
+data:
+  # One SQLite file holds every calendar, task list, address book and token.
+  # Back up /external/app-data/rustical (storage.yaml).
+  RUSTICAL_DATA_STORE__SQLITE__DB_URL: /var/lib/rustical/db.sqlite3
+  # ── Sign-in ────────────────────────────────────────────────────────────────
+  # Plain passwords: there is no sign-up page. Accounts ("principals") exist only
+  # when created from the CLI:
+  #   kubectl -n rustical exec -it deploy/rustical -- /usr/local/bin/rustical principals --help
+  # The password only opens the web frontend. Calendar and task apps (DAVx5,
+  # Tasks.org, Thunderbird, Apple) sign in with an app token made in the frontend,
+  # one per device, so a lost phone is one token to revoke.
+  # To sign in through OpenID Connect later (TinyAuth v5.1+ or Dex), add the
+  # RUSTICAL_OIDC__* keys, allow egress to the issuer in networkpolicy.yaml, and
+  # optionally set this to "false".
+  RUSTICAL_FRONTEND__ALLOW_PASSWORD_LOGIN: "true"
+  # DAVx5 can sign in through the Nextcloud login flow, which makes its app token for you.
+  RUSTICAL_NEXTCLOUD_LOGIN__ENABLED: "true"
+  # WebDAV Push sends change notices through a push server on the internet. Off:
+  # the pod has no internet egress, and clients simply poll.
+  RUSTICAL_DAV_PUSH__ENABLED: "false"
