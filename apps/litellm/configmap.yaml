@@ -87,6 +87,16 @@ data:
           api_base: https://vaaya.ai/api/llm/v1
           api_key: os.environ/VAAYA_API_KEY
 
+      # Cloudflare Workers AI's free allocation, as a fallback for fast, smart and tools:
+      # 10,000 Neurons a day on Workers Free and Workers Paid (about 360k output
+      # tokens of gpt-oss-20b), reset at 00:00 UTC. Past it, Workers Free fails the
+      # call (the next fallback answers) and Workers Paid charges $0.011 per 1,000.
+      - model_name: cf-free
+        litellm_params:
+          model: cloudflare/@cf/openai/gpt-oss-20b
+          api_base: https://api.cloudflare.com/client/v4/accounts/d915b1796d75c0b436f07ff80301a24d/ai/v1
+          api_key: os.environ/CLOUDFLARE_API_TOKEN
+
       - model_name: cloudflare/*
         litellm_params:
           model: cloudflare/@cf/*
@@ -153,12 +163,33 @@ data:
       drop_params: true
       # Expand wildcard entries (openrouter/*) into the provider's model list.
       check_provider_endpoint: true
-      # When a shared name's model errors (rate limit, outage), retry once on the
-      # workstation. A reply that is merely bad (e.g. no JSON) is not an error.
+      # When a shared name's model errors (rate limit, outage), the next free
+      # provider answers, then the workstation. A reply that is merely bad (e.g. no
+      # JSON) is not an error. Every OpenRouter :free model shares one account
+      # limit (20 a minute, 50 a day under 10 credits bought, 1,000 a day from 10;
+      # openrouter.ai/docs/api-reference/limits), so the fallbacks leave OpenRouter
+      # after free-backup: Vaaya, Cloudflare's free allocation (cf-free), the
+      # workstation (lan/default, no limit but its speed).
       fallbacks:
-        - fast: ["free-backup", "lan/default"]
-        - smart: ["free-backup", "lan/default"]
-        - tools: ["free-backup", "lan/default"]
+        - fast: ["free-backup", "vaaya/free", "cf-free", "lan/default"]
+        - smart: ["free-backup", "vaaya/free", "cf-free", "lan/default"]
+        - tools: ["free-backup", "vaaya/free", "cf-free", "lan/default"]
+      # Any other name an app asks for (an admin's pick, such as a single :free
+      # model with no deployment left) falls back the same way, without OpenRouter.
+      default_fallbacks: ["vaaya/free", "cf-free", "lan/default"]
+
+    # A rate-limited or failing deployment rests for a minute instead of being
+    # asked again at once, and the free-model-picker's several models per name
+    # (shuffled) are tried before the fallbacks.
+    router_settings:
+      routing_strategy: simple-shuffle
+      num_retries: 2
+      allowed_fails: 2
+      cooldown_time: 60
+      model_group_retry_policy:
+        fast: {RateLimitErrorRetries: 2, TimeoutErrorRetries: 1}
+        smart: {RateLimitErrorRetries: 2, TimeoutErrorRetries: 1}
+        tools: {RateLimitErrorRetries: 2, TimeoutErrorRetries: 1}
 
     general_settings:
       master_key: os.environ/LITELLM_MASTER_KEY
