@@ -26,6 +26,10 @@ data:
   MODEL_ANALYSIS: smart
   MODEL_FAST: fast
   MODEL_TRANSLATE: smart
+  # Tried once when a call failed on its model and on fast/smart with all their
+  # fallbacks (altera-news MODEL_LAST): the workstation, straight, free on llm-gateway.
+  # Swap in the small local model's llama-swap name to answer faster.
+  MODEL_LAST: llama-swap/qwen3-8b
 
   # The newsroom (src/newsroom.rs): agents the site runs on its own schedule, with no
   # person in the loop. Each publishes notes on recent stories; the reviewing agent
