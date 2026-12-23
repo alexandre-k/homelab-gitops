@@ -30,36 +30,10 @@ Plain passwords for the web frontend; apps always use app tokens, OIDC or not
 later, TinyAuth (already running, v5.1+ is an OIDC server) avoids a new service;
 Dex works the same way. See the comments in `configmap.yaml`.
 
-## Moving tasks off Vikunja
+## Vikunja
 
-Vikunja left `apps/kustomization.yaml` on Dec 21 (dc3f260), so Flux removed its pod
-and PVC. Its folder, `/external/app-data/vikunja` (`vikunja.db` + `files/`), stays on
-the node: app-data never deletes folders. Nothing below deletes anything.
-
-1. **See what there is.** On the node:
-   ```bash
-   sudo ls -la /external/app-data/vikunja
-   sudo sqlite3 -readonly /external/app-data/vikunja/vikunja.db \
-     "select count(*) from tasks; select id, title from projects;"
-   ```
-   No tasks: skip to step 6.
-2. **Back up the folder** before anything reads it again:
-   `sudo cp -a /external/app-data/vikunja /external/app-data/vikunja.bak-$(date +%F)`.
-3. **Bring Vikunja back, LAN only, for the move:** uncomment `- vikunja` in
-   `apps/kustomization.yaml`. The PVC's `app-data.home.arpa/path: vikunja` binds it to
-   the same folder, so the tasks come back as they were.
-4. **Copy the tasks.** Each Vikunja project is a CalDAV task list at
-   `http://vikunja.home.arpa/dav/projects/<id>` (make a CalDAV token in Vikunja's
-   settings). In RustiCal, make one task list per project, then either:
-   - a few dozen tasks: add both servers in Thunderbird or Tasks.org and move them list by list;
-   - more: a one-way copy script (read each `VTODO` from Vikunja, `PUT` it into the
-     matching RustiCal list with an app token), run once, re-runnable without duplicates
-     because each task keeps its `UID`.
-   Title, description, dates, priority, done state, labels (as categories) and
-   subtask links travel in the iCalendar data. Comments, attachments, kanban
-   buckets and assignees have no CalDAV form and stay in Vikunja's backup.
-5. **Check:** task counts per list match, open tasks show on the phone, a task
-   ticked on the phone shows done in the frontend.
-6. **Retire Vikunja** in a separate PR once you've used RustiCal for a while:
-   remove `apps/vikunja`, its commented route, its `scripts/rotation.yaml` entry and
-   doc rows. Keep the backup folder until you decide to delete it.
+Vikunja, the earlier task manager, was removed from the repo on Dec 24, 2026; its tasks
+were not moved. Its data folder, `/external/app-data/vikunja`, is still on the node
+(app-data never deletes folders). Delete it by hand only when you're sure you won't
+need it; copy the whole folder if you keep a backup, `vikunja.db-wal` included,
+since most of the data is in that file.
