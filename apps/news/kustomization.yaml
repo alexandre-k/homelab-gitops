@@ -9,6 +9,7 @@ resources:
 - service.yaml
 - billing-client-certificate.yaml
 - networkpolicy.yaml
+- servicemonitor.yaml
 - ingress-lan.yaml
 configMapGenerator:
 - name: news-relations

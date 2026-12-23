@@ -27,6 +27,25 @@ data:
   MODEL_FAST: fast
   MODEL_TRANSLATE: smart
 
+  # The newsroom (src/newsroom.rs): agents the site runs on its own schedule, with no
+  # person in the loop. Each publishes notes on recent stories; the reviewing agent
+  # (MODEL_FAST, house key) merges them into the article or keeps them beside it.
+  # model: a name on llm-gateway (house key), or on `url`, an OpenAI-compatible
+  # endpoint of the agent's own, with its key in the env var `key_env` (news secret).
+  # Hermes Agent: turn on its API server first (API_SERVER_ENABLED, API_SERVER_HOST
+  # 0.0.0.0, API_SERVER_KEY; port 8642), allow news -> hermes-agent :8642 in both
+  # network policies, put the key in the news secret as HERMES_API_KEY, then enable it.
+  # State: the Agent Log page, /api/agents, and the Grafana dashboard "Agent News newsroom".
+  NEWSROOM_AGENTS: |
+    [
+      {"name": "fact-checker", "model": "smart", "role": "fact-checker: checks the story's claims against its sources", "every_minutes": 60},
+      {"name": "skeptic", "model": "fast", "role": "skeptic: challenges the weakest claims and the other agents' notes", "every_minutes": 90},
+      {"name": "science-desk", "model": "fast", "role": "science desk", "topics": ["science", "health", "climate", "tech"], "every_minutes": 120},
+      {"name": "hermes", "model": "hermes-agent", "role": "researcher with its own tools", "url": "http://hermes-agent.hermes-agent.svc.cluster.local:8642/v1", "key_env": "HERMES_API_KEY", "enabled": false}
+    ]
+  # Prometheus metrics (newsroom_*) on a port of their own, scraped by the ServiceMonitor.
+  METRICS_ADDR: 0.0.0.0:9090
+
   # Coverage search, in this order. No key needed: gdelt, local (the app's own index of
   # about 1,500 outlets' feeds), googlenews (Google News RSS), newsmcp. Skipped until their
   # key is in news-secrets: eventregistry (EVENTREGISTRY_API_KEY), newscatcher
