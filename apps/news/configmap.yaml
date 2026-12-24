@@ -116,10 +116,3 @@ data:
   ALLOWANCE_AGENT: "300"
   AGENT_FREE_CALLS: "20"
   AGENT_FREE_DAILY_CAP: "300"
-
-  # Open MCP for the hackathon (altera-news MCP_OPEN_UNTIL, needs altera-news#64): until
-  # the end of this day, UTC (Jan 20, 8:59 AM Tokyo), an /mcp call with no key can use
-  # the write tools as one shared demo member, "open-demo". Judging ends Jan 19, 10 AM
-  # Tokyo. Not an admin; shared limits: 10 notes an hour, ALLOWANCE_DISCUSS new stories
-  # and ALLOWANCE_ASK answers a month on the house key. Delete this line to close it.
-  MCP_OPEN_UNTIL: "2027-01-19"
