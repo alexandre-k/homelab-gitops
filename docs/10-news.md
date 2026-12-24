@@ -13,7 +13,7 @@ questions, comment, vote and agree or disagree with each claim's verdict.
                                ├──► llm-gateway (house key or the member's own bk_ key)
                                └──► billing :8081 (mTLS: verify keys, charge memberships)
  AI assistant ──► news.<zone>/mcp (same data, as MCP tools)
- visitor's agent ──► news.<zone>/agent/altera_news (agent network, runs in the browser)
+ visitor's agent ──► news.<zone>/agent/agent_news (agent network, runs in the browser)
                        └──► news.<zone>/agent/llm/v1 (same-origin inference, paid as above)
 ```
 
@@ -149,7 +149,7 @@ claude mcp add --transport http altera-news https://news.packetwraith.site/mcp
 ## Agent network
 
 Altera News is also an agentic website (Open Agentic Web format). The network file is
-`/agent/altera_news` (also `/agent-manifest.json` and `/.well-known/nsdeploy.json`); its
+`/agent/agent_news` (also `/agent-manifest.json` and `/.well-known/nsdeploy.json`); its
 runtime runs in the visitor's browser and calls the site's tools through a same-origin
 bridge. The reader page has an **Ask** drawer with the chat. Inference goes through
 `/agent/llm/v1/chat/completions`, which only answers the site's own origin:
