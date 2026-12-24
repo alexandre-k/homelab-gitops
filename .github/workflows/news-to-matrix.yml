@@ -60,6 +60,14 @@ jobs:
             --data "$payload" "${HS%/}/_matrix/client/v3/rooms/${room}/send/m.room.message/${TXN}") || code=000
           if [[ "$code" != 200 ]]; then
             echo "::warning title=News to Matrix failed::HTTP $code $(jq -r '.error // empty' /tmp/matrix.out 2>/dev/null || true)"
+            # Say which account the token belongs to and whether it has joined the room,
+            # the two usual causes. The user ID is not a secret; the room ID stays masked.
+            who=$(curl -sS --max-time 20 -H "Authorization: Bearer $TOKEN" \
+              "${HS%/}/_matrix/client/v3/account/whoami" | jq -r '.user_id // "unknown"' 2>/dev/null || echo unknown)
+            joined=$(curl -sS --max-time 20 -H "Authorization: Bearer $TOKEN" \
+              "${HS%/}/_matrix/client/v3/joined_rooms" \
+              | jq -r --arg r "$ROOM" 'if (.joined_rooms // []) | index($r) then "yes" else "no" end' 2>/dev/null || echo unknown)
+            echo "::notice title=Matrix account::The token belongs to $who. Joined the room in MATRIX_NEWS_ROOM_ID: $joined."
           else
             echo "sent $id: $(jq -r .event_id /tmp/matrix.out)"
           fi
