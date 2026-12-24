@@ -44,10 +44,21 @@ spec:
         base_url: http://192.168.8.176:9931/v1
         api_key: sk-no-key-required
       mcp_servers:
-        # No agent_news here: anyone can write text on Agent News (and, until Jan 20,
-        # without a key), and this Hermes also holds trading, Cloudflare and other
-        # accounts, so a story or note could steer it. .github/workflows/news-to-matrix.yml
-        # posts the top story to Matrix with no model in between.
+        # Agent News, read tools only. Anyone can write text on Agent News (and, until
+        # Jan 20, without a key), and this Hermes also holds trading, Cloudflare and
+        # other accounts, so a story could still try to steer it. Keep this list to
+        # tools that read the site's own stories: no write tools, and no read_page,
+        # archived_copy or check_links, which fetch any page someone links to.
+        agent_news:
+          url: https://news.packetwraith.site/mcp
+          enabled: true
+          tools:
+            include:
+              - front_page
+              - list_stories
+              - get_story
+              - check_claim
+              - get_sources
         # Homelab security triage (apps/security). Token substituted at start-up
         # from the hermes-sec-sentinel Secret (configSecretEnv below).
         sec-sentinel:
