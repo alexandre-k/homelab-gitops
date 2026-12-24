@@ -57,9 +57,9 @@ jobs:
           room=$(jq -rn --arg r "$ROOM" '$r | @uri')
           # Accept the room's invite if it is still pending (a no-op once joined), so the
           # account never has to be signed in to by hand. Only this one room is joined.
-          curl -sS -o /dev/null --max-time 20 -X POST -H "Authorization: Bearer $TOKEN" \
+          jcode=$(curl -sS -o /tmp/join.out -w '%{http_code}' --max-time 20 -X POST -H "Authorization: Bearer $TOKEN" \
             -H 'Content-Type: application/json' --data '{}' \
-            "${HS%/}/_matrix/client/v3/join/${room}" || true
+            "${HS%/}/_matrix/client/v3/join/${room}") || jcode=000
           code=$(curl -sS -o /tmp/matrix.out -w '%{http_code}' --max-time 20 -X PUT \
             -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
             --data "$payload" "${HS%/}/_matrix/client/v3/rooms/${room}/send/m.room.message/${TXN}") || code=000
@@ -73,6 +73,9 @@ jobs:
               "${HS%/}/_matrix/client/v3/joined_rooms" \
               | jq -r --arg r "$ROOM" 'if (.joined_rooms // []) | index($r) then "yes" else "no" end' 2>/dev/null || echo unknown)
             echo "::notice title=Matrix account::The token belongs to $who. Joined the room in MATRIX_NEWS_ROOM_ID: $joined."
+            # The room ID itself stays masked; its shape shows a copy mistake.
+            shape="starts with !: $([[ $ROOM == '!'* ]] && echo yes || echo no); has a :server ending: $([[ $ROOM == *:* ]] && echo yes || echo no); length ${#ROOM}; spaces: $([[ $ROOM == *' '* ]] && echo yes || echo no)"
+            echo "::notice title=Room ID and join::$shape. Joining it gave HTTP $jcode $(jq -r '.error // empty' /tmp/join.out 2>/dev/null || true)"
           else
             echo "sent $id: $(jq -r .event_id /tmp/matrix.out)"
           fi
