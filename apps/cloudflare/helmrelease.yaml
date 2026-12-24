@@ -57,8 +57,9 @@ spec:
         service: http://attest-gate.firebase.svc.cluster.local:80
       - hostname: matrix.packetwraith.site
         service: http://continuwuity.matrix.svc.cluster.local:8008
-      - hostname: hermes.packetwraith.site
-        service: http://hermes-agent.hermes-agent.svc.cluster.local:8008
+      # hermes.packetwraith.site was removed: Hermes holds trading, Cloudflare and other
+      # accounts, so it is reachable on the LAN only (http://hermes.home.arpa), and
+      # apps/hermes-agent/networkpolicy.yaml refuses the tunnel.
       # llama.packetwraith.site (unauthenticated llama-swap) was removed: llama-swap is
       # reachable only through the billing-gated llm.<zone> below, and
       # apps/llama-swap/networkpolicy.yaml refuses every other client.

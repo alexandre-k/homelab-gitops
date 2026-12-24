@@ -46,8 +46,8 @@ spec:
       mcp_servers:
         # No agent_news here: anyone can write text on Agent News (and, until Jan 20,
         # without a key), and this Hermes also holds trading, Cloudflare and other
-        # accounts, so a story or note could steer it. apps/news-matrix posts the top
-        # story to Matrix with no model in between.
+        # accounts, so a story or note could steer it. .github/workflows/news-to-matrix.yml
+        # posts the top story to Matrix with no model in between.
         # Homelab security triage (apps/security). Token substituted at start-up
         # from the hermes-sec-sentinel Secret (configSecretEnv below).
         sec-sentinel:

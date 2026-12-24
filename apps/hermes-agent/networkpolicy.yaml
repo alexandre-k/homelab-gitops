@@ -1,6 +1,7 @@
 # The alert webhook (8644) accepts traffic only from sec-sentinel; the dashboard and
-# API stay reachable from Traefik (LAN ingress) and the tunnel. Egress is open
-# (LLM server on the LAN, MCP servers on the internet).
+# API are reachable from Traefik (LAN ingress) only, never from the Cloudflare tunnel:
+# Hermes holds trading, Cloudflare and other accounts, so nothing on the internet
+# reaches it. Egress is open (LLM server on the LAN, MCP servers on the internet).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -26,9 +27,6 @@ spec:
           podSelector:
             matchLabels:
               app.kubernetes.io/name: traefik
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: cloudflare
       ports:
         - {protocol: TCP, port: 9119}
         - {protocol: TCP, port: 8642}

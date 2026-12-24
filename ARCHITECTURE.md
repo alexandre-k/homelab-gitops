@@ -34,7 +34,7 @@ Everything is `prune: true`: deleting a manifest from Git deletes the resource f
 | `fulcrum` | `https://fulcrum.packetwraith.site` (HTTP stats) & `tcp://electrum.packetwraith.site:50001` | `http://fulcrum.home.arpa` (HTTP stats) | Electrum TCP remains on `:50001` |
 | `attest-gate` (ns `firebase`) | `https://attest-gate.packetwraith.site` (`edge: true`) | `http://attest-gate.home.arpa` | Android/GrapheneOS attestation gateway |
 | `matrix` (Continuwuity) | `https://matrix.packetwraith.site` | `http://matrix.home.arpa` | Matrix homeserver (`:8008`) |
-| `hermes-agent` | `https://hermes.packetwraith.site` | `http://hermes.home.arpa` | Public `:8008`; LAN dashboard `:9119` |
+| `hermes-agent` | none (LAN only: it holds trading and other accounts) | `http://hermes.home.arpa` | LAN dashboard `:9119`; reach it from outside through Matrix |
 | `billing` | `https://account.packetwraith.site` (`edge: true`; old `pay.` redirects pages) | `http://billing.home.arpa`, `http://account.home.arpa`, `http://pay.home.arpa` | Portal `:80` only; `:8081` service API is never exposed |
 | `ai-bridge` (`llm-gateway`) | `https://llm.packetwraith.site` (`edge: true`) | `http://llm.home.arpa`, `http://llm-bridge.home.arpa` | Metered via `billing`; `/internal/*` blocked on public hosts |
 | `trailgraph` | `https://trailgraph.packetwraith.site` (`edge: true`) | `http://trailgraph.home.arpa` | Browser-storage mode; VLM scans billed to visitor's key |
