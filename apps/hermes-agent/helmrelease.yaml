@@ -39,7 +39,7 @@ spec:
     config:
       model:
         default: qwen3.5-2b-q4_k_m
-        provider: alex
+        provider: custom
         context_length: 65536
         base_url: http://192.168.8.176:9931/v1
         api_key: sk-no-key-required
