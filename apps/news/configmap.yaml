@@ -103,7 +103,7 @@ data:
   RETENTION_DAYS: "365"
   ARCHIVE_GRACE_DAYS: "30"
 
-  # The agent network (/agent/altera_news, docs/10-news.md). Visitors' agents call the
+  # The agent network (/agent/agent_news, docs/10-news.md). Visitors' agents call the
   # site's tools in their browser; inference goes through /agent/llm/v1, paid like the
   # rest: members from a monthly allowance of agent calls, then their own credit.
   # AGENT_MODEL must support tool calls. AGENT_FREE_CALLS > 0 lets visitors without an
