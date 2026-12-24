@@ -529,6 +529,13 @@ groups:
     targets:
       - {file: apps/litellm/litellm-secrets.sops.yaml, key: CLOUDFLARE_API_TOKEN}
 
+  litellm-groq-api-key:
+    description: Groq API key used by LiteLLM (apps/litellm) for the free groq-free models
+    auto: false
+    generator: {type: manual}
+    targets:
+      - {file: apps/litellm/litellm-secrets.sops.yaml, key: GROQ_API_KEY}
+
   litellm-google-aistudio-api-key:
     description: Google AI Studio API key used by LiteLLM (apps/litellm) for Gemini models
     auto: false

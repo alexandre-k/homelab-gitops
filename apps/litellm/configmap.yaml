@@ -91,6 +91,20 @@ data:
       # 10,000 Neurons a day on Workers Free and Workers Paid (about 360k output
       # tokens of gpt-oss-20b), reset at 00:00 UTC. Past it, Workers Free fails the
       # call (the next fallback answers) and Workers Paid charges $0.011 per 1,000.
+      # Groq's free plan: gpt-oss-120b and gpt-oss-20b, each 10 requests a minute,
+      # 100 a day and 8K tokens a minute (console.groq.com/docs/rate-limits), as one
+      # name with two deployments, used in turn. Key: GROQ_API_KEY in
+      # litellm-secrets.sops.yaml; without it these calls fail and the next
+      # fallback answers.
+      - model_name: groq-free
+        litellm_params:
+          model: groq/openai/gpt-oss-120b
+          api_key: os.environ/GROQ_API_KEY
+      - model_name: groq-free
+        litellm_params:
+          model: groq/openai/gpt-oss-20b
+          api_key: os.environ/GROQ_API_KEY
+
       - model_name: cf-free
         litellm_params:
           model: cloudflare/@cf/openai/gpt-oss-20b
@@ -168,15 +182,15 @@ data:
       # JSON) is not an error. Every OpenRouter :free model shares one account
       # limit (20 a minute, 50 a day under 10 credits bought, 1,000 a day from 10;
       # openrouter.ai/docs/api-reference/limits), so the fallbacks leave OpenRouter
-      # after free-backup: Vaaya, Cloudflare's free allocation (cf-free), the
+      # after free-backup: Vaaya, Groq's free plan (groq-free), Cloudflare's free allocation (cf-free), the
       # workstation (lan/default, no limit but its speed).
       fallbacks:
-        - fast: ["free-backup", "vaaya/free", "cf-free", "lan/default"]
-        - smart: ["free-backup", "vaaya/free", "cf-free", "lan/default"]
-        - tools: ["free-backup", "vaaya/free", "cf-free", "lan/default"]
+        - fast: ["free-backup", "vaaya/free", "groq-free", "cf-free", "lan/default"]
+        - smart: ["free-backup", "vaaya/free", "groq-free", "cf-free", "lan/default"]
+        - tools: ["free-backup", "vaaya/free", "groq-free", "cf-free", "lan/default"]
       # Any other name an app asks for (an admin's pick, such as a single :free
       # model with no deployment left) falls back the same way, without OpenRouter.
-      default_fallbacks: ["vaaya/free", "cf-free", "lan/default"]
+      default_fallbacks: ["vaaya/free", "groq-free", "cf-free", "lan/default"]
 
     # A rate-limited or failing deployment rests for a minute instead of being
     # asked again at once, and the free-model-picker's several models per name
