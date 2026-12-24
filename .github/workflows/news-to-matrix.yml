@@ -1,0 +1,65 @@
+name: News to Matrix
+
+# Posts Agent News's top story (headline, summary, link) to a Matrix room each morning
+# at 8:00 Tokyo, and whenever it is run by hand. No model reads the story: it is
+# fetched from the site's public MCP server (tool front_page) and sent as escaped text
+# through the Client-Server API, so nothing written on the site can steer an agent.
+# Secrets: MATRIX_HOMESERVER_URL and MATRIX_ACCESS_TOKEN (shared with "Matrix PR
+# notify"), and MATRIX_NEWS_ROOM_ID, the room to post to; the token's user must have
+# joined it. If one is missing it logs a notice and succeeds.
+on:
+  schedule:
+    - cron: "0 23 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Send the top story
+        env:
+          HS: ${{ secrets.MATRIX_HOMESERVER_URL }}
+          ROOM: ${{ secrets.MATRIX_NEWS_ROOM_ID }}
+          TOKEN: ${{ secrets.MATRIX_ACCESS_TOKEN }}
+          SITE: https://news.packetwraith.site
+          TXN: news-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$HS" || -z "$ROOM" || -z "$TOKEN" ]]; then
+            echo "::notice title=News to Matrix skipped::MATRIX_HOMESERVER_URL / MATRIX_NEWS_ROOM_ID / MATRIX_ACCESS_TOKEN not configured."
+            exit 0
+          fi
+          rpc='{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"front_page","arguments":{"lang":"en"}}}'
+          curl -sS --fail --max-time 30 -H 'Content-Type: application/json' -H 'Accept: application/json' \
+            --data "$rpc" "$SITE/mcp" > /tmp/front.json
+          story=$(jq -c '.result.structuredContent.stories[0] // empty' /tmp/front.json)
+          if [[ -z "$story" ]]; then
+            echo "::warning title=News to Matrix::the front page has no story"
+            exit 0
+          fi
+          id=$(jq -r '.id' <<<"$story")
+          # Only a plain story id goes into the link.
+          [[ "$id" =~ ^[A-Za-z0-9-]{1,120}$ ]] || { echo "::warning title=News to Matrix::unexpected story id"; exit 0; }
+          payload=$(jq -n --argjson s "$story" --arg link "$SITE/story/$id" '
+            def esc: tostring | @html;
+            def clip(n): tostring | if length > n then .[0:n] + "…" else . end;
+            ($s.title | clip(200)) as $t | (($s.dek // "") | clip(400)) as $d
+            | {
+                msgtype: "m.text",
+                body: ([$t, $d, $link] | map(select(. != "")) | join("\n")),
+                format: "org.matrix.custom.html",
+                formatted_body: ("<b><a href=\"" + ($link | esc) + "\">" + ($t | esc) + "</a></b>"
+                  + (if $d != "" then "<br/>" + ($d | esc) else "" end))
+              }')
+          room=$(jq -rn --arg r "$ROOM" '$r | @uri')
+          code=$(curl -sS -o /tmp/matrix.out -w '%{http_code}' --max-time 20 -X PUT \
+            -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+            --data "$payload" "${HS%/}/_matrix/client/v3/rooms/${room}/send/m.room.message/${TXN}") || code=000
+          if [[ "$code" != 200 ]]; then
+            echo "::warning title=News to Matrix failed::HTTP $code $(jq -r '.error // empty' /tmp/matrix.out 2>/dev/null || true)"
+          else
+            echo "sent $id: $(jq -r .event_id /tmp/matrix.out)"
+          fi
