@@ -55,6 +55,11 @@ jobs:
                   + (if $d != "" then "<br/>" + ($d | esc) else "" end))
               }')
           room=$(jq -rn --arg r "$ROOM" '$r | @uri')
+          # Accept the room's invite if it is still pending (a no-op once joined), so the
+          # account never has to be signed in to by hand. Only this one room is joined.
+          curl -sS -o /dev/null --max-time 20 -X POST -H "Authorization: Bearer $TOKEN" \
+            -H 'Content-Type: application/json' --data '{}' \
+            "${HS%/}/_matrix/client/v3/join/${room}" || true
           code=$(curl -sS -o /tmp/matrix.out -w '%{http_code}' --max-time 20 -X PUT \
             -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
             --data "$payload" "${HS%/}/_matrix/client/v3/rooms/${room}/send/m.room.message/${TXN}") || code=000
