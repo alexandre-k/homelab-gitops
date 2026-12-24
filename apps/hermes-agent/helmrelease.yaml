@@ -38,14 +38,17 @@ spec:
 
     config:
       model:
-        default: qwen2.5-3b-Q4_K_M
-        provider: custom
+        default: qwen3.5-2b-q4_k_m
+        provider: alex
         context_length: 65536
-        base_url: http://192.168.8.176:8080/v1
+        base_url: http://192.168.8.176:9931/v1
         api_key: sk-no-key-required
       mcp_servers:
         # Homelab security triage (apps/security). Token substituted at start-up
         # from the hermes-sec-sentinel Secret (configSecretEnv below).
+        agent_news:
+          url: https://news.packetwraith.site/mcp   # or http://localhost:8080/mcp
+          enabled: true
         sec-sentinel:
           url: http://sec-sentinel.security.svc.cluster.local:8080/mcp
           headers:
