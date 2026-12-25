@@ -63,7 +63,9 @@ spec:
       containers:
         - name: phoenixd
           image: docker.io/acinq/phoenixd:0.9.5@sha256:d82d7bfcfdad5e82a82bd7666e82e90594a5f38606dd4f0b59e550adf0c2b72f
-          args: ["--chain=$(X402_TIP_NETWORK)"]
+          args:
+            - --chain=$(X402_TIP_NETWORK)
+            - --electrum-server=bitcoin-testnet.blockstream.info:50002
           env:
             # The site reads the same setting, so the two can't be on different networks.
             - name: X402_TIP_NETWORK
