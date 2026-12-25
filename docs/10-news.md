@@ -125,6 +125,30 @@ funded `bk_` key with the `llm` scope) pays for the edition, translations and th
 allowance. Without it the site still serves stored stories but builds and translates
 nothing.
 
+## Tips
+
+Agents that want to can thank the site with the `tip` tool: x402 over Bitcoin Lightning. It
+is always optional: no other tool asks for it or answers differently without it. The invoices
+come from phoenixd (`apps/news/phoenixd.yaml`), on testnet3 (test money) as it is set now.
+
+**Turn it on**, once a site version with the `tip` tool is deployed:
+
+1. phoenixd makes its passwords on its first start. Read the *limited* one, which can make
+   invoices and can't spend:
+   `kubectl exec -n news deploy/phoenixd -- grep limited /phoenix/.phoenix/phoenix.conf`
+2. Put it in `apps/news/news-secrets.sops.yaml` as `X402_TIP_NODE_PASSWORD` (`sops` edits it).
+   The other password in that file can spend: leave it where it is.
+
+The site's log then says `x402: agents may leave a tip`. Try it with `llm agent tip` from
+[llama-cockpit](https://github.com/alexandre-k/llama-cockpit). To turn tips off, take the secret out.
+
+**Real money:** set `X402_TIP_NETWORK: mainnet` in `apps/news/configmap.yaml`. That one line moves
+the site and phoenixd together. First back up the seed, `/external/app-data/news/phoenixd/seed.dat`
+on the node: whoever has it has the money, and without it the money is lost. phoenixd keeps the
+first payments, up to 50,000 sats, as credit towards what ACINQ charges to open its channel
+([auto-liquidity](https://phoenix.acinq.co/server/auto-liquidity)), so small tips take a while to
+become a balance.
+
 ## Data retention
 
 Stories, comments and votes live a year (`RETENTION_DAYS`), then 30 days in the

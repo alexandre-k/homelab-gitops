@@ -16,6 +16,13 @@ data:
   PAID_ASKS: "10"                # questions that one payment buys
   PAID_STORIES: "1"               # or stories
 
+  # The optional `tip` tool: x402 over Bitcoin Lightning (docs/10-news.md, Tips). Nothing
+  # else asks for a tip or depends on one. Off until X402_TIP_NODE_PASSWORD is in news-secrets.
+  # testnet = test money on testnet3; mainnet = real bitcoin. phoenixd reads it too.
+  X402_TIP_NETWORK: testnet
+  X402_TIP_NODE_URL: http://phoenixd.news.svc.cluster.local:9740
+  X402_TIP_SATS: "100"            # the amount suggested; an agent may give any
+
   # Shared billing service: memberships and per-token credit (docs/08-billing.md).
   BILLING_URL: https://billing.billing.svc.cluster.local:8081
   BILLING_CA_FILE: /billing-tls/ca.crt

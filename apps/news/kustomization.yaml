@@ -6,6 +6,7 @@ resources:
 - news-secrets.sops.yaml
 - configmap.yaml
 - deployment.yaml
+- phoenixd.yaml
 - service.yaml
 - billing-client-certificate.yaml
 - networkpolicy.yaml
