@@ -1,0 +1,100 @@
+# phoenixd (ACINQ): the Lightning node that makes the invoices of the site's optional `tip`
+# tool (x402, docs/10-news.md "Tips"). BTCPay can't: a store invoice has no place for the
+# hash of the call that x402 asks for.
+# It makes its own seed and passwords on the first start, in its folder on the node.
+# Running it accepts ACINQ's terms of service (the image passes --agree-to-terms-of-service).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: phoenixd-appdata
+  namespace: news
+  annotations:
+    app-data.home.arpa/path: news/phoenixd
+    app-data.home.arpa/uid: "1000"
+    app-data.home.arpa/gid: "1000"
+    app-data.home.arpa/mode: "0700"
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: app-data
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: phoenixd
+  namespace: news
+spec:
+  selector:
+    app.kubernetes.io/name: phoenixd
+  ports:
+    - {name: http, port: 9740, targetPort: http}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: phoenixd
+  namespace: news
+  labels:
+    app.kubernetes.io/name: phoenixd
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate   # two nodes with one seed would lose money
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: phoenixd
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: phoenixd
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: phoenixd
+          image: docker.io/acinq/phoenixd:0.9.5@sha256:d82d7bfcfdad5e82a82bd7666e82e90594a5f38606dd4f0b59e550adf0c2b72f
+          args: ["--chain=$(X402_TIP_NETWORK)"]
+          env:
+            # The site reads the same setting, so the two can't be on different networks.
+            - name: X402_TIP_NETWORK
+              valueFrom:
+                configMapKeyRef: {name: news-config, key: X402_TIP_NETWORK}
+          ports:
+            - name: http
+              containerPort: 9740
+          readinessProbe:
+            tcpSocket: {port: http}
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket: {port: http}
+            initialDelaySeconds: 30
+            periodSeconds: 30
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            privileged: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: data
+              mountPath: /phoenix/.phoenix
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: phoenixd-appdata

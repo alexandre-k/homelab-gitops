@@ -4,7 +4,9 @@
 #   egress   DNS; the shared Postgres; billing's service API (:8081, mTLS);
 #            llm-gateway (metered inference); public internet :443 and :80 for
 #            news coverage, feeds and the free trend APIs, never private ranges
-#            (the app also refuses private and internal addresses itself).
+#            (the app also refuses private and internal addresses itself);
+#            phoenixd (:9740), for tips
+# phoenixd: from the news pod only; out to public :443 (chain data) and :9735 (Lightning).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -74,6 +76,12 @@ spec:
               app.kubernetes.io/name: billing
       ports:
         - {protocol: TCP, port: 8081}
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: phoenixd
+      ports:
+        - {protocol: TCP, port: 9740}
     # Keep apps/ai-bridge/networkpolicy.yaml in sync.
     - to:
         - namespaceSelector:
@@ -91,3 +99,39 @@ spec:
       ports:
         - {protocol: TCP, port: 443}
         - {protocol: TCP, port: 80}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: phoenixd
+  namespace: news
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: phoenixd
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: news
+      ports:
+        - {protocol: TCP, port: 9740}
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, 127.0.0.0/8]
+      ports:
+        - {protocol: TCP, port: 443}
+        - {protocol: TCP, port: 9735}

@@ -680,6 +680,13 @@ groups:
     targets:
       - {file: apps/news/news-secrets.sops.yaml, key: BTCPAY_API_KEY}
 
+  news-tip-node-password:
+    description: phoenixd's limited password (makes invoices, can't spend) for the news site's optional tips; phoenixd made it, in phoenix.conf in its folder (docs/10-news.md, Tips)
+    auto: false
+    generator: {type: manual}
+    targets:
+      - {file: apps/news/news-secrets.sops.yaml, key: X402_TIP_NODE_PASSWORD}
+
   news-brave:
     description: Optional Brave Search API key for the news service's coverage search
     auto: false
