@@ -673,6 +673,13 @@ groups:
     targets:
       - {file: apps/news/news-secrets.sops.yaml, key: NEWS_HOUSE_KEY}
 
+  news-btcpay-key:
+    description: BTCPay Greenfield API key for the news store, used to sell agents more daily calls over Lightning (revoke the old key in BTCPay)
+    auto: false
+    generator: {type: manual}
+    targets:
+      - {file: apps/news/news-secrets.sops.yaml, key: BTCPAY_API_KEY}
+
   news-brave:
     description: Optional Brave Search API key for the news service's coverage search
     auto: false

@@ -12,9 +12,9 @@ data:
 
   BTCPAY_URL: https://btcpay.packetwraith.site/       # your BTCPay's public address
   BTCPAY_STORE_ID: F4Q6EbYaiTvhmwVA41VfxJiDYUbXp9y3RMLbVCg9jyuB          # from the new store's settings
-  PAID_SATS: 500                # the price of one payment; 0 sells nothing
-  PAID_ASKS: 10                 # questions that one payment buys
-  PAID_STORIES: 10               # or stories
+  PAID_SATS: "500"               # the price of one payment; 0 sells nothing
+  PAID_ASKS: "10"                # questions that one payment buys
+  PAID_STORIES: "1"               # or stories
 
   # Shared billing service: memberships and per-token credit (docs/08-billing.md).
   BILLING_URL: https://billing.billing.svc.cluster.local:8081
