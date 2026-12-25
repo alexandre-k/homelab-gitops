@@ -49,7 +49,7 @@ data:
       # plus `claude=<in>/<out>` (USD per million tokens) or `claude=deny` in LLM_PRICES.
       - model_name: fast
         litellm_params:
-          model: openrouter/nvidia/nemotron-3.5-super-vl:free
+          model: openrouter/nvidia/nemotron-3.5-lightning:free
           api_key: os.environ/OPENROUTER_API_KEY
           reasoning_effort: "none"
 
@@ -61,14 +61,14 @@ data:
 
       - model_name: tools
         litellm_params:
-          model: openrouter/nvidia/nemotron-3.5-super-vl:free
+          model: openrouter/nvidia/nemotron-3.5-lightning:free
           api_key: os.environ/OPENROUTER_API_KEY
 
       # Second free model, tried when the first is rate-limited or down. Not a
       # name for apps to ask for: only the fallbacks below use it.
       - model_name: free-backup
         litellm_params:
-          model: openrouter/nvidia/nemotron-3-ultra-550b-a55b:free
+          model: openrouter/free
           api_key: os.environ/OPENROUTER_API_KEY
           reasoning_effort: "none"
 
