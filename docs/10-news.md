@@ -45,7 +45,7 @@ reloads it each minute, so it needs no redeploy and wins over `SEARCH_BACKENDS`,
 To become the first administrator, sign in on the site, then run:
 
 ```sh
-kubectl exec -n news deploy/news -- /usr/local/bin/altera-news admin code
+kubectl exec -n news deploy/news -- /usr/local/bin/agent-news admin code
 ```
 
 and enter the code under *Administrator* in Settings within 30 minutes (it works once).
@@ -57,7 +57,7 @@ Admins make invite codes for others on the admin page. `admin list` and
 The server builds a front page every `EDITION_INTERVAL_MIN` minutes. Each story is published as soon as it's built, and the front page and `/admin` show which story is being built (`/api/edition/status`). To build one now, or follow the one already running:
 
 ```sh
-kubectl exec -n news deploy/news -- /usr/local/bin/altera-news edition
+kubectl exec -n news deploy/news -- /usr/local/bin/agent-news edition
 ```
 
 It prints each step. If the editor model's answer can't be read, stories are picked from the feeds instead; problems from the last build are listed on `/admin`, where a failing source can be switched off.
@@ -241,10 +241,10 @@ a fix without waiting for Flux: `flux reconcile kustomization news --with-source
    `PERIGON_API_KEY` and `BRAVE_API_KEY` (`just rotate-secret news-eventregistry --manual`,
    `news-newscatcher`, `news-perigon`, `news-brave`), or `SEARXNG_URL`. GDELT, the local
    feed index, Google News and NewsMCP work without a key. To see which finds the most in
-   each language: `kubectl exec -n news deploy/news -- /usr/local/bin/altera-news compare "keywords"`.
+   each language: `kubectl exec -n news deploy/news -- /usr/local/bin/agent-news compare "keywords"`.
 5. Country rivalries are in `apps/news/relations.tsv`: edit a pair's scores and its
    reviewed date, and the app picks the change up within a minute once Flux applies it.
-   `altera-news relations` lists pairs not reviewed for a year.
+   `agent-news relations` lists pairs not reviewed for a year.
 
 ## Limits
 
