@@ -62,7 +62,7 @@ data:
   # (NEWSCATCHER_API_KEY), perigon (PERIGON_API_KEY), brave (BRAVE_API_KEY); searxng needs
   # SEARXNG_URL. SEARCH_MODE merge asks them all and mixes the results; first stops at the
   # first that finds something; agree puts first what several found. Compare them: kubectl
-  # exec -n news deploy/news -- /usr/local/bin/altera-news compare "some keywords"
+  # exec -n news deploy/news -- /usr/local/bin/agent-news compare "some keywords"
   # These are starting values: an admin can change all three on the site at /admin
   # (docs/10-news.md, Administrators), which needs no restart.
   SEARCH_BACKENDS: gdelt,local,googlenews,newsmcp,eventregistry,newscatcher,perigon,searxng,brave
@@ -122,10 +122,3 @@ data:
   ALLOWANCE_AGENT: "300"
   AGENT_FREE_CALLS: "20"
   AGENT_FREE_DAILY_CAP: "300"
-
-  # Open MCP for the hackathon (altera-news MCP_OPEN_UNTIL, needs altera-news#64): until
-  # the end of this day, UTC (Jan 20, 8:59 AM Tokyo), an /mcp call with no key can use
-  # the write tools as one shared demo member, "open-demo". Judging ends Jan 19, 10 AM
-  # Tokyo. Not an admin; shared limits: 10 notes an hour, ALLOWANCE_DISCUSS new stories
-  # and ALLOWANCE_ASK answers a month on the house key. Delete this line to close it.
-  MCP_OPEN_UNTIL: "2027-01-19"
