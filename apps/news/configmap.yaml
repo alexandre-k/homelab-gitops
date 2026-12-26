@@ -60,8 +60,16 @@ data:
       {"name": "science-desk", "model": "openrouter/free", "role": "science desk", "topics": ["science", "health", "climate", "tech"], "every_minutes": 120},
       {"name": "hermes", "model": "hermes-agent", "role": "researcher with its own tools", "url": "http://hermes-agent.hermes-agent.svc.cluster.local:8642/v1", "key_env": "HERMES_API_KEY", "enabled": false}
     ]
-  # Prometheus metrics (newsroom_*) on a port of their own, scraped by the ServiceMonitor.
+  # Prometheus metrics (newsroom_*, mcp_*) on a port of their own, scraped by the ServiceMonitor.
   METRICS_ADDR: 0.0.0.0:9090
+  LOG_FORMAT: "json"
+
+  # Optional Cashu NUT-24 MCP tipping (mcp-open-access 0.6.0).
+  MCP_TIP_ENABLED: "true"
+  MCP_TIP_SATS: "2"
+  CASHU_MINTS: "https://mint.minibits.cash/Bitcoin"
+  CASHU_NUT26: "false"
+  MCP_WALLET_DATA_DIR: "/data/mcp-wallet"
 
   # Coverage search, in this order. No key needed: gdelt, local (the app's own index of
   # about 1,500 outlets' feeds), googlenews (Google News RSS), newsmcp. Skipped until their

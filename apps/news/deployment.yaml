@@ -10,6 +10,8 @@ metadata:
     app.kubernetes.io/name: news
 spec:
   replicas: 1
+  strategy:
+    type: Recreate   # single-writer RWO PVC for /data/mcp-wallet/wallet.json
   revisionHistoryLimit: 3
   selector:
     matchLabels:
@@ -65,6 +67,8 @@ spec:
             - name: relations
               mountPath: /config/relations
               readOnly: true
+            - name: mcp-wallet
+              mountPath: /data/mcp-wallet
           resources:
             requests:
               cpu: 20m
@@ -79,3 +83,6 @@ spec:
         - name: relations
           configMap:
             name: news-relations
+        - name: mcp-wallet
+          persistentVolumeClaim:
+            claimName: news-mcp-wallet

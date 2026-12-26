@@ -1,0 +1,20 @@
+# MCP Cashu wallet state (wallet.json: claimed proofs and balance_sats).
+# StorageClass app-data (infrastructure/app-data-storage) binds this to
+# /external/app-data/news/mcp-wallet, owned by UID/GID 65532 (news container user).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: news-mcp-wallet
+  namespace: news
+  annotations:
+    app-data.home.arpa/path: news/mcp-wallet
+    app-data.home.arpa/uid: "65532"
+    app-data.home.arpa/gid: "65532"
+    app-data.home.arpa/mode: "0700"
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: app-data
+  resources:
+    requests:
+      storage: 1Gi

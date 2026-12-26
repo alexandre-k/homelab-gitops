@@ -127,7 +127,16 @@ nothing.
 
 ## Tips
 
-Agents that want to can thank the site with the `tip` tool: x402 over Bitcoin Lightning. It
+### Cashu NUT-24 MCP tipping (`mcp-open-access` 0.6.0)
+
+Optional Cashu NUT-24 tipping on `/mcp` is enabled via `apps/news/configmap.yaml` (`MCP_TIP_ENABLED: "true"`, `MCP_TIP_SATS: "2"`, `CASHU_MINTS: "https://mint.minibits.cash/Bitcoin"`, `CASHU_NUT26: "false"`, `MCP_WALLET_DATA_DIR: "/data/mcp-wallet"`, `LOG_FORMAT: "json"`).
+
+- **Persistent wallet storage:** `apps/news/storage.yaml` provisions a `1Gi` `ReadWriteOnce` PVC (`news-mcp-wallet`, `storageClassName: app-data`, path `/external/app-data/news/mcp-wallet`, owned by UID/GID `65532`) mounted at `/data/mcp-wallet` so `wallet.json` (claimed proofs and `balance_sats`) survives pod restarts. `apps/news/deployment.yaml` uses `strategy.type: Recreate` with `replicas: 1` so two pods never concurrently write to the RWO volume during rollouts.
+- **Metrics & Grafana:** `agent-news` exposes Prometheus metrics (`newsroom_*` and `mcp_*`) on internal-only port `9090` (`/metrics`), scraped by `ServiceMonitor/news` (`apps/news/servicemonitor.yaml`, not exposed on LAN Ingress or Cloudflare Tunnel). The **Agent News — MCP Optional Tipping & Open-Access 0.6.0** dashboard is provisioned via `apps/monitoring/dashboards/mcp-tips.json`.
+
+### x402 over Bitcoin Lightning (`phoenixd`)
+
+Agents that want to can also thank the site with the `tip` tool: x402 over Bitcoin Lightning. It
 is always optional: no other tool asks for it or answers differently without it. The invoices
 come from phoenixd (`apps/news/phoenixd.yaml`), on testnet3 (test money) as it is set now.
 

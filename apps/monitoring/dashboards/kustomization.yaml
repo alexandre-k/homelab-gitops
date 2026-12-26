@@ -10,6 +10,7 @@ configMapGenerator:
       - fulcrum.json
       - litellm.json
       - newsroom.json
+      - mcp-tips.json
 generatorOptions:
   disableNameSuffixHash: true
   labels:

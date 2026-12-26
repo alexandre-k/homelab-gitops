@@ -8,6 +8,7 @@ resources:
 - deployment.yaml
 - phoenixd.yaml
 - service.yaml
+- storage.yaml
 - billing-client-certificate.yaml
 - networkpolicy.yaml
 - servicemonitor.yaml
