@@ -21,6 +21,7 @@ spec:
   sourceRef:
     kind: GitRepository
     name: flux-system
+  serviceAccountName: reconciler-billing
   decryption:
     provider: sops
     secretRef:

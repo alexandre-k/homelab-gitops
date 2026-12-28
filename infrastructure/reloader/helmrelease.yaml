@@ -26,11 +26,12 @@ metadata:
   namespace: reloader
 spec:
   interval: 30m
+  driftDetection:
+    mode: enabled
   chart:
     spec:
       chart: reloader
-      # Renovate pins this to an exact version on its first run.
-      version: ">=2.2.0 <3.0.0"
+      version: "2.2.0"
       sourceRef:
         kind: HelmRepository
         name: stakater

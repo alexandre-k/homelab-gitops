@@ -1,5 +1,100 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-- gotk-components.yaml
-- gotk-sync.yaml
+  - gotk-components.yaml
+  - gotk-sync.yaml
+  - rbac.yaml
+  - notifications.yaml
+
+patches:
+  # Enforce Pod Security "restricted" on flux-system (all controllers already comply).
+  - target:
+      kind: Namespace
+      name: flux-system
+    patch: |-
+      - op: add
+        path: /metadata/labels/pod-security.kubernetes.io~1enforce
+        value: restricted
+      - op: add
+        path: /metadata/labels/pod-security.kubernetes.io~1enforce-version
+        value: latest
+
+  # Restrict Prometheus metrics scraping to the monitoring namespace.
+  - target:
+      kind: NetworkPolicy
+      name: allow-scraping
+      namespace: flux-system
+    patch: |-
+      - op: replace
+        path: /spec/ingress/0/from
+        value:
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: monitoring
+
+  # Restrict notification-controller webhook ingress to intra-namespace traffic.
+  - target:
+      kind: NetworkPolicy
+      name: allow-webhooks
+      namespace: flux-system
+    patch: |-
+      - op: replace
+        path: /spec/ingress/0/from
+        value:
+          - podSelector: {}
+
+  # Replace unrestricted egress ([{}]) with explicit DNS, Kubernetes API, Alertmanager,
+  # and public HTTPS/SSH egress (blocking RFC1918 and link-local metadata endpoints).
+  - target:
+      kind: NetworkPolicy
+      name: allow-egress
+      namespace: flux-system
+    patch: |-
+      - op: replace
+        path: /spec/egress
+        value:
+          - to:
+              - podSelector: {}
+          - to:
+              - namespaceSelector:
+                  matchLabels:
+                    kubernetes.io/metadata.name: kube-system
+                podSelector:
+                  matchLabels:
+                    k8s-app: kube-dns
+            ports:
+              - protocol: UDP
+                port: 53
+              - protocol: TCP
+                port: 53
+          - to:
+              - namespaceSelector:
+                  matchLabels:
+                    kubernetes.io/metadata.name: monitoring
+            ports:
+              - protocol: TCP
+                port: 9093
+          # Kubernetes API server (k3s host-network apiserver on 6443 + Service ClusterIP 10.43.0.1:443)
+          - ports:
+              - protocol: TCP
+                port: 6443
+          - to:
+              - ipBlock:
+                  cidr: 10.43.0.1/32
+            ports:
+              - protocol: TCP
+                port: 443
+          # Public Git/Helm/OCI registries (deny RFC1918 + link-local 169.254.0.0/16)
+          - to:
+              - ipBlock:
+                  cidr: 0.0.0.0/0
+                  except:
+                    - 10.0.0.0/8
+                    - 172.16.0.0/12
+                    - 192.168.0.0/16
+                    - 169.254.0.0/16
+            ports:
+              - protocol: TCP
+                port: 443
+              - protocol: TCP
+                port: 22

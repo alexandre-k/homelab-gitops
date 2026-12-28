@@ -22,6 +22,7 @@ spec:
   sourceRef:
     kind: GitRepository
     name: flux-system
+  serviceAccountName: reconciler-ai-bridge
   decryption:
     provider: sops
     secretRef:
@@ -49,6 +50,7 @@ spec:
   sourceRef:
     kind: GitRepository
     name: flux-system
+  serviceAccountName: reconciler-product-research
   decryption:
     provider: sops
     secretRef:

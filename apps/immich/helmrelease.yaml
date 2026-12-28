@@ -10,7 +10,7 @@ spec:
     mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
     operation: copy
   ref:
-    semver: ">=0.10.0"
+    tag: "0.10.0"
 ---
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -20,6 +20,8 @@ metadata:
 spec:
   interval: 30m
   timeout: 15m
+  driftDetection:
+    mode: enabled
   chartRef:
     kind: OCIRepository
     name: immich

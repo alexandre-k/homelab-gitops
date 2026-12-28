@@ -21,13 +21,12 @@ annotate_all() {
 
 echo "▶ sources"
 flux reconcile source git flux-system -n flux-system
-for r in helmrepositories.source.toolkit.fluxcd.io ocirepositories.source.toolkit.fluxcd.io \
-         imagerepositories.image.toolkit.fluxcd.io imagepolicies.image.toolkit.fluxcd.io; do
+for r in helmrepositories.source.toolkit.fluxcd.io ocirepositories.source.toolkit.fluxcd.io; do
   annotate_all "$r" "reconcile.fluxcd.io/requestedAt=$ts"
 done
 
 echo "▶ kustomizations (in dependency order)"
-for ks in flux-system app-data-storage infrastructure infrastructure-config apps billing ai-bridge product-research; do
+for ks in flux-system app-data-storage infrastructure infrastructure-config apps billing news ai-bridge product-research; do
   flux reconcile kustomization "$ks" -n flux-system --timeout=15m
 done
 

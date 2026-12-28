@@ -43,8 +43,13 @@ step "flux CLI v$FLUX_VERSION"
 if ! command -v flux >/dev/null 2>&1 || ! flux version --client 2>/dev/null | grep -q "$FLUX_VERSION"; then
   arch=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
   mkdir -p "$HOME/.local/bin"
-  curl -sfL "https://github.com/fluxcd/flux2/releases/download/v${FLUX_VERSION}/flux_${FLUX_VERSION}_linux_${arch}.tar.gz" |
-    tar -xz -C "$HOME/.local/bin" flux
+  tmp_flux=$(mktemp -d)
+  flux_tgz="flux_${FLUX_VERSION}_linux_${arch}.tar.gz"
+  curl -sfL "https://github.com/fluxcd/flux2/releases/download/v${FLUX_VERSION}/${flux_tgz}" -o "$tmp_flux/$flux_tgz"
+  curl -sfL "https://github.com/fluxcd/flux2/releases/download/v${FLUX_VERSION}/flux_${FLUX_VERSION}_checksums.txt" -o "$tmp_flux/checksums.txt"
+  (cd "$tmp_flux" && grep " ${flux_tgz}\$" checksums.txt | sha256sum -c -)
+  tar -xz -C "$HOME/.local/bin" -f "$tmp_flux/$flux_tgz" flux
+  rm -rf "$tmp_flux"
   export PATH="$HOME/.local/bin:$PATH"
 fi
 ok "$(flux version --client | head -1)"
@@ -61,7 +66,10 @@ ok "flux-system/sops-age in sync with $want"
 
 # 4. Flux controllers + Git auth ----------------------------------------------
 step "Flux controllers"
-kubectl apply --server-side --force-conflicts -f "$FLUX_DIR/gotk-components.yaml" >/dev/null
+for ns in billing news ai-bridge product-research; do
+  kubectl create namespace "$ns" --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+done
+kubectl apply --server-side --force-conflicts -k "$FLUX_DIR" >/dev/null
 kubectl wait --for=condition=Established crd --all --timeout=120s >/dev/null
 kubectl -n flux-system rollout status deploy --timeout=300s >/dev/null
 ok "controllers running"
@@ -80,7 +88,7 @@ ok "GitRepository + root Kustomization applied"
 # 5. Converge -----------------------------------------------------------------
 step "reconcile"
 flux reconcile source git flux-system --timeout=5m
-for ks in flux-system app-data-storage infrastructure infrastructure-config apps; do
+for ks in flux-system app-data-storage infrastructure infrastructure-config apps billing news ai-bridge product-research; do
   # Freshly created Kustomizations may not exist for a few seconds.
   for _ in $(seq 30); do kubectl -n flux-system get kustomization "$ks" >/dev/null 2>&1 && break; sleep 2; done
   flux reconcile kustomization "$ks" --timeout=20m
