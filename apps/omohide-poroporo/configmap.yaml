@@ -10,7 +10,7 @@ data:
   API_BASE_URL: "https://omohide-poroporo.packetwraith.site"
   COOKIE_SECURE: "true"
   SESSION_TTL_DAYS: "30"
-  FAMILY_NAME: "チェン家"
+  # FAMILY_NAME and FAMILY_MEMBERS are private: omohide-poroporo-secrets.sops.yaml
   # Switch between "gdrive" and "s3"
   STORAGE_BACKEND: "gdrive"
   GDRIVE_ROOT_FOLDER_ID: "root"

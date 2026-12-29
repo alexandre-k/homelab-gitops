@@ -813,4 +813,4 @@ not_secret:
   - {file: apps/postgresql/news-db-role.sops.yaml, keys: [username]}
   - {file: apps/postgresql/wiki-rag-db-role.sops.yaml, keys: [username]}
   - {file: apps/liana-web/liana-web-google.sops.yaml, keys: [LIANA_GOOGLE_CLIENT_ID]}
-  - {file: apps/omohide-poroporo/omohide-poroporo-secrets.sops.yaml, keys: [LINE_CHANNEL_ID, GDRIVE_CLIENT_ID]}
+  - {file: apps/omohide-poroporo/omohide-poroporo-secrets.sops.yaml, keys: [LINE_CHANNEL_ID, GDRIVE_CLIENT_ID, FAMILY_NAME, FAMILY_MEMBERS]}
