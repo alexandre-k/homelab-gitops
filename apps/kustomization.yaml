@@ -18,7 +18,6 @@ resources:
   # - martin
   - matrix
   - monitoring
-  - omohide-poroporo
   # - peer-observer-exporter
   - postgresql
   - security

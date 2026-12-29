@@ -14,11 +14,12 @@ flux-system (GitRepository main, 1 min)
          ├─ billing             Layer 3b: ./apps/billing (own health check)
          ├─ ai-bridge           Layer 3b: ./apps/ai-bridge (own health check on llm-gateway)
          ├─ product-research    Layer 3b: ./apps/product-research (own health check)
+         ├─ omohide-poroporo    Layer 3c: ./apps/omohide-poroporo (own health check)
          └─ tailscale           (in clusters/disabled/) Tailscale operator (needs OAuth Secret)
              └─ tailnet         ./apps/tailnet (bitcoind + Fulcrum on the tailnet)
 ```
 
-Everything is `prune: true`: deleting a manifest from Git deletes the resource from the cluster. Workloads with self-built images or independent rollouts (`billing`, `ai-bridge`, `product-research`) have separate Flux `Kustomization`s so a failing rollout cannot block the shared `apps` layer.
+Everything is `prune: true`: deleting a manifest from Git deletes the resource from the cluster. Workloads with self-built images or independent rollouts (`billing`, `ai-bridge`, `product-research`, `news`, `omohide-poroporo`) have separate Flux `Kustomization`s so a failing rollout cannot block the shared `apps` layer.
 
 ## Service exposure overview
 
@@ -39,6 +40,7 @@ Everything is `prune: true`: deleting a manifest from Git deletes the resource f
 | `ai-bridge` (`llm-gateway`) | `https://llm.packetwraith.site` (`edge: true`) | `http://llm.home.arpa`, `http://llm-bridge.home.arpa` | Metered via `billing`; `/internal/*` blocked on public hosts |
 | `trailgraph` | `https://trailgraph.packetwraith.site` (`edge: true`) | `http://trailgraph.home.arpa` | Browser-storage mode; VLM scans billed to visitor's key |
 | `liana-web` | `https://liana.packetwraith.site` (`edge: true`) | `https://liana.home.arpa` | Put behind Cloudflare Access; GET-only `/node/rest/*` + `sendrawtransaction`-only RPC user |
+| `omohide-poroporo` | `https://omohide-poroporo.packetwraith.site` (`edge: true`) | `http://omohide-poroporo.home.arpa` | Family photo album; LINE Login + invite code; media in Google Drive |
 
 ### Local LAN only (`*.home.arpa`, not in Cloudflare Tunnel)
 

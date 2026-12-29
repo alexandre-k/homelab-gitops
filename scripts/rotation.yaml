@@ -734,6 +734,66 @@ groups:
       - {file: apps/tinyauth/tinyauth-secrets.sops.yaml, key: GOOGLE_CLIENT_SECRET}
 
 # Keys stored in SOPS files that are configuration, not credentials.
+
+  # ── family photo album (apps/omohide-poroporo) ─────────────────────────────
+  omohide-session:
+    description: Signs the album's session cookies; rotating only signs everyone out
+    auto: true
+    generator: {type: random, length: 64, charset: hex}
+    targets:
+      - {file: apps/omohide-poroporo/omohide-poroporo-secrets.sops.yaml, key: SESSION_SECRET}
+
+  omohide-invite-code:
+    description: Code relatives type once to join the album (existing members are not affected)
+    auto: false
+    generator: {type: manual}
+    targets:
+      - {file: apps/omohide-poroporo/omohide-poroporo-secrets.sops.yaml, key: FAMILY_INVITE_CODE}
+
+  omohide-line-login:
+    description: LINE Login channel secret (LINE Developers console > the Login channel > Basic settings)
+    auto: false
+    generator: {type: manual}
+    targets:
+      - {file: apps/omohide-poroporo/omohide-poroporo-secrets.sops.yaml, key: LINE_CHANNEL_SECRET}
+
+  omohide-line-messaging:
+    description: LINE Messaging API channel access token (optional, for LINE notifications)
+    auto: false
+    generator: {type: manual}
+    targets:
+      - {file: apps/omohide-poroporo/omohide-poroporo-secrets.sops.yaml, key: LINE_MESSAGING_CHANNEL_ACCESS_TOKEN}
+
+  omohide-ntfy-topic:
+    description: ntfy topic (optional; on ntfy.sh anyone who knows the name can read it)
+    auto: false
+    generator: {type: manual}
+    targets:
+      - {file: apps/omohide-poroporo/omohide-poroporo-secrets.sops.yaml, key: NTFY_TOPIC}
+
+  omohide-ntfy-token:
+    description: ntfy access token (optional)
+    auto: false
+    generator: {type: manual}
+    targets:
+      - {file: apps/omohide-poroporo/omohide-poroporo-secrets.sops.yaml, key: NTFY_TOKEN}
+
+  omohide-gdrive-client:
+    description: Google OAuth client secret of the album's Drive storage (Google Cloud > Credentials)
+    auto: false
+    generator: {type: manual}
+    targets:
+      - {file: apps/omohide-poroporo/omohide-poroporo-secrets.sops.yaml, key: GDRIVE_CLIENT_SECRET}
+
+  omohide-gdrive-refresh-token:
+    description: >-
+      Google Drive refresh token (drive.file scope) of the account that holds the photos. Mint one
+      with `omohide-server gdrive-auth` (README of alexandre-k/omohide-poroporo).
+    auto: false
+    generator: {type: manual}
+    targets:
+      - {file: apps/omohide-poroporo/omohide-poroporo-secrets.sops.yaml, key: GDRIVE_REFRESH_TOKEN}
+
 not_secret:
   - {file: apps/matrix/matrix-bridge-registrar.sops.yaml, keys: [username]}
   - {file: apps/matrix/mautrix-telegram-secrets.sops.yaml, keys: [api_id]}
@@ -753,3 +813,4 @@ not_secret:
   - {file: apps/postgresql/news-db-role.sops.yaml, keys: [username]}
   - {file: apps/postgresql/wiki-rag-db-role.sops.yaml, keys: [username]}
   - {file: apps/liana-web/liana-web-google.sops.yaml, keys: [LIANA_GOOGLE_CLIENT_ID]}
+  - {file: apps/omohide-poroporo/omohide-poroporo-secrets.sops.yaml, keys: [LINE_CHANNEL_ID, GDRIVE_CLIENT_ID]}

@@ -1,0 +1,29 @@
+# Layer 3c: Omohide Poroporo, the family photo and video album (apps/omohide-poroporo). Its own
+# Flux Kustomization, like news: a failing rollout (e.g. image not built yet, or a missing
+# secret value) cannot hold the shared `apps` layer hostage.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: omohide-poroporo
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  path: ./apps/omohide-poroporo
+  prune: true
+  wait: false
+  healthChecks:
+    - apiVersion: apps/v1
+      kind: Deployment
+      name: omohide-poroporo
+      namespace: omohide-poroporo
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  decryption:
+    provider: sops
+    secretRef:
+      name: sops-age
+  dependsOn:
+    - name: infrastructure-config
