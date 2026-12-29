@@ -127,3 +127,7 @@ spec:
       - hostname: auth.packetwraith.site
         edge: true   # via Traefik: access logs feed sec-sentinel
         service: http://tinyauth.tinyauth.svc.cluster.local:3000
+      # Omohide Poroporo family photo/video album API (apps/omohide-poroporo).
+      - hostname: omohide-poroporo.packetwraith.site
+        edge: true   # via Traefik: access logs feed sec-sentinel
+        service: http://omohide-poroporo.omohide-poroporo.svc.cluster.local:80

@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: omohide-poroporo-config
+  namespace: omohide-poroporo
+data:
+  BIND_ADDR: "0.0.0.0:8080"
+  DATABASE_URL: "sqlite:///data/omohide.db?mode=rwc"
+  FRONTEND_ORIGIN: "https://omohide-poroporo.packetwraith.site"
+  API_BASE_URL: "https://omohide-poroporo.packetwraith.site"
+  COOKIE_SECURE: "true"
+  SESSION_TTL_DAYS: "30"
+  FAMILY_NAME: "チェン家"
+  # Switch between "gdrive" and "s3"
+  STORAGE_BACKEND: "gdrive"
+  GDRIVE_ROOT_FOLDER_ID: "root"
+  S3_REGION: "ap-northeast-1"
+  S3_PREFIX: "omohide-poroporo"
+  S3_FORCE_PATH_STYLE: "false"
+  S3_PRESIGN_TTL_SECS: "900"
+  NTFY_BASE_URL: "https://ntfy.sh"
+  LINE_REDIRECT_URI: "https://omohide-poroporo.packetwraith.site/api/auth/line/callback"

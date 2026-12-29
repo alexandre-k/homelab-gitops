@@ -1,0 +1,84 @@
+# API-only Rust (axum) server for omohide-poroporo.
+# Handles LINE Login v2.1 OAuth, Google Drive (owner AI Pro OAuth) or S3 storage,
+# LINE Messaging API + ntfy notifications, and SQLite metadata.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: omohide-poroporo
+  namespace: omohide-poroporo
+  labels:
+    app.kubernetes.io/name: omohide-poroporo
+spec:
+  # SQLite WAL requires a single writer pod.
+  replicas: 1
+  revisionHistoryLimit: 3
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: omohide-poroporo
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: omohide-poroporo
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: api
+          # Replace with your published image tag@digest built from omohide-poroporo/Dockerfile.
+          image: ghcr.io/alexandre-k/omohide-poroporo:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          envFrom:
+            - configMapRef:
+                name: omohide-poroporo-config
+            - secretRef:
+                name: omohide-poroporo-secrets
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            privileged: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: omohide-poroporo-data
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi

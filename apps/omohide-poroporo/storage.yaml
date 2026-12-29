@@ -1,0 +1,19 @@
+# Persistent SQLite database for omohide-poroporo (WAL mode).
+# StorageClass app-data creates the folder owned by UID/GID 10001 (appuser).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: omohide-poroporo-data
+  namespace: omohide-poroporo
+  annotations:
+    app-data.home.arpa/path: omohide-poroporo/data
+    app-data.home.arpa/uid: "10001"
+    app-data.home.arpa/gid: "10001"
+    app-data.home.arpa/mode: "0750"
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: app-data
+  resources:
+    requests:
+      storage: 1Gi

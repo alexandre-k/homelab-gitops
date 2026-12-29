@@ -1,0 +1,20 @@
+# LAN access: http://omohide-poroporo.home.arpa
+# Public access: https://omohide-poroporo.packetwraith.site via apps/cloudflare/helmrelease.yaml
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: omohide-poroporo-lan
+  namespace: omohide-poroporo
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: omohide-poroporo.home.arpa
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: omohide-poroporo
+                port:
+                  number: 80
