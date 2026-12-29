@@ -1,0 +1,17 @@
+# The chart, pinned to the exact files by digest. The HTTP repository
+# (guerzon.github.io/vaultwarden) lists a checksum for 0.46.5 that no longer matches its
+# download: upstream packaged the same source again on 2026-12-29 without updating the index.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: vaultwarden
+  namespace: vaultwarden
+spec:
+  interval: 1h
+  url: oci://ghcr.io/guerzon/vaultwarden/vaultwarden
+  layerSelector:
+    mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
+    operation: copy
+  ref:
+    tag: "0.46.5"
+    digest: sha256:9fdf4264233697ae0e085f6e0e74627b5a70bfade1dcd71ad0527917fde939fc
