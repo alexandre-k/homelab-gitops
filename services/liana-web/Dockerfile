@@ -2,7 +2,8 @@
 # Liana in the browser (alexandre-k/liana, web/README.md): Liana's GUI (web/app) and the wallet
 # daemon worker (web/core), compiled to WebAssembly, served by unprivileged nginx with a
 # GET-only proxy to bitcoind's REST interface and a broadcast proxy (nginx.conf, broadcast.js).
-# The liana commit is pinned in LIANA_REF; the build workflow passes it in.
+# The liana commit is pinned in LIANA_REF (written by the deploy-web.yml of alexandre-k/liana on
+# each push to its master); the build workflow passes it in.
 FROM docker.io/library/rust:1.100-bookworm@sha256:ee8a3230f0354f37138a93947f3e75893448215e160623e125340aa2da114b1d AS build
 ARG LIANA_REPO=https://github.com/alexandre-k/liana.git
 ARG LIANA_REF

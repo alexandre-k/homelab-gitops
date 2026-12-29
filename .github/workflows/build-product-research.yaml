@@ -2,6 +2,10 @@ name: Build product-research
 
 # PRs: test + build only. main: build, push to GHCR, then pin both workloads that run
 # this image (product-research serve + ai-bridge llm-gateway) to the new tag@digest.
+#
+# The pin is pushed straight to main with the deploy key NEWS_DEPLOY_KEY: main's ruleset
+# blocks this workflow's GITHUB_TOKEN (see build-news.yaml). The pinned manifest is not in
+# `paths` below, so the pin does not start this workflow again.
 on:
   pull_request:
     paths:
@@ -34,6 +38,9 @@ jobs:
       packages: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # main pushes the pin over SSH with the deploy key; PRs only read.
+          ssh-key: ${{ github.event_name != 'pull_request' && secrets.NEWS_DEPLOY_KEY || '' }}
       - name: Tag
         id: meta
         run: |
@@ -62,8 +69,13 @@ jobs:
         if: github.event_name != 'pull_request'
         env:
           REF: ${{ env.IMAGE }}:${{ steps.meta.outputs.tag }}@${{ steps.build.outputs.digest }}
+          HAS_KEY: ${{ secrets.NEWS_DEPLOY_KEY != '' }}
         run: |
           set -euo pipefail
+          if [[ "$HAS_KEY" != "true" ]]; then
+            echo "::error::NEWS_DEPLOY_KEY is not set, so the pin can't be pushed to main. The image is built: pin ${REF} in ${MANIFESTS} by pull request."
+            exit 1
+          fi
           # shellcheck disable=SC2086  # MANIFESTS is a deliberate word list
           sed -i -E "s|^( +image: ).*/product-research[:@].*$|\1${REF}|" $MANIFESTS
           git diff --quiet && exit 0

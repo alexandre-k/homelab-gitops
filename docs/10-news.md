@@ -19,7 +19,7 @@ questions, comment, vote and agree or disagree with each claim's verdict.
 
 | What | Where |
 |---|---|
-| Source | [alexandre-k/altera-news](https://github.com/alexandre-k/altera-news); the deployed commit is `services/news/ALTERA_REF` |
+| Source | [alexandre-k/altera-news](https://github.com/alexandre-k/altera-news); the deployed commit is `services/news/ALTERA_REF`, set by altera-news's CI |
 | Manifests | `apps/news/`, Flux Kustomization `news` in `clusters/prod/news.yaml` |
 | Database + role | `apps/postgresql/` (`news` role and Database) |
 | Billing | `apps/billing/billing-news-token.sops.yaml` (`SERVICE_TOKEN_NEWS`), Connect origins in `apps/billing/configmap.yaml`, client certificate `apps/news/billing-client-certificate.yaml` |
@@ -29,10 +29,22 @@ questions, comment, vote and agree or disagree with each claim's verdict.
 
 ## Updating
 
-The code and its tests live in altera-news. To deploy a new version, put its full commit
-SHA in `services/news/ALTERA_REF` and merge: `build-news.yaml` builds that commit's
-Dockerfile (which runs the unit tests again), pushes `ghcr.io/<owner>/altera-news` and
-pins `apps/news/deployment.yaml` to the new tag@digest. A pull request here only builds.
+The code and its tests live in altera-news. **Push to its `master` and the site updates
+itself:**
+
+1. altera-news's CI runs. If the tests pass, its `deploy` job writes the commit to
+   `services/news/ALTERA_REF` here, on `main`. A commit whose tests fail is not deployed, nor
+   is one that only changes docs or CI.
+2. `build-news.yaml` builds that commit's Dockerfile (which runs the unit tests again), pushes
+   `ghcr.io/<owner>/altera-news` and pins `apps/news/deployment.yaml` to the new tag@digest.
+3. Flux rolls it out. If the image doesn't build, the site stays on its current version.
+
+The `deploy` job needs the secret `GITOPS_REPO_TOKEN` in altera-news: a fine-grained token on
+this repository only, with Contents read and write, as in omohide-poroporo.
+
+**Roll back**, or deploy by hand: put a full altera-news commit SHA in `services/news/ALTERA_REF`
+on `main`. It stays until the next push to altera-news's `master` that passes CI, so revert the
+bad commit there too. To build the current commit again: Actions → *Build news* → *Run workflow*.
 
 ## Administrators
 

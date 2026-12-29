@@ -5,6 +5,7 @@ This folder only pins the commit that is deployed here:
 
 - `ALTERA_REF`: the full commit SHA of altera-news to build.
 
-Bump it to deploy a new version. `.github/workflows/build-news.yaml` builds that commit's
-Dockerfile, pushes `ghcr.io/<owner>/altera-news`, and pins `apps/news/deployment.yaml`
-to the new tag@digest. Runbook: `docs/10-news.md`.
+Don't edit it to release: a push to altera-news's `master` that passes its CI writes it here.
+`.github/workflows/build-news.yaml` then builds that commit's Dockerfile, pushes
+`ghcr.io/<owner>/altera-news`, and pins `apps/news/deployment.yaml` to the new tag@digest.
+Edit it by hand only to roll back. Runbook: `docs/10-news.md`.
