@@ -1,4 +1,4 @@
-# API-only Rust (axum) server for omohide-poroporo.
+# Rust (axum) server for omohide-poroporo: web UI and API on one origin.
 # Handles LINE Login v2.1 OAuth, Google Drive (owner AI Pro OAuth) or S3 storage,
 # LINE Messaging API + ntfy notifications, and SQLite metadata.
 apiVersion: apps/v1
@@ -33,7 +33,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: api
-          # Replace with your published image tag@digest built from omohide-poroporo/Dockerfile.
+          # Pinned to tag@digest by alexandre-k/omohide-poroporo's deploy.yml after each build of its main.
           image: ghcr.io/alexandre-k/omohide-poroporo:latest
           imagePullPolicy: IfNotPresent
           ports:
