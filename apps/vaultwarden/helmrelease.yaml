@@ -5,13 +5,9 @@ metadata:
   namespace: vaultwarden
 spec:
   interval: 30m
-  chart:
-    spec:
-      chart: vaultwarden
-      sourceRef:
-        kind: HelmRepository
-        name: guerzon
-        namespace: vaultwarden
+  chartRef:
+    kind: OCIRepository
+    name: vaultwarden
   install:
     createNamespace: true
     remediation:
