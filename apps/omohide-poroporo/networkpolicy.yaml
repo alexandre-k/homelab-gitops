@@ -1,5 +1,6 @@
 # Zero-trust: deny all, then allow
-#   ingress  Traefik (LAN ingress + Cloudflare edge route) and cloudflared on :8080
+#   ingress  Traefik (LAN ingress + Cloudflare edge route) and cloudflared on :8080;
+#            Prometheus (monitoring) on :9090 for the metrics
 #   egress   DNS; public HTTPS :443 for LINE Login, LINE Messaging API,
 #            Google Drive API / AWS S3, and ntfy (never private ranges).
 apiVersion: networking.k8s.io/v1
@@ -37,6 +38,13 @@ spec:
               app.kubernetes.io/name: cloudflare-tunnel
       ports:
         - {protocol: TCP, port: 8080}
+    # Prometheus scrapes the album's metrics (ServiceMonitor omohide-poroporo).
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+      ports:
+        - {protocol: TCP, port: 9090}
   egress:
     - to:
         - namespaceSelector:
