@@ -5,6 +5,8 @@ metadata:
   namespace: omohide-poroporo
 data:
   BIND_ADDR: "0.0.0.0:8080"
+  # Only Prometheus reaches this port (networkpolicy.yaml). It needs no login
+  METRICS_ADDR: "0.0.0.0:9090"
   DATABASE_URL: "sqlite:///data/omohide.db?mode=rwc"
   FRONTEND_ORIGIN: "https://omohide-poroporo.packetwraith.site"
   API_BASE_URL: "https://omohide-poroporo.packetwraith.site"

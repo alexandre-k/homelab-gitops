@@ -1,0 +1,20 @@
+# The album's metrics (omohide_*): requests, uploads, problems, backup, space and encryption.
+# Port 9090 is not on the ingress: only Prometheus reads it.
+# Dashboard: apps/monitoring/dashboards/omohide-poroporo.json
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: omohide-poroporo
+  namespace: omohide-poroporo
+  labels:
+    app.kubernetes.io/name: omohide-poroporo
+    release: monitoring
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: omohide-poroporo
+  endpoints:
+    - port: metrics
+      path: /metrics
+      interval: 30s
+      scrapeTimeout: 10s

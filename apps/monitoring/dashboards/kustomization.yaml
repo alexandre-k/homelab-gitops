@@ -11,6 +11,7 @@ configMapGenerator:
       - litellm.json
       - newsroom.json
       - mcp-tips.json
+      - omohide-poroporo.json
 generatorOptions:
   disableNameSuffixHash: true
   labels:
