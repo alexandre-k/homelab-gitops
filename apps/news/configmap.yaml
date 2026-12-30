@@ -12,7 +12,7 @@ data:
 
   BTCPAY_URL: https://btcpay.packetwraith.site/       # your BTCPay's public address
   BTCPAY_STORE_ID: F4Q6EbYaiTvhmwVA41VfxJiDYUbXp9y3RMLbVCg9jyuB          # from the new store's settings
-  PAID_SATS: "500"               # the price of one payment; 0 sells nothing
+  PAID_SATS: "1"                 # the price of one payment, 1 sat as a test (was 500); 0 sells nothing
   PAID_ASKS: "10"                # questions that one payment buys
   PAID_STORIES: "1"               # or stories
 
