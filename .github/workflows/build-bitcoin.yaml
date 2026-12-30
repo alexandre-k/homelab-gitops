@@ -7,7 +7,9 @@ name: Build patched bitcoind
 # Image tag: <version>-<hash of Dockerfile+patches>, e.g. 31.1-1a2b3c4d
 # The hash makes sure a patch change produces a new immutable tag.
 #
-# Required repo secrets: DOCKERHUB_USERNAME, DOCKERHUB_TOKEN
+# Required repo secrets: DOCKERHUB_USERNAME, DOCKERHUB_TOKEN, and NEWS_DEPLOY_KEY, the deploy
+# key that pushes the bump: main's ruleset blocks this workflow's GITHUB_TOKEN (see
+# build-news.yaml).
 
 on:
   schedule:
@@ -41,6 +43,9 @@ jobs:
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # Pushes the bump over SSH with the deploy key.
+          ssh-key: ${{ secrets.NEWS_DEPLOY_KEY }}
 
       - name: Resolve latest stable bitcoin release
         id: meta
@@ -103,12 +108,18 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: Point chart at the new image
+        env:
+          HAS_KEY: ${{ secrets.NEWS_DEPLOY_KEY != '' }}
         run: |
           TAG="${{ steps.meta.outputs.tag }}"
           sed -i -E "s|^([ ]+tag: ).*$|\1\"$TAG\"|" "$VALUES_FILE"
           if git diff --quiet; then
             echo "Chart already uses $TAG"
             exit 0
+          fi
+          if [[ "$HAS_KEY" != "true" ]]; then
+            echo "::error::NEWS_DEPLOY_KEY is not set, so the bump can't be pushed to main. The image is built: set the tag $TAG in $VALUES_FILE by pull request."
+            exit 1
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"

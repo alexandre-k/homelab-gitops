@@ -182,13 +182,17 @@
       ]
     },
     {
-      "description": "Self-built images are pinned by their build workflows (build-bitcoin.yaml, build-sec-sentinel.yaml, build-product-research.yaml, omohide-poroporo's own deploy.yml)",
+      "description": "Self-built images are pinned by their build workflows (build-*.yaml here, omohide-poroporo's own deploy.yml, attest-gate's own docker-image.yml)",
       "matchPackageNames": [
         "kmalexandre/bitcoin",
         "docker.io/kmalexandre/bitcoin",
         "ghcr.io/alexandre-k/sec-sentinel",
         "ghcr.io/alexandre-k/product-research",
-        "ghcr.io/alexandre-k/omohide-poroporo"
+        "ghcr.io/alexandre-k/omohide-poroporo",
+        "ghcr.io/alexandre-k/altera-news",
+        "ghcr.io/alexandre-k/liana-web",
+        "ghcr.io/alexandre-k/billing",
+        "kmalexandre/attest-gate"
       ],
       "enabled": false
     },
