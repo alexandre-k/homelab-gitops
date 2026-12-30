@@ -34,7 +34,7 @@ spec:
       containers:
         - name: api
           # Pinned to tag@digest by alexandre-k/omohide-poroporo's deploy.yml after each build of its main.
-          image: ghcr.io/alexandre-k/omohide-poroporo:121659f0ae8d@sha256:1e1be8fc3653006215af29aea9f12e77680bcc9936c31b614e96f602d233b3e2
+          image: ghcr.io/alexandre-k/omohide-poroporo:3b3f1c9578e0@sha256:0e97ef901b72f2ecb3042c058753ac1064eed81c0d49f521308b92bcea279a9b
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
