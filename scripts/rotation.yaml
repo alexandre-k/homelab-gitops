@@ -794,6 +794,15 @@ groups:
     targets:
       - {file: apps/omohide-poroporo/omohide-poroporo-secrets.sops.yaml, key: GDRIVE_REFRESH_TOKEN}
 
+  omohide-drive-encryption-key:
+    description: >-
+      Opens the album's photos in Google Drive. Losing it loses them. Never replace it: a new key
+      goes in front of the old one (docs/12-omohide-encryption.md).
+    auto: false
+    generator: {type: manual}
+    targets:
+      - {file: apps/omohide-poroporo/omohide-poroporo-secrets.sops.yaml, key: DRIVE_ENCRYPTION_KEY}
+
 not_secret:
   - {file: apps/matrix/matrix-bridge-registrar.sops.yaml, keys: [username]}
   - {file: apps/matrix/mautrix-telegram-secrets.sops.yaml, keys: [api_id]}
