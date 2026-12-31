@@ -39,7 +39,11 @@ spec:
     extraConfig:
       - "txindex=1"
       - "prune=0"
-      - "dbcache=4000"
+      # Tuned for a 768Mi container memory limit (with txindex + blockfilterindex enabled).
+      - "dbcache=100"
+      - "maxmempool=50"
+      - "maxconnections=20"
+      - "maxorphantx=10"
       # BIP157/158 compact block filters for light clients (e.g. a browser wallet).
       # The first start after enabling builds the filter index: a few hours.
       - "blockfilterindex=1"
@@ -54,6 +58,11 @@ spec:
       - "rpcauth=liana-broadcast:8d1a68b1404ba15639c2dce41ccc2ebc$b2f0ed311c0c9d79c0352746a348b52e6789394432ed79fd75f428c1dd8f9272"
       - "rpcwhitelist=liana-broadcast:sendrawtransaction"
       - "rpcwhitelistdefault=0"
+    resources:
+      requests:
+        memory: 512Mi
+      limits:
+        memory: 768Mi
   valuesFrom:
     - kind: Secret
       name: bitcoind-secrets
