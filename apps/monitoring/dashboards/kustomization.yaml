@@ -8,6 +8,7 @@ configMapGenerator:
       - security-overview.json
       - sec-sentinel.json
       - fulcrum.json
+      - ipv4-line.json
       - litellm.json
       - newsroom.json
       - mcp-tips.json

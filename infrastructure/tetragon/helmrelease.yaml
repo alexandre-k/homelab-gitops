@@ -61,9 +61,11 @@ spec:
         {"event_set":["PROCESS_EXEC"],"namespace":["vaultwarden"]}
         {"event_set":["PROCESS_EXEC"],"labels":["sandbox.homelab.dev/quick-app=true"]}
         {"event_set":["PROCESS_KPROBE"]}
+      # outside-connections (apps/monitoring/ipv4-line.yaml) is only counted, as a metric.
       exportDenyList: |-
         {"health_check":true}
         {"namespace":["", "kube-system"]}
+        {"policy_names":["outside-connections"]}
       # Drop bulky fields sec-sentinel never reads.
       fieldFilters: |-
         {"fields":"process.cap,process.ns,process.process_credentials,process.user,parent.cap,parent.ns,parent.process_credentials,parent.user,parent.pod","action":"EXCLUDE"}

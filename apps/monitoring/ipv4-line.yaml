@@ -1,0 +1,113 @@
+# Whether the home line still accepts new IPv4 connections, for the Grafana dashboard
+# "Home line: IPv4 connections" (dashboards/ipv4-line.json).
+#
+# The line is DS-Lite: the provider shares its IPv4 addresses and limits how many
+# connections each tunnel may have. A full tunnel refuses new ones at once. NixOS has a
+# tunnel of its own (/etc/nixos-tunnel.sh on the router), the rest of the house another.
+#
+# 1. A connection every 30 s through each tunnel (about 20 in 10 minutes each). The router
+#    sends 104.16.123.96 through the house's tunnel and everything else from this machine
+#    through its own. Both are addresses of www.cloudflare.com.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: ipv4-line
+  namespace: monitoring
+spec:
+  interval: 30m
+  chart:
+    spec:
+      chart: prometheus-blackbox-exporter
+      version: "13.0.1"
+      sourceRef:
+        kind: HelmRepository
+        name: prometheus-community
+        namespace: monitoring
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  values:
+    fullnameOverride: ipv4-line
+    # The chart's own security settings already meet Pod Security "restricted".
+    resources:
+      requests:
+        cpu: 5m
+        memory: 16Mi
+      limits:
+        memory: 64Mi
+    config:
+      modules:
+        tcp_ipv4:
+          prober: tcp
+          timeout: 5s
+          tcp:
+            preferred_ip_protocol: ip4
+            ip_protocol_fallback: false
+    serviceMonitor:
+      enabled: true
+      defaults:
+        module: tcp_ipv4
+        interval: 30s
+        scrapeTimeout: 10s
+        labels:
+          release: monitoring
+      targets:
+        - name: house
+          url: 104.16.123.96:443
+        - name: nixos
+          url: 104.16.124.96:443
+---
+# 2. Every new IPv4 connection a pod or the machine opens to the internet, counted by app.
+#    Tetragon counts them in its metrics (tetragon_policy_events_total); the events
+#    themselves are kept out of its log export (infrastructure/tetragon), so neither Loki nor
+#    sec-sentinel gets them. DNS lookups are UDP and aren't counted.
+apiVersion: cilium.io/v1alpha1
+kind: TracingPolicy
+metadata:
+  name: outside-connections
+spec:
+  kprobes:
+    - call: tcp_v4_connect
+      syscall: false
+      args:
+        - index: 1
+          type: sockaddr
+      selectors:
+        - matchArgs:
+            - index: 1
+              operator: NotDAddr
+              values:
+                - 10.0.0.0/8
+                - 100.64.0.0/10
+                - 127.0.0.0/8
+                - 169.254.0.0/16
+                - 172.16.0.0/12
+                - 192.168.0.0/16
+---
+# Here and not in Tetragon's chart values: Tetragon is installed before the monitoring CRDs.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: tetragon
+  namespace: monitoring
+  labels:
+    release: monitoring
+spec:
+  namespaceSelector:
+    matchNames: [kube-system]
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: tetragon
+  endpoints:
+    - port: metrics
+      path: /metrics
+      interval: 30s
+      scrapeTimeout: 10s
+      honorLabels: true   # namespace and pod are the app's, not Tetragon's
+      metricRelabelings:
+        - sourceLabels: [__name__]
+          regex: tetragon_policy_events_total
+          action: keep

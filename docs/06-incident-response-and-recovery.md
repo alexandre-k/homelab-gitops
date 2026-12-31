@@ -63,6 +63,7 @@ anything; the watcher only acts on changes. If a self-hosted runner is configure
 | Matrix room silent after `!help` | `kubectl -n security logs deploy/sec-sentinel \| grep matrix`; check that the room is unencrypted, the bot joined, and your user ID is in `MATRIX_ALLOWED_USERS` |
 | "GH_CONTROL_TOKEN not configured" | step 3 in [01 · setup](01-getting-started-and-gitops-basics.md#3-create-gh_control_token) |
 | `!merge` → HTTP 403/422 | token lacks *Pull requests: RW* / *Contents: RW*, or auto-merge isn't allowed in repo settings |
+| GitHub and other sites drop out across the house | Grafana → *Home line: IPv4 connections*. A tunnel refusing at once is full: the app that opened the most connections is on the same page. No answer at all means the line is down |
 | Freeze won't clear | `gh variable set EMERGENCY_FREEZE --body false`, then `just resume-deployments` |
 
 ### Credentials
