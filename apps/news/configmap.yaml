@@ -14,7 +14,7 @@ data:
   BTCPAY_STORE_ID: F4Q6EbYaiTvhmwVA41VfxJiDYUbXp9y3RMLbVCg9jyuB          # from the new store's settings
   # Whether anyone has to pay: "true" only while you test payments. While it is "false",
   # questions, stories and notes are free and no price is shown.
-  PAYMENT_TEST: "false"
+  PAYMENT_TEST: "true"
   PAID_SATS: "1"                 # the price of one payment, while PAYMENT_TEST is "true"
   PAID_ASKS: "10"                # questions that one payment buys
   PAID_STORIES: "1"               # or stories
