@@ -1,0 +1,122 @@
+{
+  "title": "Agent News — Agents & Telemetry",
+  "uid": "agent-news-agents",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "tags": ["agent-news", "agents", "otel", "storage"],
+  "time": { "from": "now-6h", "to": "now" },
+  "panels": [
+    {
+      "type": "row",
+      "title": "1. Overview",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 }
+    },
+    {
+      "type": "stat",
+      "title": "Browser Assistant Turns (rate/5m)",
+      "gridPos": { "h": 5, "w": 6, "x": 0, "y": 1 },
+      "targets": [{ "expr": "sum(increase(assistant_turns_total[5m]))" }]
+    },
+    {
+      "type": "stat",
+      "title": "LLM Calls (rate/5m)",
+      "gridPos": { "h": 5, "w": 6, "x": 6, "y": 1 },
+      "targets": [{ "expr": "sum(increase(llm_calls_total[5m]))" }]
+    },
+    {
+      "type": "stat",
+      "title": "MCP Tool Calls (rate/5m)",
+      "gridPos": { "h": 5, "w": 6, "x": 12, "y": 1 },
+      "targets": [{ "expr": "sum(increase(mcp_tool_calls_total[5m]))" }]
+    },
+    {
+      "type": "stat",
+      "title": "Telemetry Storage vs 100 GiB Cap",
+      "gridPos": { "h": 5, "w": 6, "x": 18, "y": 1 },
+      "targets": [{ "expr": "sum(telemetry_storage_bytes) / 1073741824" }],
+      "fieldConfig": { "defaults": { "unit": "gbytes", "max": 100, "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 75 }, { "color": "red", "value": 90 }] } } }
+    },
+    {
+      "type": "row",
+      "title": "2. Browser Assistant (delegatus, contrarius, nuancius, pendatus)",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 6 }
+    },
+    {
+      "type": "timeseries",
+      "title": "Assistant Turns by Agent Nickname",
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 7 },
+      "targets": [{ "expr": "sum by (agent, status) (rate(assistant_turns_total[5m]))", "legendFormat": "{{agent}} ({{status}})" }]
+    },
+    {
+      "type": "timeseries",
+      "title": "Assistant Tool Calls",
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 7 },
+      "targets": [{ "expr": "sum by (tool, status) (rate(assistant_tool_calls_total[5m]))", "legendFormat": "{{tool}} ({{status}})" }]
+    },
+    {
+      "type": "row",
+      "title": "3. Server-Side Agents (lastminutus, rejectus, insomnius)",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 14 }
+    },
+    {
+      "type": "timeseries",
+      "title": "lastminutus: Edition & Story Build Runs",
+      "gridPos": { "h": 7, "w": 8, "x": 0, "y": 15 },
+      "targets": [
+        { "expr": "sum by (status) (increase(edition_runs_total[1h]))", "legendFormat": "edition ({{status}})" },
+        { "expr": "sum by (kind, status) (increase(story_builds_total[1h]))", "legendFormat": "build:{{kind}} ({{status}})" }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "rejectus: Review Decisions",
+      "gridPos": { "h": 7, "w": 8, "x": 8, "y": 15 },
+      "targets": [{ "expr": "sum by (decision) (increase(newsroom_reviews_total[1h]))", "legendFormat": "{{decision}}" }]
+    },
+    {
+      "type": "timeseries",
+      "title": "insomnius: Newsroom Turns",
+      "gridPos": { "h": 7, "w": 8, "x": 16, "y": 15 },
+      "targets": [{ "expr": "sum by (agent, result) (increase(newsroom_agent_runs_total[1h]))", "legendFormat": "{{agent}} ({{result}})" }]
+    },
+    {
+      "type": "row",
+      "title": "4. LLM & Traces",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 22 }
+    },
+    {
+      "type": "timeseries",
+      "title": "LLM Calls by Model & Status",
+      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 23 },
+      "targets": [{ "expr": "sum by (model, status) (rate(llm_calls_total[5m]))", "legendFormat": "{{model}} ({{status}})" }]
+    },
+    {
+      "type": "logs",
+      "title": "Agent Logs (filter by trace_id / agent.name in Loki)",
+      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 23 },
+      "targets": [{ "expr": "{service_name=\"agent-news\"} | json | agent_name!=\"\"" }]
+    },
+    {
+      "type": "row",
+      "title": "5. Storage & Per-Namespace Quotas (100 GiB Hard Cap)",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 30 }
+    },
+    {
+      "type": "timeseries",
+      "title": "Storage Used by Namespace (GiB)",
+      "gridPos": { "h": 7, "w": 16, "x": 0, "y": 31 },
+      "targets": [
+        { "expr": "telemetry_storage_bytes / 1073741824", "legendFormat": "{{namespace}}" },
+        { "expr": "telemetry_storage_cap_bytes / 1073741824", "legendFormat": "HARD CAP (100 GiB)" }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "Bytes Pruned (Last Rotation)",
+      "gridPos": { "h": 7, "w": 8, "x": 16, "y": 31 },
+      "targets": [{ "expr": "telemetry_pruned_bytes_last_run" }],
+      "fieldConfig": { "defaults": { "unit": "bytes" } }
+    }
+  ]
+}
