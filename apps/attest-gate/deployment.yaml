@@ -29,7 +29,7 @@ spec:
       containers:
         - name: attest-gate
           # Pinned to tag@digest by alexandre-k/attest-gate's docker-image.yml after each push to its master.
-          image: kmalexandre/attest-gate:1796883137@sha256:e6237c391e9e1f87007babc29614b6f8f258f33ec49dfc8b39d48d4d493d9603
+          image: kmalexandre/attest-gate:1798589037@sha256:f2b4756a90a0ca42faccf2d21329b5a7a281002da6efa41844f4e264b63d7836
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
