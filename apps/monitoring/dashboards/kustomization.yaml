@@ -4,6 +4,7 @@ namespace: monitoring
 configMapGenerator:
   - name: custom-grafana-dashboards
     files:
+      - agent-news-agents.json
       - dashboard.json
       - security-overview.json
       - sec-sentinel.json
