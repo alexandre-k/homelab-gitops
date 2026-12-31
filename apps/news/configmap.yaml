@@ -89,9 +89,12 @@ data:
   SEARCH_LANGS: en,fr,ja,zh,pt,ar,hi,es
   MAX_SOURCES: "16"
 
-  # The local index: outlets' feeds read every 30 minutes, items kept 7 days.
+  # The local index: outlets' feeds read every 6 hours, items kept 7 days. The provider
+  # allows only so many IPv4 connections at once, and seems to count closed ones for a long
+  # time. So: one new connection every 5 seconds at most (120 in 10 minutes), about 3 hours a pass.
   INDEX_ENABLED: "true"
-  INDEX_INTERVAL_MIN: "30"
+  INDEX_INTERVAL_MIN: "360"
+  INDEX_CONNECTS_PER_SEC: "0.2"
   INDEX_KEEP_DAYS: "7"
   # CC-NEWS files imported into the index each day, about 1 GB of download each. 0 = off.
   CCNEWS_FILES_PER_DAY: "0"
