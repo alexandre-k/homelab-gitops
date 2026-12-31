@@ -2,121 +2,741 @@
   "title": "Agent News — Agents & Telemetry",
   "uid": "agent-news-agents",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "refresh": "30s",
-  "tags": ["agent-news", "agents", "otel", "storage"],
-  "time": { "from": "now-6h", "to": "now" },
+  "tags": [
+    "agent-news",
+    "agents",
+    "otel",
+    "storage"
+  ],
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
   "panels": [
     {
       "type": "row",
-      "title": "1. Overview",
-      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 }
+      "title": "1. Every agent run, step by step",
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "id": 1
+    },
+    {
+      "type": "timeseries",
+      "title": "How runs end (per hour)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 0,
+        "y": 1
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "sum by (agent, result) (increase(agent_runs_total[1h]))",
+          "legendFormat": "{{agent}}: {{result}}"
+        }
+      ],
+      "id": 2
+    },
+    {
+      "type": "timeseries",
+      "title": "Why runs fail (per hour)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 12,
+        "y": 1
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "sum by (module, reason) (increase(agent_runs_total{result=\"failed\"}[1h]))",
+          "legendFormat": "{{module}}: {{reason}}"
+        }
+      ],
+      "id": 3
+    },
+    {
+      "type": "logs",
+      "title": "Runs, newest first: who, how it ended and why, on which story, its run id",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 24,
+        "x": 0,
+        "y": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "A",
+          "expr": "{service_name=\"agent-news\"} | agent_event=\"end\" | agent_name=~\"$agent\" | agent_result=~\"$result\" | agent_run=~\".*$run.*\" | json | line_format \"{{.module}}: {{.result}}{{if .reason}} ({{.reason}}){{end}} in {{.seconds}} s · {{.title}} {{if .why}}· {{.why}} {{end}}{{if .error}}· {{.error}} {{end}}· {{.run}}\"",
+          "queryType": "range"
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "showLabels": false,
+        "showCommonLabels": false,
+        "wrapLogMessage": true,
+        "prettifyLogMessage": false,
+        "enableLogDetails": true,
+        "dedupStrategy": "none",
+        "sortOrder": "Descending"
+      },
+      "description": "Copy a run id into the Run box above to see only its steps below.",
+      "id": 4
+    },
+    {
+      "type": "logs",
+      "title": "Every step in order (open a line for the prompt, the answer and the error)",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 14,
+        "w": 24,
+        "x": 0,
+        "y": 17
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "A",
+          "expr": "{service_name=\"agent-news\"} | agent_event=~\"start|step|end\" | agent_name=~\"$agent\" | agent_run=~\".*$run.*\" | json | line_format \"{{.module}} · {{if .kind}}{{.kind}}{{else}}{{.event}}{{end}}{{if eq .ok `false`}} FAILED{{end}}{{if .model}} · {{.model}}{{end}}{{if .ms}} · {{.ms}} ms{{end}}{{if .stage}} · {{.stage}}{{end}}{{if .result}} · {{.result}}{{end}}{{if .reason}} · {{.reason}}{{end}}{{if .why}} · {{.why}}{{end}}{{if .error}} · {{.error}}{{end}}{{if .noteTitle}} · {{.noteTitle}}{{end}}\"",
+          "queryType": "range"
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "showLabels": false,
+        "showCommonLabels": false,
+        "wrapLogMessage": true,
+        "prettifyLogMessage": false,
+        "enableLogDetails": true,
+        "dedupStrategy": "none",
+        "sortOrder": "Ascending"
+      },
+      "id": 5
+    },
+    {
+      "type": "logs",
+      "title": "The same steps as JSON, to copy",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 12,
+        "x": 0,
+        "y": 31
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "A",
+          "expr": "{service_name=\"agent-news\"} | agent_event=~\"start|step|end\" | agent_name=~\"$agent\" | agent_run=~\".*$run.*\"",
+          "queryType": "range"
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "showLabels": false,
+        "showCommonLabels": false,
+        "wrapLogMessage": true,
+        "prettifyLogMessage": true,
+        "enableLogDetails": true,
+        "dedupStrategy": "none",
+        "sortOrder": "Ascending"
+      },
+      "id": 6
+    },
+    {
+      "type": "logs",
+      "title": "Warnings and errors while agents worked",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 12,
+        "x": 12,
+        "y": 31
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "A",
+          "expr": "{service_name=\"agent-news\"} | severity_text=~\"WARN|ERROR\" | agent_event=\"\"",
+          "queryType": "range"
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "showLabels": false,
+        "showCommonLabels": false,
+        "wrapLogMessage": true,
+        "prettifyLogMessage": false,
+        "enableLogDetails": true,
+        "dedupStrategy": "none",
+        "sortOrder": "Descending"
+      },
+      "id": 7
+    },
+    {
+      "type": "row",
+      "title": "2. Overview",
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 41
+      },
+      "id": 8
     },
     {
       "type": "stat",
       "title": "Browser Assistant Turns (rate/5m)",
-      "gridPos": { "h": 5, "w": 6, "x": 0, "y": 1 },
-      "targets": [{ "expr": "sum(increase(assistant_turns_total[5m]))" }]
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 0,
+        "y": 42
+      },
+      "targets": [
+        {
+          "expr": "sum(increase(assistant_turns_total[5m]))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A"
+        }
+      ],
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "id": 9
     },
     {
       "type": "stat",
       "title": "LLM Calls (rate/5m)",
-      "gridPos": { "h": 5, "w": 6, "x": 6, "y": 1 },
-      "targets": [{ "expr": "sum(increase(llm_calls_total[5m]))" }]
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 6,
+        "y": 42
+      },
+      "targets": [
+        {
+          "expr": "sum(increase(llm_calls_total[5m]))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A"
+        }
+      ],
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "id": 10
     },
     {
       "type": "stat",
       "title": "MCP Tool Calls (rate/5m)",
-      "gridPos": { "h": 5, "w": 6, "x": 12, "y": 1 },
-      "targets": [{ "expr": "sum(increase(mcp_tool_calls_total[5m]))" }]
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 12,
+        "y": 42
+      },
+      "targets": [
+        {
+          "expr": "sum(increase(mcp_tool_calls_total[5m]))",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A"
+        }
+      ],
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "id": 11
     },
     {
       "type": "stat",
       "title": "Telemetry Storage vs 100 GiB Cap",
-      "gridPos": { "h": 5, "w": 6, "x": 18, "y": 1 },
-      "targets": [{ "expr": "sum(telemetry_storage_bytes) / 1073741824" }],
-      "fieldConfig": { "defaults": { "unit": "gbytes", "max": 100, "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 75 }, { "color": "red", "value": 90 }] } } }
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 18,
+        "y": 42
+      },
+      "targets": [
+        {
+          "expr": "sum(telemetry_storage_bytes) / 1073741824",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "gbytes",
+          "max": 100,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 75
+              },
+              {
+                "color": "red",
+                "value": 90
+              }
+            ]
+          }
+        }
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "id": 12
     },
     {
       "type": "row",
-      "title": "2. Browser Assistant (delegatus, contrarius, nuancius, pendatus)",
-      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 6 }
+      "title": "3. Browser Assistant (delegatus, contrarius, nuancius, pendatus)",
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 47
+      },
+      "id": 13
     },
     {
       "type": "timeseries",
       "title": "Assistant Turns by Agent Nickname",
-      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 7 },
-      "targets": [{ "expr": "sum by (agent, status) (rate(assistant_turns_total[5m]))", "legendFormat": "{{agent}} ({{status}})" }]
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 0,
+        "y": 48
+      },
+      "targets": [
+        {
+          "expr": "sum by (agent, status) (rate(assistant_turns_total[5m]))",
+          "legendFormat": "{{agent}} ({{status}})",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A"
+        }
+      ],
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "id": 14
     },
     {
       "type": "timeseries",
       "title": "Assistant Tool Calls",
-      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 7 },
-      "targets": [{ "expr": "sum by (tool, status) (rate(assistant_tool_calls_total[5m]))", "legendFormat": "{{tool}} ({{status}})" }]
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 12,
+        "y": 48
+      },
+      "targets": [
+        {
+          "expr": "sum by (tool, status) (rate(assistant_tool_calls_total[5m]))",
+          "legendFormat": "{{tool}} ({{status}})",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A"
+        }
+      ],
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "id": 15
     },
     {
       "type": "row",
-      "title": "3. Server-Side Agents (lastminutus, rejectus, insomnius)",
-      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 14 }
+      "title": "4. Server-Side Agents (lastminutus, rejectus, insomnius)",
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 55
+      },
+      "id": 16
     },
     {
       "type": "timeseries",
       "title": "lastminutus: Edition & Story Build Runs",
-      "gridPos": { "h": 7, "w": 8, "x": 0, "y": 15 },
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 0,
+        "y": 56
+      },
       "targets": [
-        { "expr": "sum by (status) (increase(edition_runs_total[1h]))", "legendFormat": "edition ({{status}})" },
-        { "expr": "sum by (kind, status) (increase(story_builds_total[1h]))", "legendFormat": "build:{{kind}} ({{status}})" }
-      ]
+        {
+          "expr": "sum by (status) (increase(edition_runs_total[1h]))",
+          "legendFormat": "edition ({{status}})",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A"
+        },
+        {
+          "expr": "sum by (kind, status) (increase(story_builds_total[1h]))",
+          "legendFormat": "build:{{kind}} ({{status}})",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "B"
+        }
+      ],
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "id": 17
     },
     {
       "type": "timeseries",
       "title": "rejectus: Review Decisions",
-      "gridPos": { "h": 7, "w": 8, "x": 8, "y": 15 },
-      "targets": [{ "expr": "sum by (decision) (increase(newsroom_reviews_total[1h]))", "legendFormat": "{{decision}}" }]
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 8,
+        "y": 56
+      },
+      "targets": [
+        {
+          "expr": "sum by (decision) (increase(newsroom_reviews_total[1h]))",
+          "legendFormat": "{{decision}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A"
+        }
+      ],
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "id": 18
     },
     {
       "type": "timeseries",
       "title": "insomnius: Newsroom Turns",
-      "gridPos": { "h": 7, "w": 8, "x": 16, "y": 15 },
-      "targets": [{ "expr": "sum by (agent, result) (increase(newsroom_agent_runs_total[1h]))", "legendFormat": "{{agent}} ({{result}})" }]
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 16,
+        "y": 56
+      },
+      "targets": [
+        {
+          "expr": "sum by (agent, result) (increase(newsroom_agent_runs_total[1h]))",
+          "legendFormat": "{{agent}} ({{result}})",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A"
+        }
+      ],
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "id": 19
     },
     {
       "type": "row",
-      "title": "4. LLM & Traces",
-      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 22 }
+      "title": "5. LLM",
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 63
+      },
+      "id": 20
     },
     {
       "type": "timeseries",
       "title": "LLM Calls by Model & Status",
-      "gridPos": { "h": 7, "w": 12, "x": 0, "y": 23 },
-      "targets": [{ "expr": "sum by (model, status) (rate(llm_calls_total[5m]))", "legendFormat": "{{model}} ({{status}})" }]
-    },
-    {
-      "type": "logs",
-      "title": "Agent Logs (filter by trace_id / agent.name in Loki)",
-      "gridPos": { "h": 7, "w": 12, "x": 12, "y": 23 },
-      "targets": [{ "expr": "{service_name=\"agent-news\"} | json | agent_name!=\"\"" }]
+      "gridPos": {
+        "h": 7,
+        "w": 24,
+        "x": 0,
+        "y": 64
+      },
+      "targets": [
+        {
+          "expr": "sum by (model, status) (rate(llm_calls_total[5m]))",
+          "legendFormat": "{{model}} ({{status}})",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A"
+        }
+      ],
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "id": 21
     },
     {
       "type": "row",
-      "title": "5. Storage & Per-Namespace Quotas (100 GiB Hard Cap)",
-      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 30 }
+      "title": "6. Storage & Per-Namespace Quotas (100 GiB Hard Cap)",
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 71
+      },
+      "id": 22
     },
     {
       "type": "timeseries",
       "title": "Storage Used by Namespace (GiB)",
-      "gridPos": { "h": 7, "w": 16, "x": 0, "y": 31 },
+      "gridPos": {
+        "h": 7,
+        "w": 16,
+        "x": 0,
+        "y": 72
+      },
       "targets": [
-        { "expr": "telemetry_storage_bytes / 1073741824", "legendFormat": "{{namespace}}" },
-        { "expr": "telemetry_storage_cap_bytes / 1073741824", "legendFormat": "HARD CAP (100 GiB)" }
-      ]
+        {
+          "expr": "telemetry_storage_bytes / 1073741824",
+          "legendFormat": "{{namespace}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A"
+        },
+        {
+          "expr": "telemetry_storage_cap_bytes / 1073741824",
+          "legendFormat": "HARD CAP (100 GiB)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "B"
+        }
+      ],
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "id": 23
     },
     {
       "type": "stat",
       "title": "Bytes Pruned (Last Rotation)",
-      "gridPos": { "h": 7, "w": 8, "x": 16, "y": 31 },
-      "targets": [{ "expr": "telemetry_pruned_bytes_last_run" }],
-      "fieldConfig": { "defaults": { "unit": "bytes" } }
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 16,
+        "y": 72
+      },
+      "targets": [
+        {
+          "expr": "telemetry_pruned_bytes_last_run",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes"
+        }
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "id": 24
     }
-  ]
+  ],
+  "templating": {
+    "list": [
+      {
+        "type": "custom",
+        "name": "agent",
+        "label": "Agent",
+        "includeAll": true,
+        "allValue": ".*",
+        "multi": false,
+        "query": "insomnius,rejectus,lastminutus",
+        "current": {
+          "text": "All",
+          "value": "$__all",
+          "selected": true
+        },
+        "options": [
+          {
+            "text": "All",
+            "value": "$__all",
+            "selected": true
+          },
+          {
+            "text": "insomnius",
+            "value": "insomnius",
+            "selected": false
+          },
+          {
+            "text": "rejectus",
+            "value": "rejectus",
+            "selected": false
+          },
+          {
+            "text": "lastminutus",
+            "value": "lastminutus",
+            "selected": false
+          }
+        ]
+      },
+      {
+        "type": "custom",
+        "name": "result",
+        "label": "Ended as",
+        "includeAll": true,
+        "allValue": ".*",
+        "multi": false,
+        "query": "failed,note,nothing,merged,declined,story,done",
+        "current": {
+          "text": "All",
+          "value": "$__all",
+          "selected": true
+        },
+        "options": [
+          {
+            "text": "All",
+            "value": "$__all",
+            "selected": true
+          },
+          {
+            "text": "failed",
+            "value": "failed",
+            "selected": false
+          },
+          {
+            "text": "note",
+            "value": "note",
+            "selected": false
+          },
+          {
+            "text": "nothing",
+            "value": "nothing",
+            "selected": false
+          },
+          {
+            "text": "merged",
+            "value": "merged",
+            "selected": false
+          },
+          {
+            "text": "declined",
+            "value": "declined",
+            "selected": false
+          },
+          {
+            "text": "story",
+            "value": "story",
+            "selected": false
+          },
+          {
+            "text": "done",
+            "value": "done",
+            "selected": false
+          }
+        ]
+      },
+      {
+        "type": "textbox",
+        "name": "run",
+        "label": "Run",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "options": []
+      }
+    ]
+  }
 }

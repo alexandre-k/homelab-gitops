@@ -428,7 +428,7 @@
         "y": 20
       },
       "id": 10,
-      "title": "Newsroom log (Loki)",
+      "title": "Agents' runs: how each ended and why (steps: dashboard Agent News — Agents & Telemetry)",
       "type": "logs",
       "targets": [
         {
@@ -436,7 +436,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "{namespace=\"news\"} |~ \"newsroom:|reviewing agent\"",
+          "expr": "{service_name=\"agent-news\"} | agent_event=\"end\" | json | line_format \"{{.module}}: {{.result}}{{if .reason}} ({{.reason}}){{end}} in {{.seconds}} s · {{.title}} {{if .why}}· {{.why}} {{end}}{{if .error}}· {{.error}} {{end}}· {{.run}}\"",
           "refId": "A"
         }
       ],

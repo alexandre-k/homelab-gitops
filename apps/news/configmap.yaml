@@ -66,6 +66,15 @@ data:
   # Prometheus metrics (newsroom_*, mcp_*) on a port of their own, scraped by the ServiceMonitor.
   METRICS_ADDR: 0.0.0.0:9090
   LOG_FORMAT: "json"
+  # What the site's own agents do, step by step, goes to Loki and Tempo through the
+  # collector (docs/10-news.md, Newsroom agents). OTEL_SCOPE "agents" keeps readers'
+  # requests, with their addresses and browsers, and their questions out of it.
+  # "full": each model call with what was sent and answered; keys are always masked.
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector.monitoring.svc.cluster.local:4318
+  OTEL_SCOPE: agents
+  OTEL_CAPTURE_PROMPTS: full
+  # Administrators of the site open a run there from the Agent Log (LAN only).
+  GRAFANA_URL: http://grafana.home.arpa
 
   # Optional Cashu NUT-24 MCP tipping (mcp-open-access 0.6.0).
   MCP_TIP_ENABLED: "true"
