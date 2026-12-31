@@ -70,14 +70,16 @@ metadata:
   name: outside-connections
 spec:
   kprobes:
-    - call: tcp_v4_connect
+    # tcp_connect with its socket, not the address passed to connect(): Tetragon 1.8.0
+    # refuses address filters on that one (sockaddr) and then loads nothing.
+    - call: tcp_connect
       syscall: false
       args:
-        - index: 1
-          type: sockaddr
+        - index: 0
+          type: sock
       selectors:
         - matchArgs:
-            - index: 1
+            - index: 0
               operator: NotDAddr
               values:
                 - 10.0.0.0/8
@@ -86,6 +88,19 @@ spec:
                 - 169.254.0.0/16
                 - 172.16.0.0/12
                 - 192.168.0.0/16
+                # The same ranges as an IPv6 socket writes them (.NET and Java use those
+                # for IPv4 too).
+                - "::ffff:10.0.0.0/104"
+                - "::ffff:100.64.0.0/106"
+                - "::ffff:127.0.0.0/104"
+                - "::ffff:169.254.0.0/112"
+                - "::ffff:172.16.0.0/108"
+                - "::ffff:192.168.0.0/112"
+                # Real IPv6 doesn't use the shared IPv4 connections.
+                - "::1/128"
+                - "2000::/3"
+                - "fc00::/7"
+                - "fe80::/10"
 ---
 # Here and not in Tetragon's chart values: Tetragon is installed before the monitoring CRDs.
 apiVersion: monitoring.coreos.com/v1
