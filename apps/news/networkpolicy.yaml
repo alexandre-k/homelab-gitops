@@ -5,7 +5,8 @@
 #            llm-gateway (metered inference); public internet :443 and :80 for
 #            news coverage, feeds and the free trend APIs, never private ranges
 #            (the app also refuses private and internal addresses itself);
-#            phoenixd (:9740), for tips
+#            phoenixd (:9740), for tips; the OpenTelemetry collector (:4318), for
+#            what the site's agents do
 # phoenixd: from the news pod only; out to public :443 (chain data) and :9735 (Lightning).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -82,6 +83,15 @@ spec:
               app.kubernetes.io/name: phoenixd
       ports:
         - {protocol: TCP, port: 9740}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: opentelemetry-collector
+      ports:
+        - {protocol: TCP, port: 4318}
     # Keep apps/ai-bridge/networkpolicy.yaml in sync.
     - to:
         - namespaceSelector:
