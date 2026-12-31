@@ -5,6 +5,7 @@ resources:
 - fulcrum-json-exporter.yaml
 - helmrepositories.yaml
 - ingress-lan.yaml
+- ipv4-line.yaml
 - kube-prometheus-stack.yaml
 - loki.yaml
 - monitoring-secrets.sops.yaml
