@@ -1,0 +1,475 @@
+# Dedicated k3s Deployments for each server-side Agent News worker (namespace: news).
+# Reuses the same pinned image as deployment.yaml; matches quick-app-sandbox baseline.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: lastminutus
+  namespace: news
+  labels:
+    app.kubernetes.io/name: agent-news
+    app.kubernetes.io/component: lastminutus
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: lastminutus
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: agent-news
+        app.kubernetes.io/component: lastminutus
+        sandbox.homelab.dev/quick-app: "true"
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9090"
+        prometheus.io/path: "/metrics"
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: lastminutus
+          image: ghcr.io/alexandre-k/altera-news:05ad1000-9eb86682@sha256:319ccd395a3ed07dfef80be812980a1f12ba424d9671dd049708c3fc3fa35e56
+          args: ["agent", "edition"]
+          envFrom:
+            - configMapRef:
+                name: news-config
+            - secretRef:
+                name: news
+          env:
+            - name: SKIP_MIGRATE
+              value: "true"
+            - name: OTEL_SERVICE_NAME
+              value: lastminutus
+            - name: AGENT_MODEL
+              valueFrom:
+                configMapKeyRef:
+                  name: agent-models
+                  key: LASTMINUTUS_MODEL
+          ports:
+            - name: metrics
+              containerPort: 9090
+          livenessProbe:
+            httpGet: {path: /healthz, port: metrics}
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          readinessProbe:
+            httpGet: {path: /readyz, port: metrics}
+            initialDelaySeconds: 5
+            periodSeconds: 15
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            privileged: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 20m
+              memory: 48Mi
+            limits:
+              memory: 256Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rejectus
+  namespace: news
+  labels:
+    app.kubernetes.io/name: agent-news
+    app.kubernetes.io/component: rejectus
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: rejectus
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: agent-news
+        app.kubernetes.io/component: rejectus
+        sandbox.homelab.dev/quick-app: "true"
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9090"
+        prometheus.io/path: "/metrics"
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: rejectus
+          image: ghcr.io/alexandre-k/altera-news:05ad1000-9eb86682@sha256:319ccd395a3ed07dfef80be812980a1f12ba424d9671dd049708c3fc3fa35e56
+          args: ["agent", "reviewer"]
+          envFrom:
+            - configMapRef:
+                name: news-config
+            - secretRef:
+                name: news
+          env:
+            - name: SKIP_MIGRATE
+              value: "true"
+            - name: OTEL_SERVICE_NAME
+              value: rejectus
+            - name: AGENT_MODEL
+              valueFrom:
+                configMapKeyRef:
+                  name: agent-models
+                  key: REJECTUS_MODEL
+          ports:
+            - name: metrics
+              containerPort: 9090
+          livenessProbe:
+            httpGet: {path: /healthz, port: metrics}
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          readinessProbe:
+            httpGet: {path: /readyz, port: metrics}
+            initialDelaySeconds: 5
+            periodSeconds: 15
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            privileged: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 20m
+              memory: 48Mi
+            limits:
+              memory: 256Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fixitus
+  namespace: news
+  labels:
+    app.kubernetes.io/name: agent-news
+    app.kubernetes.io/component: fixitus
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: fixitus
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: agent-news
+        app.kubernetes.io/component: fixitus
+        sandbox.homelab.dev/quick-app: "true"
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9090"
+        prometheus.io/path: "/metrics"
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: fixitus
+          image: ghcr.io/alexandre-k/altera-news:05ad1000-9eb86682@sha256:319ccd395a3ed07dfef80be812980a1f12ba424d9671dd049708c3fc3fa35e56
+          args: ["agent", "repair"]
+          envFrom:
+            - configMapRef:
+                name: news-config
+            - secretRef:
+                name: news
+          env:
+            - name: SKIP_MIGRATE
+              value: "true"
+            - name: OTEL_SERVICE_NAME
+              value: fixitus
+            - name: AGENT_MODEL
+              valueFrom:
+                configMapKeyRef:
+                  name: agent-models
+                  key: FIXITUS_MODEL
+          ports:
+            - name: metrics
+              containerPort: 9090
+          livenessProbe:
+            httpGet: {path: /healthz, port: metrics}
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          readinessProbe:
+            httpGet: {path: /readyz, port: metrics}
+            initialDelaySeconds: 5
+            periodSeconds: 15
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            privileged: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 20m
+              memory: 48Mi
+            limits:
+              memory: 256Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: insomnius-fact-checker
+  namespace: news
+  labels:
+    app.kubernetes.io/name: agent-news
+    app.kubernetes.io/component: insomnius-fact-checker
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: insomnius-fact-checker
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: agent-news
+        app.kubernetes.io/component: insomnius-fact-checker
+        sandbox.homelab.dev/quick-app: "true"
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9090"
+        prometheus.io/path: "/metrics"
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: insomnius-fact-checker
+          image: ghcr.io/alexandre-k/altera-news:05ad1000-9eb86682@sha256:319ccd395a3ed07dfef80be812980a1f12ba424d9671dd049708c3fc3fa35e56
+          args: ["agent", "newsroom", "--only", "fact-checker"]
+          envFrom:
+            - configMapRef:
+                name: news-config
+            - secretRef:
+                name: news
+          env:
+            - name: SKIP_MIGRATE
+              value: "true"
+            - name: OTEL_SERVICE_NAME
+              value: insomnius-fact-checker
+            - name: NEWSROOM_ONLY
+              value: fact-checker
+            - name: AGENT_MODEL
+              valueFrom:
+                configMapKeyRef:
+                  name: agent-models
+                  key: INSOMNIUS_MODEL
+          ports:
+            - name: metrics
+              containerPort: 9090
+          livenessProbe:
+            httpGet: {path: /healthz, port: metrics}
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          readinessProbe:
+            httpGet: {path: /readyz, port: metrics}
+            initialDelaySeconds: 5
+            periodSeconds: 15
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            privileged: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 20m
+              memory: 48Mi
+            limits:
+              memory: 256Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: insomnius-skeptic
+  namespace: news
+  labels:
+    app.kubernetes.io/name: agent-news
+    app.kubernetes.io/component: insomnius-skeptic
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: insomnius-skeptic
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: agent-news
+        app.kubernetes.io/component: insomnius-skeptic
+        sandbox.homelab.dev/quick-app: "true"
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9090"
+        prometheus.io/path: "/metrics"
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: insomnius-skeptic
+          image: ghcr.io/alexandre-k/altera-news:05ad1000-9eb86682@sha256:319ccd395a3ed07dfef80be812980a1f12ba424d9671dd049708c3fc3fa35e56
+          args: ["agent", "newsroom", "--only", "skeptic"]
+          envFrom:
+            - configMapRef:
+                name: news-config
+            - secretRef:
+                name: news
+          env:
+            - name: SKIP_MIGRATE
+              value: "true"
+            - name: OTEL_SERVICE_NAME
+              value: insomnius-skeptic
+            - name: NEWSROOM_ONLY
+              value: skeptic
+            - name: AGENT_MODEL
+              valueFrom:
+                configMapKeyRef:
+                  name: agent-models
+                  key: INSOMNIUS_MODEL
+          ports:
+            - name: metrics
+              containerPort: 9090
+          livenessProbe:
+            httpGet: {path: /healthz, port: metrics}
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          readinessProbe:
+            httpGet: {path: /readyz, port: metrics}
+            initialDelaySeconds: 5
+            periodSeconds: 15
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            privileged: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 20m
+              memory: 48Mi
+            limits:
+              memory: 256Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: insomnius-science-desk
+  namespace: news
+  labels:
+    app.kubernetes.io/name: agent-news
+    app.kubernetes.io/component: insomnius-science-desk
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: insomnius-science-desk
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: agent-news
+        app.kubernetes.io/component: insomnius-science-desk
+        sandbox.homelab.dev/quick-app: "true"
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9090"
+        prometheus.io/path: "/metrics"
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: insomnius-science-desk
+          image: ghcr.io/alexandre-k/altera-news:05ad1000-9eb86682@sha256:319ccd395a3ed07dfef80be812980a1f12ba424d9671dd049708c3fc3fa35e56
+          args: ["agent", "newsroom", "--only", "science-desk"]
+          envFrom:
+            - configMapRef:
+                name: news-config
+            - secretRef:
+                name: news
+          env:
+            - name: SKIP_MIGRATE
+              value: "true"
+            - name: OTEL_SERVICE_NAME
+              value: insomnius-science-desk
+            - name: NEWSROOM_ONLY
+              value: science-desk
+            - name: AGENT_MODEL
+              valueFrom:
+                configMapKeyRef:
+                  name: agent-models
+                  key: INSOMNIUS_MODEL
+          ports:
+            - name: metrics
+              containerPort: 9090
+          livenessProbe:
+            httpGet: {path: /healthz, port: metrics}
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          readinessProbe:
+            httpGet: {path: /readyz, port: metrics}
+            initialDelaySeconds: 5
+            periodSeconds: 15
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            privileged: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 20m
+              memory: 48Mi
+            limits:
+              memory: 256Mi

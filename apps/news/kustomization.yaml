@@ -5,7 +5,9 @@ resources:
 - namespace.yaml
 - news-secrets.sops.yaml
 - configmap.yaml
+- agent-models.yaml
 - deployment.yaml
+- agents.yaml
 - phoenixd.yaml
 - service.yaml
 - storage.yaml

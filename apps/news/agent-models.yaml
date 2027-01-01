@@ -1,0 +1,12 @@
+# Per-agent default models for the dedicated k3s agent containers (apps/news/agents.yaml).
+# Administrators can also override any agent at runtime in /admin -> Agent models (kv "agent_models").
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: agent-models
+  namespace: news
+data:
+  LASTMINUTUS_MODEL: "llama-swap/qwen3.5-2b-q4_k_m"
+  REJECTUS_MODEL: "llama-swap/qwen3.5-2b-q4_k_m"
+  FIXITUS_MODEL: "llama-swap/qwen3.5-2b-q4_k_m"
+  INSOMNIUS_MODEL: "llama-swap/qwen3.5-2b-q4_k_m"
