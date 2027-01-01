@@ -37,6 +37,13 @@ spec:
           podSelector:
             matchLabels:
               app.kubernetes.io/name: news
+        # Dedicated server-side agent workers (apps/news/agents.yaml).
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: news
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: agent-news
         # TrailGraph public site (apps/trailgraph): VLM scans, billed to the visitor's key.
         - namespaceSelector:
             matchLabels:
