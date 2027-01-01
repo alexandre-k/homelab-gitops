@@ -131,13 +131,13 @@ data:
 
       - model_name: lan/default
         litellm_params:
-          model: openai/qwen3-8b
+          model: openai/qwen3.5-4b-q4_k_m
           api_base: http://192.168.8.176:9931/v1
           api_key: os.environ/LLAMA_API_KEY
 
       - model_name: vlm/default
         litellm_params:
-          model: openai/qwen3-8b
+          model: openai/qwen3.5-4b-q4_k_m
           api_base: http://192.168.8.176:9931/v1
           api_key: os.environ/LLAMA_API_KEY
 

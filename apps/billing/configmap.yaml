@@ -8,6 +8,8 @@ metadata:
 data:
   # Where customers land (PacketWraith Account) and where BTCPay sends them back.
   PUBLIC_URL: https://account.packetwraith.site
+  # OpenAI-compatible LLM gateway base URL shown when creating a BYOK key.
+  LLM_API_URL: https://llm.packetwraith.site/v1
   # Older addresses: page loads there redirect to PUBLIC_URL; API, webhooks and the
   # Connect popup still answer, so sites not yet moved keep working.
   LEGACY_HOSTS: pay.packetwraith.site

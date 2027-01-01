@@ -132,7 +132,7 @@ const SCOPE_NAMES = { news: "News membership", llm: "AI models" };
 const scopeName = (id) => SCOPE_NAMES[id] || id;
 
 const state = {
-  config: { payments: null, presets_cents: [500, 1000, 2500], min_cents: 100, max_cents: 50000, apps: [], services_catalog: [] },
+  config: { payments: null, presets_cents: [500, 1000, 2500], min_cents: 100, max_cents: 50000, apps: [], services_catalog: [], llm_api_url: "https://llm.packetwraith.site/v1" },
   me: null,
   usage: null,         // {rows, detail_days}
   number: null,        // digits of the signed-in account, when this browser knows them
@@ -145,6 +145,7 @@ const ui = {
   signup: null,        // {number, saved}
   amount: 500, custom: false, customValue: "",
   appsTab: "apps", appsSearch: "", drawer: false, newKey: null,
+  newKeyModels: { status: "idle", list: [], error: "" }, newKeyModel: "",
   usageSvc: "all", usageKey: "all",
   deleting: false, deleteInput: "",
   connectLimit: "", connectDone: null, connectTimer: null, connectPaying: false,
@@ -720,14 +721,94 @@ function viewApps() {
     ui.drawer ? newKeyDrawer() : null));
 }
 
+function llmBaseUrl() {
+  return String((state.config && state.config.llm_api_url) || "https://llm.packetwraith.site/v1").replace(/\/+$/, "");
+}
+
+function byokCurlSnippet(apiKey, model) {
+  const base = llmBaseUrl();
+  const m = (model || "").trim() || "<model-id>";
+  return `curl ${base}/chat/completions \\\n  -H "Authorization: Bearer ${apiKey}" \\\n  -H "Content-Type: application/json" \\\n  -d '{"model":"${m}","messages":[{"role":"user","content":"hi"}]}'`;
+}
+
+async function loadNewKeyModels(apiKey) {
+  ui.newKeyModels = { status: "loading", list: [], error: "" };
+  try {
+    const res = await fetch(llmBaseUrl() + "/models", {
+      headers: { Authorization: "Bearer " + apiKey },
+    });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const data = await res.json();
+    const list = Array.isArray(data && data.data)
+      ? Array.from(new Set(data.data.map((m) => m && m.id).filter(Boolean))).sort()
+      : [];
+    if (!ui.newKey || ui.newKey.api_key !== apiKey) return;
+    ui.newKeyModels = { status: "ok", list, error: "" };
+    if (!ui.newKeyModel && list.length) {
+      ui.newKeyModel = list.find((id) => id === "fast") || list.find((id) => id.startsWith("llama-swap/")) || list[0];
+    }
+    render();
+  } catch (e) {
+    if (!ui.newKey || ui.newKey.api_key !== apiKey) return;
+    ui.newKeyModels = { status: "err", list: [], error: String((e && e.message) || e) };
+    render();
+  }
+}
+
 function newKeyDrawer() {
-  const close = () => { ui.drawer = false; ui.newKey = null; render(); };
+  const close = () => {
+    ui.drawer = false;
+    ui.newKey = null;
+    ui.newKeyModels = { status: "idle", list: [], error: "" };
+    ui.newKeyModel = "";
+    render();
+  };
   let body;
   if (ui.newKey) {
+    const base = llmBaseUrl();
+    const ms = ui.newKeyModels;
+    const modelHint = ms.status === "loading"
+      ? "Loading available models…"
+      : ms.status === "ok"
+        ? (ms.list.length ? ms.list.length + " models available. Start typing to autocomplete." : "No models returned by the endpoint.")
+        : ms.status === "err"
+          ? "Could not load models list (" + ms.error + "). You can still type a model ID manually."
+          : "";
     body = h("div", { class: "stack-lg" },
       h("span", { class: "badge badge-warning" }, "Copy it now. You won't see it again."),
       h("div", { class: "field" }, h("span", { class: "label" }, "Your new key"), h("div", { class: "key-display-lg small-key" }, ui.newKey.api_key)),
-      h("button", { type: "button", class: "btn btn-secondary btn-full", on: { click: () => copyText(ui.newKey.api_key, "Key copied") } }, icon("copy"), "Copy"),
+      h("button", { type: "button", class: "btn btn-secondary btn-full", on: { click: () => copyText(ui.newKey.api_key, "Key copied") } }, icon("copy"), "Copy key"),
+      h("div", { class: "byok-box" },
+        h("div", { class: "stack" },
+          h("span", { class: "strong" }, "Use in any OpenAI-compatible app (BYOK)"),
+          h("p", { class: "small muted" }, "Paste the base URL below and your new key as the API key (Bearer token).")),
+        h("div", { class: "field" },
+          h("label", { class: "label", for: "nk-base-url" }, "OpenAI-compatible base URL"),
+          h("div", { class: "input-copy-row" },
+            h("input", { id: "nk-base-url", class: "input mono", readonly: true, value: base }),
+            h("button", { type: "button", class: "btn btn-secondary btn-sm", on: { click: () => copyText(base, "Base URL copied") } }, icon("copy"), "Copy"))),
+        h("div", { class: "field" },
+          h("label", { class: "label", for: "nk-model" }, "Model"),
+          h("div", { class: "input-copy-row" },
+            h("input", {
+              id: "nk-model", class: "input mono", list: "nk-models-list", autocomplete: "off",
+              placeholder: "Type or pick a model…", value: ui.newKeyModel,
+              on: {
+                input: (e) => {
+                  ui.newKeyModel = e.target.value;
+                  const pre = document.getElementById("nk-curl-preview");
+                  if (pre) pre.textContent = byokCurlSnippet(ui.newKey.api_key, ui.newKeyModel);
+                },
+              },
+            }),
+            h("button", { type: "button", class: "btn btn-secondary btn-sm", on: { click: () => copyText(ui.newKeyModel || "", "Model copied") } }, icon("copy"), "Copy")),
+          h("datalist", { id: "nk-models-list" }, ms.list.map((id) => h("option", { value: id }))),
+          modelHint ? h("span", { class: "small muted" }, modelHint) : null),
+        h("div", { class: "field" },
+          h("div", { class: "row-between" },
+            h("span", { class: "label" }, "Quick test (curl)"),
+            h("button", { type: "button", class: "icon-btn", on: { click: () => copyText(byokCurlSnippet(ui.newKey.api_key, ui.newKeyModel), "curl copied") } }, icon("copy"), "Copy")),
+          h("pre", { id: "nk-curl-preview", class: "code-block" }, byokCurlSnippet(ui.newKey.api_key, ui.newKeyModel)))),
       h("button", { type: "button", class: "btn btn-primary btn-full", on: { click: close } }, "Done"));
   } else {
     const services = (state.me.services || []).slice().sort();
@@ -773,9 +854,12 @@ async function createManualKey(ev) {
   if (exp) body.expires_on = exp;
   try {
     ui.newKey = await api("POST", "/api/v1/keys", body);
+    ui.newKeyModel = "";
+    ui.newKeyModels = { status: "loading", list: [], error: "" };
     ui.flash = null;
     await loadMe();
     render();
+    loadNewKeyModels(ui.newKey.api_key);
   } catch (e) { flash(e.message, "err"); }
 }
 

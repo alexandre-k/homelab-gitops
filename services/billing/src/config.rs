@@ -54,6 +54,8 @@ pub struct Config {
     /// load there is redirected to PUBLIC_URL; the API, webhooks and Connect keep
     /// working there for sites that still use the old address.
     pub legacy_hosts: Vec<String>,
+    /// OpenAI-compatible LLM gateway base URL shown in BYOK key help (LLM_API_URL).
+    pub llm_api_url: String,
 }
 
 /// One entry of the services catalog shown to customers.
@@ -185,6 +187,9 @@ impl Config {
                 .map(|h| h.trim().to_ascii_lowercase())
                 .filter(|h| !h.is_empty())
                 .collect(),
+            llm_api_url: s("LLM_API_URL", "https://llm.packetwraith.site/v1")
+                .trim_end_matches('/')
+                .to_string(),
         };
         if cfg.payment_backend == "fake" && cfg.public_url.starts_with("https://") {
             eprintln!(

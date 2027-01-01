@@ -281,6 +281,17 @@ tbody tr.dimmed .app-name { text-decoration: line-through; color: var(--outline)
   background: var(--surface-lowest); border: 1px solid var(--outline-variant); border-radius: var(--r-md);
   padding: 14px; text-align: center; color: var(--primary);
 }
+.byok-box {
+  background: var(--surface-container); border: 1px solid var(--outline-variant);
+  border-radius: var(--r-md); padding: 14px; display: flex; flex-direction: column; gap: 12px;
+}
+.code-block {
+  font-family: var(--font-mono); font-size: 12px; line-height: 1.45; white-space: pre-wrap; word-break: break-all;
+  background: var(--surface-lowest); border: 1px solid var(--outline-variant); border-radius: var(--r-sm);
+  padding: 10px 12px; color: var(--on-surface); margin: 0;
+}
+.input-copy-row { display: flex; align-items: stretch; gap: 8px; }
+.input-copy-row .input { flex: 1; min-width: 0; }
 
 /* ── additions for the live page ─────────────────────────────────────────── */
 :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }

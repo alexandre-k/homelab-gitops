@@ -338,7 +338,10 @@ pub fn public_router(app: Arc<App>) -> Router {
         .route("/api/v1/topups/{id}/simulate", post(simulate_topup))
         .route("/api/v1/webhooks/btcpay", post(btcpay_webhook))
         .fallback(|| async { err(StatusCode::NOT_FOUND, "not found") })
-        .layer(axum::middleware::map_response(security_headers))
+        .layer(axum::middleware::map_response_with_state(
+            app.clone(),
+            security_headers,
+        ))
         .with_state(app)
 }
 
@@ -356,15 +359,29 @@ pub fn internal_router(app: Arc<App>) -> Router {
         .with_state(app)
 }
 
-async fn security_headers(mut r: Response) -> Response {
+fn origin_of(url: &str) -> Option<&str> {
+    let (scheme, rest) = url.split_once("://")?;
+    let host_end = rest.find('/').unwrap_or(rest.len());
+    let host = &rest[..host_end];
+    if host.is_empty() || !matches!(scheme, "https" | "http") {
+        return None;
+    }
+    Some(&url[..scheme.len() + 3 + host_end])
+}
+
+async fn security_headers(State(app): State<Arc<App>>, mut r: Response) -> Response {
     let h = r.headers_mut();
-    h.insert(
-        header::CONTENT_SECURITY_POLICY,
-        HeaderValue::from_static(
-            "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; \
-             form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
-        ),
+    let connect_src = match origin_of(&app.cfg.llm_api_url) {
+        Some(origin) => format!("'self' {origin}"),
+        None => "'self'".to_string(),
+    };
+    let csp = format!(
+        "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src {connect_src}; \
+         form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
     );
+    if let Ok(val) = HeaderValue::from_str(&csp) {
+        h.insert(header::CONTENT_SECURITY_POLICY, val);
+    }
     h.insert(
         "x-content-type-options",
         HeaderValue::from_static("nosniff"),
@@ -447,6 +464,7 @@ async fn public_config(State(app): St) -> Json<Value> {
         "oauth": app.cfg.oauth_enabled,
         "apps": app.cfg.apps.public_list(),
         "services_catalog": app.cfg.services,
+        "llm_api_url": app.cfg.llm_api_url,
     }))
 }
 
@@ -1471,6 +1489,7 @@ mod tests {
             oauth_user_header: "remote-user".into(),
             services: vec![],
             legacy_hosts: vec!["pay.packetwraith.site".into()],
+            llm_api_url: "https://llm.packetwraith.site/v1".into(),
         };
         let db = Db::connect(&cfg.database_url, 1, cfg.account_pepper.clone()).await.unwrap();
         let provider = crate::pay::Provider::from_config(&cfg).unwrap();
