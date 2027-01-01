@@ -5,13 +5,13 @@ name: Build news
 # ALTERA_REF here (with its secret GITOPS_REPO_TOKEN), which starts this build.
 # Its own CI runs the unit and PostgreSQL tests; the Dockerfile runs the unit tests again.
 # PRs that change this workflow: build only. main: build, push to GHCR, then pin
-# apps/news/deployment.yaml to the new tag@digest.
+# apps/news/deployment.yaml and apps/news/agents.yaml to the new tag@digest.
 #
 # The pin is pushed straight to main with a deploy key: main's ruleset ("Protect main
 # (Flux deploys it)") requires a pull request, and deploy keys are on its bypass list,
 # while this workflow's GITHUB_TOKEN is not. The key's private half is the secret
 # NEWS_DEPLOY_KEY; its public half is a deploy key on this repository with write access.
-# The pin only touches apps/news/deployment.yaml, which is not in `paths` below, so it
+# The pin only touches apps/news/deployment.yaml and apps/news/agents.yaml, which are not in `paths` below, so it
 # does not start this workflow again.
 #
 # Deploy PRs (ALTERA_REF set by hand, for a rollback) are not built twice: altera-news's own
@@ -39,7 +39,7 @@ concurrency:
 env:
   IMAGE: ghcr.io/${{ github.repository_owner }}/altera-news
   SOURCE: alexandre-k/altera-news
-  MANIFESTS: apps/news/deployment.yaml
+  MANIFESTS: apps/news/deployment.yaml apps/news/agents.yaml
 
 jobs:
   build:

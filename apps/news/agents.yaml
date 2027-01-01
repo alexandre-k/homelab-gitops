@@ -47,6 +47,10 @@ spec:
           env:
             - name: SKIP_MIGRATE
               value: "true"
+            - name: BILLING_URL
+              value: ""
+            - name: BILLING_CA_FILE
+              value: ""
             - name: OTEL_SERVICE_NAME
               value: lastminutus
             - name: AGENT_MODEL
@@ -125,6 +129,10 @@ spec:
           env:
             - name: SKIP_MIGRATE
               value: "true"
+            - name: BILLING_URL
+              value: ""
+            - name: BILLING_CA_FILE
+              value: ""
             - name: OTEL_SERVICE_NAME
               value: rejectus
             - name: AGENT_MODEL
@@ -203,6 +211,10 @@ spec:
           env:
             - name: SKIP_MIGRATE
               value: "true"
+            - name: BILLING_URL
+              value: ""
+            - name: BILLING_CA_FILE
+              value: ""
             - name: OTEL_SERVICE_NAME
               value: fixitus
             - name: AGENT_MODEL
@@ -281,6 +293,10 @@ spec:
           env:
             - name: SKIP_MIGRATE
               value: "true"
+            - name: BILLING_URL
+              value: ""
+            - name: BILLING_CA_FILE
+              value: ""
             - name: OTEL_SERVICE_NAME
               value: insomnius-fact-checker
             - name: NEWSROOM_ONLY
@@ -361,6 +377,10 @@ spec:
           env:
             - name: SKIP_MIGRATE
               value: "true"
+            - name: BILLING_URL
+              value: ""
+            - name: BILLING_CA_FILE
+              value: ""
             - name: OTEL_SERVICE_NAME
               value: insomnius-skeptic
             - name: NEWSROOM_ONLY
@@ -441,6 +461,10 @@ spec:
           env:
             - name: SKIP_MIGRATE
               value: "true"
+            - name: BILLING_URL
+              value: ""
+            - name: BILLING_CA_FILE
+              value: ""
             - name: OTEL_SERVICE_NAME
               value: insomnius-science-desk
             - name: NEWSROOM_ONLY
