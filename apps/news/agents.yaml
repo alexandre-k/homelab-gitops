@@ -37,7 +37,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: lastminutus
-          image: ghcr.io/alexandre-k/altera-news:55d7b215-88316400@sha256:bde96a0c9014412c146ad5f850a1733044d59757723bf4b07dc784ea7a64e5af
+          image: ghcr.io/alexandre-k/altera-news:06f58315-e6b12d32@sha256:fea7c6b69327aa988bad839ca0218cc5694287842ff39e94515c5e6bc7876cba
           args: ["agent", "edition"]
           envFrom:
             - configMapRef:
@@ -119,7 +119,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: rejectus
-          image: ghcr.io/alexandre-k/altera-news:55d7b215-88316400@sha256:bde96a0c9014412c146ad5f850a1733044d59757723bf4b07dc784ea7a64e5af
+          image: ghcr.io/alexandre-k/altera-news:06f58315-e6b12d32@sha256:fea7c6b69327aa988bad839ca0218cc5694287842ff39e94515c5e6bc7876cba
           args: ["agent", "reviewer"]
           envFrom:
             - configMapRef:
@@ -201,7 +201,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: fixitus
-          image: ghcr.io/alexandre-k/altera-news:55d7b215-88316400@sha256:bde96a0c9014412c146ad5f850a1733044d59757723bf4b07dc784ea7a64e5af
+          image: ghcr.io/alexandre-k/altera-news:06f58315-e6b12d32@sha256:fea7c6b69327aa988bad839ca0218cc5694287842ff39e94515c5e6bc7876cba
           args: ["agent", "repair"]
           envFrom:
             - configMapRef:
@@ -283,7 +283,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: insomnius-fact-checker
-          image: ghcr.io/alexandre-k/altera-news:55d7b215-88316400@sha256:bde96a0c9014412c146ad5f850a1733044d59757723bf4b07dc784ea7a64e5af
+          image: ghcr.io/alexandre-k/altera-news:06f58315-e6b12d32@sha256:fea7c6b69327aa988bad839ca0218cc5694287842ff39e94515c5e6bc7876cba
           args: ["agent", "newsroom", "--only", "fact-checker"]
           envFrom:
             - configMapRef:
@@ -367,7 +367,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: insomnius-skeptic
-          image: ghcr.io/alexandre-k/altera-news:55d7b215-88316400@sha256:bde96a0c9014412c146ad5f850a1733044d59757723bf4b07dc784ea7a64e5af
+          image: ghcr.io/alexandre-k/altera-news:06f58315-e6b12d32@sha256:fea7c6b69327aa988bad839ca0218cc5694287842ff39e94515c5e6bc7876cba
           args: ["agent", "newsroom", "--only", "skeptic"]
           envFrom:
             - configMapRef:
@@ -451,7 +451,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: insomnius-science-desk
-          image: ghcr.io/alexandre-k/altera-news:55d7b215-88316400@sha256:bde96a0c9014412c146ad5f850a1733044d59757723bf4b07dc784ea7a64e5af
+          image: ghcr.io/alexandre-k/altera-news:06f58315-e6b12d32@sha256:fea7c6b69327aa988bad839ca0218cc5694287842ff39e94515c5e6bc7876cba
           args: ["agent", "newsroom", "--only", "science-desk"]
           envFrom:
             - configMapRef:
