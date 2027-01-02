@@ -34,7 +34,7 @@ spec:
       containers:
         - name: news
           # Pinned to tag@digest by .github/workflows/build-news.yaml after each build of services/news/ALTERA_REF.
-          image: ghcr.io/alexandre-k/altera-news:f7820046-780aadf6@sha256:6002c21ce87a31a2085de8738759204599c158f2f8b6efd5d3e12740e9b0db7a
+          image: ghcr.io/alexandre-k/altera-news:418974a8-53d98261@sha256:16307d92484696e0c8f3627c024dd54f012f8dddd38e6f9726dd586e85cbf0b5
           args: ["serve"]
           envFrom:
             - configMapRef:
