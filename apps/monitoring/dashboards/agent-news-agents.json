@@ -98,7 +98,7 @@
             "uid": "loki"
           },
           "refId": "A",
-          "expr": "{service_name=\"agent-news\"} | agent_event=\"end\" | agent_name=~\"$agent\" | agent_result=~\"$result\" | agent_run=~\".*$run.*\" | json | line_format \"{{.module}}: {{.result}}{{if .reason}} ({{.reason}}){{end}} in {{.seconds}} s \u00b7 {{.title}} {{if .why}}\u00b7 {{.why}} {{end}}{{if .error}}\u00b7 {{.error}} {{end}}\u00b7 {{.run}}\"",
+          "expr": "{service_name=~\"$service_name\"} | agent_event=\"end\" | agent_name=~\"$agent\" | agent_result=~\"$result\" | agent_run=~\".*$run.*\" | json | line_format \"{{.module}}: {{.result}}{{if .reason}} ({{.reason}}){{end}} in {{.seconds}} s \u00b7 {{.title}} {{if .why}}\u00b7 {{.why}} {{end}}{{if .error}}\u00b7 {{.error}} {{end}}\u00b7 {{.run}}\"",
           "queryType": "range"
         }
       ],
@@ -135,7 +135,7 @@
             "uid": "loki"
           },
           "refId": "A",
-          "expr": "{service_name=\"agent-news\"} | agent_event=~\"start|step|end\" | agent_name=~\"$agent\" | agent_run=~\".*$run.*\" | json | line_format \"{{.module}} \u00b7 {{if .kind}}{{.kind}}{{else}}{{.event}}{{end}}{{if eq .ok `false`}} FAILED{{end}}{{if .model}} \u00b7 {{.model}}{{end}}{{if .ms}} \u00b7 {{.ms}} ms{{end}}{{if .stage}} \u00b7 {{.stage}}{{end}}{{if .result}} \u00b7 {{.result}}{{end}}{{if .reason}} \u00b7 {{.reason}}{{end}}{{if .why}} \u00b7 {{.why}}{{end}}{{if .error}} \u00b7 {{.error}}{{end}}{{if .noteTitle}} \u00b7 {{.noteTitle}}{{end}}\"",
+          "expr": "{service_name=~\"$service_name\"} | agent_event=~\"start|step|end\" | agent_name=~\"$agent\" | agent_run=~\".*$run.*\" | json | line_format \"{{.module}} \u00b7 {{if .kind}}{{.kind}}{{else}}{{.event}}{{end}}{{if eq .ok `false`}} FAILED{{end}}{{if .model}} \u00b7 {{.model}}{{end}}{{if .ms}} \u00b7 {{.ms}} ms{{end}}{{if .stage}} \u00b7 {{.stage}}{{end}}{{if .result}} \u00b7 {{.result}}{{end}}{{if .reason}} \u00b7 {{.reason}}{{end}}{{if .why}} \u00b7 {{.why}}{{end}}{{if .error}} \u00b7 {{.error}}{{end}}{{if .noteTitle}} \u00b7 {{.noteTitle}}{{end}}\"",
           "queryType": "range"
         }
       ],
@@ -171,7 +171,7 @@
             "uid": "loki"
           },
           "refId": "A",
-          "expr": "{service_name=\"agent-news\"} | agent_event=~\"start|step|end\" | agent_name=~\"$agent\" | agent_run=~\".*$run.*\"",
+          "expr": "{service_name=~\"$service_name\"} | agent_event=~\"start|step|end\" | agent_name=~\"$agent\" | agent_run=~\".*$run.*\"",
           "queryType": "range"
         }
       ],
@@ -207,7 +207,7 @@
             "uid": "loki"
           },
           "refId": "A",
-          "expr": "{service_name=\"agent-news\"} | severity_text=~\"WARN|ERROR\" | agent_event=\"\"",
+          "expr": "{service_name=~\"$service_name\"} | severity_text=~\"WARN|ERROR\" | agent_event=\"\"",
           "queryType": "range"
         }
       ],
@@ -663,8 +663,8 @@
             "uid": "prometheus"
           },
           "refId": "A",
-          "expr": "up{namespace=\"news\",service=~\"$service_name\"}",
-          "legendFormat": "{{service}}"
+          "expr": "up{namespace=\"news\"}",
+          "legendFormat": "{{pod}} ({{job}})"
         }
       ]
     },
@@ -693,10 +693,239 @@
           "legendFormat": "{{agent}}: {{result}}"
         }
       ]
+    },
+    {
+      "type": "row",
+      "title": "7. Readers: Humans vs. Agents",
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 85
+      },
+      "id": 28
+    },
+    {
+      "type": "timeseries",
+      "title": "Requests by Reader Kind (per hour)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 10,
+        "x": 0,
+        "y": 86
+      },
+      "id": 29,
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "sum by (kind) (increase(reader_requests_total[1h]))",
+          "legendFormat": "{{kind}}"
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "Active Callers Today (hashed, UTC day)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 6,
+        "x": 10,
+        "y": 86
+      },
+      "id": 30,
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "readers_active_today",
+          "legendFormat": "{{kind}}"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "MCP Calls by Auth & Payment (per hour)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 16,
+        "y": 86
+      },
+      "id": 31,
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "sum by (signature, account, payment) (increase(mcp_caller_calls_total[1h]))",
+          "legendFormat": "sig={{signature}} acct={{account}} pay={{payment}}"
+        }
+      ]
     }
   ],
   "templating": {
     "list": [
+      {
+        "name": "agent",
+        "type": "custom",
+        "label": "Agent",
+        "query": "delegatus,contrarius,nuancius,pedantus,lastminutus,rejectus,fixitus,insomnius",
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        },
+        "options": [
+          {
+            "selected": true,
+            "text": "All",
+            "value": "$__all"
+          },
+          {
+            "selected": false,
+            "text": "delegatus",
+            "value": "delegatus"
+          },
+          {
+            "selected": false,
+            "text": "contrarius",
+            "value": "contrarius"
+          },
+          {
+            "selected": false,
+            "text": "nuancius",
+            "value": "nuancius"
+          },
+          {
+            "selected": false,
+            "text": "pedantus",
+            "value": "pedantus"
+          },
+          {
+            "selected": false,
+            "text": "lastminutus",
+            "value": "lastminutus"
+          },
+          {
+            "selected": false,
+            "text": "rejectus",
+            "value": "rejectus"
+          },
+          {
+            "selected": false,
+            "text": "fixitus",
+            "value": "fixitus"
+          },
+          {
+            "selected": false,
+            "text": "insomnius",
+            "value": "insomnius"
+          }
+        ],
+        "includeAll": true,
+        "allValue": ".*",
+        "multi": false
+      },
+      {
+        "name": "result",
+        "type": "custom",
+        "label": "Result",
+        "query": "note,nothing,merged,declined,story,done,answered,failed",
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        },
+        "options": [
+          {
+            "selected": true,
+            "text": "All",
+            "value": "$__all"
+          },
+          {
+            "selected": false,
+            "text": "note",
+            "value": "note"
+          },
+          {
+            "selected": false,
+            "text": "nothing",
+            "value": "nothing"
+          },
+          {
+            "selected": false,
+            "text": "merged",
+            "value": "merged"
+          },
+          {
+            "selected": false,
+            "text": "declined",
+            "value": "declined"
+          },
+          {
+            "selected": false,
+            "text": "story",
+            "value": "story"
+          },
+          {
+            "selected": false,
+            "text": "done",
+            "value": "done"
+          },
+          {
+            "selected": false,
+            "text": "answered",
+            "value": "answered"
+          },
+          {
+            "selected": false,
+            "text": "failed",
+            "value": "failed"
+          }
+        ],
+        "includeAll": true,
+        "allValue": ".*",
+        "multi": false
+      },
+      {
+        "name": "run",
+        "type": "textbox",
+        "label": "Run",
+        "query": "",
+        "current": {
+          "selected": true,
+          "text": "",
+          "value": ""
+        },
+        "options": [
+          {
+            "selected": true,
+            "text": "",
+            "value": ""
+          }
+        ]
+      },
       {
         "name": "service_name",
         "type": "custom",
